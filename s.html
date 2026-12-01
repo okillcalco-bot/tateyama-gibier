@@ -42,6 +42,7 @@
   .row{display:flex;gap:10px;padding:5px 0;font-size:14px;border-bottom:1px dashed var(--line)}
   .row:last-child{border-bottom:none}
   .row .k{color:var(--ink3);flex:0 0 92px}
+  html[lang=en] .row .k{flex-basis:122px}   /* 英語は項目名が長い（Capture method 等）ので広げる */
   .row .v{font-weight:600}
   .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
   .chip{font-size:12px;background:var(--moss-soft);color:var(--moss);border-radius:999px;padding:3px 10px}
@@ -68,6 +69,11 @@
   .voice .cm{margin-top:4px;white-space:pre-wrap}
   footer{text-align:center;font-size:11.5px;color:var(--ink3);margin-top:26px;line-height:1.9}
   .center{text-align:center;color:var(--ink2);padding:30px 10px}
+  /* 言語の切り替え（2026-12-01）。高齢の方・海外の方にも押しやすい大きさ */
+  .lang{display:flex;justify-content:center;gap:6px;margin:0 0 14px;flex-wrap:wrap}
+  .lang button{font:inherit;font-size:13.5px;padding:7px 14px;min-height:40px;border:1px solid var(--line);background:var(--card);color:var(--ink2);border-radius:999px;cursor:pointer}
+  .lang button.on{background:var(--moss);border-color:var(--moss);color:#fff;font-weight:700}
+  .lang button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
   /* 一覧から一頭へ飛ぶ行 */
   .lnk{display:flex;align-items:center;gap:10px;padding:11px 2px;border-bottom:1px solid var(--line);
     text-decoration:none;color:inherit}
@@ -91,15 +97,20 @@
 <body>
 <div class="wrap">
   <header>
+    <div class="lang" id="langSw" role="group" aria-label="Language / 言語 / 語言">
+      <button type="button" data-l="ja" lang="ja" onclick="setLang('ja')">日本語</button>
+      <button type="button" data-l="en" lang="en" onclick="setLang('en')">English</button>
+      <button type="button" data-l="zh-TW" lang="zh-TW" onclick="setLang('zh-TW')">繁體中文</button>
+    </div>
     <p class="eyebrow">館山ジビエセンター</p>
     <h1>この肉の物語</h1>
     <p class="sub">お手元のお肉が、どこで生まれてどう届いたか</p>
   </header>
   <div id="main"><div class="center">読み込んでいます…</div></div>
   <div class="card" style="text-align:center;">
-    <h2 style="justify-content:center;"><span class="ic">🛒</span>このお肉を購入する</h2>
-    <div style="font-size:13.5px;color:var(--ink2);margin-bottom:10px;">館山ジビエセンターのオンラインショップから、ご自宅にお届けできます。</div>
-    <a class="send" style="display:block;text-decoration:none;" href="https://tateymgibier.base.shop/" target="_blank" rel="noopener">オンラインショップを見る</a>
+    <h2 style="justify-content:center;"><span class="ic">🛒</span><span id="shopH">このお肉を購入する</span></h2>
+    <div id="shopP" style="font-size:13.5px;color:var(--ink2);margin-bottom:10px;">館山ジビエセンターのオンラインショップから、ご自宅にお届けできます。</div>
+    <a class="send" id="shopBtn" style="display:block;text-decoration:none;" href="https://tateymgibier.base.shop/" target="_blank" rel="noopener">オンラインショップを見る</a>
   </div>
   <footer>
     館山ジビエセンター（合同会社アルコ）<br>千葉県館山市西長田1163-5
@@ -119,6 +130,269 @@ async function rpc(fn,args){
   const t=await r.text(); return t?JSON.parse(t):null;
 }
 function param(k){ return new URLSearchParams(location.search).get(k)||''; }
+
+/* ── 多言語（2026-12-01 沖「多言語対応にして。とりあえず英語と台湾語」）──
+   画面の言葉は I18N の辞書から出す。DBから来る値（獣種・性別・捕獲方法・部位・検査結果・スタンプ）は
+   VOCAB で表示だけ訳す。送る値（スタンプ等）は日本語のまま送る（集計を言語で割らない）。
+   食べた人の感想・料理名・出店の説明など、人が書いた文章は訳さずそのまま出す。
+   「台湾語」は台湾で読まれている繁体字中国語（zh-TW）として作った。 */
+const LANGS=[['ja','日本語'],['en','English'],['zh-TW','繁體中文']];
+const I18N={
+ ja:{},
+ en:{
+  'title':'The Story of This Meat | Tateyama Gibier Center','eyebrow':'Tateyama Gibier Center','h1':'The Story of This Meat',
+  'sub.pack':'Where the meat in your hands lived, and how it reached you','sub.ind':'Where this animal lived, and how it reached you',
+  'h1.menu':'Your thoughts on our gibier dishes','sub.menu':'Choose the dish you ate and tell us what you thought',
+  'h1.event':"Today's Gibier",'sub.event':'Where each piece of meat on display today was caught',
+  'loading':'Loading…','none':'Please open this page from the QR code on the meat label.',
+  'loadFail':'Could not load the page. Please try again later.',
+  'nf.menu':'This menu could not be found.','nf.event':'This event list could not be found.',
+  'nf.ind':'This animal ID could not be found.<br>Please check the number.','nf.pack':'No meat was found for this number.<br>Please check the number on the label.',
+  'shop.h':'Buy this meat','shop.p':'Order from the Tateyama Gibier Center online shop (in Japanese; delivery within Japan only).','shop.btn':'Visit the online shop',
+  'footer':'Tateyama Gibier Center (ALCO LLC)<br>1163-5 Nishinagata, Tateyama, Chiba, Japan',
+  'oneAnimal':'An animal from {place}','kg':'{v} kg',
+  'h.animal':'The animal this meat came from','k.place':'Where caught','k.date':'Date caught','k.method':'Capture method','k.species':'Species','k.weight':'Body weight',
+  'k.butchered':'Butchered on','k.cut':'Cut on','organNote':' (organs were removed on the day of capture)','aging':' (aged {n} days)','k.label':'Animal ID',
+  'h.safety':'Safety testing','rad':'Radioactive substance test: ','radDate':'Tested on {d}','radAll':'all {n} animals: {r}',
+  'h.parts':'Parts taken from this animal',
+  'h.blend':'{n} animals in this product','blend.p':'Because this product is made in batches, <b>we cannot tell which animal this exact pack came from.</b> All animals used are listed. Tap one to see its record.',
+  'caughtOn':'caught {d}',
+  'thisAnimal':'this animal','thisProduct':'this product',
+  'h.voice':'Write the last line of {what}\'s record',
+  'voice.p':'It was caught in the mountains, butchered, and is now in front of you. Its record ends with a word from the person who ate it.<br>The hunter who caught it and those of us who butchered it will read it. Your note appears on this page right away{count}.',
+  'voice.count':' ({n} so far)',
+  'l.stamps':'Quick reactions (just tap)','l.taste':'How did it taste?','l.dish':'What did you cook? (optional)','ph.dish':'e.g. skewers, botan-nabe hot pot, curry',
+  'l.comment':'Comment (optional)','ph.comment':'The flavor, what surprised you, who you shared it with, etc.',
+  'l.nick':'Nickname (optional; shown as "Anonymous" if blank)','ph.nick':'e.g. Tanaka from Tateyama, T, first-time gibier',
+  'btn.send':'Add a line to {what}\'s record','need1':'One reaction, a star rating, or a comment is enough.','sending':'Sending…',
+  'sendFail':'Could not send. Please check your connection.','sendFail2':'Could not send.',
+  'thanks':'Thank you. {nth}A new line has just been added to {what}\'s record.','nth':'As voice no. {n} from people who ate this animal, ',
+  'h.voices':'What people who ate {what} said{count}','voices.count':' ({n} people)','anon':'Anonymous','san':'{n}','mine':'Your line',
+  'maskDate':'Caught {d}','todayItem':"Today's product: {v}",
+  'menu.p':'Wild animals caught in the mountains of Tateyama and Minamiboso were turned into meat at Tateyama Gibier Center.<br>Choose the dishes you ate and tap a star or a reaction.',
+  'menu.from':'The animals used in this dish','menu.voices':'Voices: {n} people','menu.cm.p':'The hunters who caught the animals and those of us who butchered them will read this. Only the number of people, stars and reactions are shown on this page.',
+  'menu.ph.comment':'The flavor, your first impression, who you shared it with, etc.','menu.ph.nick':'e.g. Tanaka from Tateyama, first-time gibier',
+  'menu.btn':'Send feedback','menu.need':'Please tap a star or a reaction for at least one dish you ate.','menu.thanks':'Thank you! We received your feedback on {dishes}.','menu.partial':' (some could not be sent: {e})',
+  'ev.inds':'Meat traceable to one animal ({n} animals)','ev.inds.p':'Tap to open that animal\'s record.',
+  'ev.lots':'Small packs and processed products ({n} kinds)','ev.lots.p':'Because these are made in batches, <b>we cannot tell which animal each pack came from.</b><br>Where known, every animal used is listed.',
+  'ev.qty':'{n} pcs','ev.members':'{n} animals in this product','ev.product':'Processed product','ev.prep':'Ingredient records are being prepared',
+  'ev.empty':'The meat brought to this event has not been registered yet.','ev.foot':'For meat you buy here, the QR on the label opens<br>that animal\'s record and a feedback form.',
+  'mile.h':'Food mileage','mile.noCap':'The location of the area where it was caught has not been registered yet, so the distance cannot be shown.','mile.noCenter':'The center\'s location has not been registered yet.',
+  'mile.still':'This meat still comes from the mountains of Tateyama and Minamiboso.','mile.trip':'How far this meat traveled','mile.unreg':'(location not registered)',
+  'mile.total':'Total','mile.toCenter':'Capture site → Tateyama Gibier Center','mile.noVenue':'The distance to the shop or restaurant is not included yet.',
+  'mile.area':'The capture site is counted as the approximate center of the capture area.',
+  'mile.cap':'Capture site','mile.center':'Tateyama Gibier Center','mile.venue':'Shop / restaurant',
+  'mile.what':'ⓘ What is food mileage?',
+  'mile.info':'An indicator of how much food is transported and over what distance.<br><b>Food mileage = weight of food × transport distance</b><br>In general, a shorter distance from where food is produced to the table may reduce the environmental impact of transport.<br>Tateyama Gibier turns wild animals caught around Tateyama into meat at Tateyama Gibier Center.<br><span style="font-size:12px;color:var(--ink3);">* Food mileage only covers transport. It does not represent the total environmental impact of a food, including production, processing, refrigeration and freezing.</span>',
+  'mile.kgkm':'Food mileage of this product','mile.calc':'Product weight {kg} kg × distance traveled {km}','mile.calcPart':' (capture site → center only)',
+  'mile.cmp':'How close is it? Comparison','mile.cmpNote':'Reference values and estimates for typical transport distances.','mile.thisMeat':'This meat','mile.toC':' (to the center)',
+  'mile.approx':'approx. {n} km','mile.estimate':'reference / estimate','mile.ratio':'Compared with {name} (reference value), the distance traveled is <b>about 1/{n}</b>.',
+  'mile.src':'Sources and notes','mile.srcLink':'source','mile.open':'See the comparison: how close is it?','mile.close':'Close',
+  'mile.msg':'This animal came from the mountains of {city}{km}.','mile.msg2':'Not an ingredient shipped from far away,<br>but a life from this region, turned into food in this region.',
+  'mile.from':' — {km} away'
+ },
+ 'zh-TW':{
+  'title':'這塊肉的故事｜館山ジビエセンター','eyebrow':'館山ジビエセンター（館山野味中心）','h1':'這塊肉的故事',
+  'sub.pack':'您手上的這塊肉，在哪裡生長、如何來到您手中','sub.ind':'這一頭動物在哪裡生長、如何來到您手中',
+  'h1.menu':'野味料理的感想','sub.menu':'請選擇您吃過的野味料理，告訴我們您的感想',
+  'h1.event':'今日的野味','sub.event':'現在陳列的肉，分別是在哪裡捕獲的',
+  'loading':'載入中…','none':'請從肉品標籤上的 QR 碼開啟此頁面。',
+  'loadFail':'無法載入頁面，請稍後再試。',
+  'nf.menu':'找不到這份菜單。','nf.event':'找不到這個攤位的清單。',
+  'nf.ind':'找不到這個個體編號。<br>請確認編號。','nf.pack':'找不到這個編號的肉品。<br>請確認標籤上的數字。',
+  'shop.h':'購買這塊肉','shop.p':'可透過館山ジビエセンター的網路商店訂購（日文頁面，僅限日本國內配送）。','shop.btn':'前往網路商店',
+  'footer':'館山ジビエセンター（合同會社 ALCO）<br>日本千葉縣館山市西長田 1163-5',
+  'oneAnimal':'來自{place}的一頭','kg':'{v} 公斤',
+  'h.animal':'這塊肉來自的那一頭','k.place':'捕獲地點','k.date':'捕獲日期','k.method':'捕獲方式','k.species':'物種','k.weight':'體重',
+  'k.butchered':'屠宰日','k.cut':'分切日','organNote':'（內臟已於捕獲當天處理）','aging':'（熟成 {n} 天）','k.label':'個體編號',
+  'h.safety':'安全檢驗','rad':'放射性物質檢驗：','radDate':'檢驗日 {d}','radAll':'{n} 頭全部 {r}',
+  'h.parts':'這一頭取得的部位',
+  'h.blend':'這項商品包含 {n} 頭','blend.p':'由於是批次製作，<b>無法確定這一包來自哪一頭。</b>使用到的每一頭都列在下方，點選即可查看該頭的紀錄。',
+  'caughtOn':'{d} 捕獲',
+  'thisAnimal':'這一頭','thisProduct':'這項商品',
+  'h.voice':'為{what}的紀錄寫下最後一行',
+  'voice.p':'在山中被捕獲、經過處理，現在來到您的面前。這一頭的紀錄，將以吃過的人的一句話作結。<br>捕獲牠的獵人和處理牠的我們都會閱讀。送出後會立即刊登在此頁面{count}。',
+  'voice.count':'（目前 {n} 人）',
+  'l.stamps':'一句話貼圖（點一下即可）','l.taste':'美味程度','l.dish':'做成了什麼料理？（選填）','ph.dish':'例：烤串、牡丹鍋、咖哩',
+  'l.comment':'一句話（選填）','ph.comment':'味道、讓您驚訝的地方、和誰一起享用等',
+  'l.nick':'暱稱（選填，空白則顯示為「匿名」）','ph.nick':'例：館山的田中、T 先生、第一次吃野味',
+  'btn.send':'在{what}的紀錄留下一行','need1':'貼圖、星星或一句話，任選一項即可。','sending':'傳送中…',
+  'sendFail':'無法傳送，請確認網路連線。','sendFail2':'無法傳送。',
+  'thanks':'謝謝您。{nth}{what}的紀錄剛剛多了一行。','nth':'作為吃過這一頭的第 {n} 位，',
+  'h.voices':'吃過{what}的人的心聲{count}','voices.count':'（{n} 人）','anon':'匿名','san':'{n}','mine':'您的一行',
+  'maskDate':'捕獲日 {d}','todayItem':'今日商品：{v}',
+  'menu.p':'在館山、南房總山中捕獲的野生動物，於館山ジビエセンター處理成肉品。<br>請選擇您吃過的料理，按下星星或貼圖。',
+  'menu.from':'這道料理使用的那一頭','menu.voices':'大家的心聲 {n} 人','menu.cm.p':'捕獲的獵人和處理的我們都會閱讀。此頁面只會顯示人數、星星和貼圖的統計。',
+  'menu.ph.comment':'味道、第一次吃的感想、和誰一起享用等','menu.ph.nick':'例：館山的田中、第一次吃野味',
+  'menu.btn':'送出感想','menu.need':'請為您吃過的料理按下至少一個星星或貼圖。','menu.thanks':'謝謝您！已收到您對 {dishes} 的感想。','menu.partial':'（部分未能送出：{e}）',
+  'ev.inds':'可追溯到單一個體的肉（{n} 頭）','ev.inds.p':'點選即可開啟該頭的紀錄。',
+  'ev.lots':'小包裝・加工商品（{n} 種）','ev.lots.p':'由於是批次製作，<b>無法確定每一包來自哪一頭。</b><br>已知的部分，會列出使用到的每一頭。',
+  'ev.qty':'{n} 個','ev.members':'這項商品包含 {n} 頭','ev.product':'加工商品','ev.prep':'原料紀錄準備中',
+  'ev.empty':'本次攤位帶來的肉尚未登錄。','ev.foot':'您購買的肉，可從標籤上的 QR 碼<br>開啟那一頭的紀錄和感想欄。',
+  'mile.h':'食物里程','mile.noCap':'捕獲地區的位置尚未登錄，因此無法顯示距離。','mile.noCenter':'中心的位置尚未登錄。',
+  'mile.still':'這塊肉來自館山、南房總的山林，這一點不會改變。','mile.trip':'這塊肉旅行的距離','mile.unreg':'（位置未登錄）',
+  'mile.total':'合計','mile.toCenter':'捕獲地點 → 館山ジビエセンター','mile.noVenue':'尚未包含到販售・供餐地點的距離。',
+  'mile.area':'捕獲地點以捕獲地區的大約中心計算。',
+  'mile.cap':'捕獲地點','mile.center':'館山ジビエセンター','mile.venue':'販售・供餐地點',
+  'mile.what':'ⓘ 什麼是食物里程？',
+  'mile.info':'用來觀察食物「以多少重量、運送了多遠距離」的指標。<br><b>食物里程 ＝ 食品重量 × 運送距離</b><br>一般來說，從產地到餐桌的距離越短，越有可能降低運送帶來的環境負擔。<br>館山野味是將館山周邊捕獲的野生動物，在館山ジビエセンター處理成肉品。<br><span style="font-size:12px;color:var(--ink3);">※食物里程是關於運送的指標，並不代表包含生產、加工、冷藏冷凍等在內的食品整體環境負擔。</span>',
+  'mile.kgkm':'這項商品的食物里程','mile.calc':'商品重量 {kg} 公斤 × 移動距離 {km}','mile.calcPart':'（僅捕獲地點→中心）',
+  'mile.cmp':'有多近？參考比較','mile.cmpNote':'一般運送距離的參考值・概算。','mile.thisMeat':'這塊肉','mile.toC':'（到中心）',
+  'mile.approx':'約 {n} km','mile.estimate':'參考值・概算','mile.ratio':'與{name}（參考值）相比，移動距離約為 <b>{n} 分之 1</b>。',
+  'mile.src':'出處與註記','mile.srcLink':'出處','mile.open':'有多近？查看參考比較','mile.close':'關閉',
+  'mile.msg':'這一頭來自{city}的山林{km}。','mile.msg2':'不是從遠方運來的食材，<br>而是將生活在這個地區的生命，在這個地區化為食物。',
+  'mile.from':'，距離 {km}'
+ }
+};
+const JA={
+  'title':'この肉の物語 | 館山ジビエセンター','eyebrow':'館山ジビエセンター','h1':'この肉の物語',
+  'sub.pack':'お手元のお肉が、どこで生まれてどう届いたか','sub.ind':'この一頭が、どこで生まれてどう届いたか',
+  'h1.menu':'ジビエ料理の感想','sub.menu':'召し上がったジビエ料理を選んで、ひとこと教えてください',
+  'h1.event':'本日のジビエ','sub.event':'いま並んでいるお肉が、どこで獲れた一頭か',
+  'loading':'読み込んでいます…','none':'お肉のラベルのQRコードから開いてください。',
+  'loadFail':'うまく読み込めませんでした。時間をおいてお試しください。',
+  'nf.menu':'このメニューが見つかりませんでした。','nf.event':'この出店の一覧が見つかりませんでした。',
+  'nf.ind':'この個体番号が見つかりませんでした。<br>番号をご確認ください。','nf.pack':'この番号のお肉が見つかりませんでした。<br>ラベルの数字をご確認ください。',
+  'shop.h':'このお肉を購入する','shop.p':'館山ジビエセンターのオンラインショップから、ご自宅にお届けできます。','shop.btn':'オンラインショップを見る',
+  'footer':'館山ジビエセンター（合同会社アルコ）<br>千葉県館山市西長田1163-5',
+  'oneAnimal':'{place} の一頭','kg':'{v} kg',
+  'h.animal':'このお肉になった一頭','k.place':'獲れた場所','k.date':'獲れた日','k.method':'捕獲方法','k.species':'鳥獣種','k.weight':'体重',
+  'k.butchered':'さばいた日','k.cut':'精肉した日','organNote':'（内臓は獲れた日に処理）','aging':'（{n}日ねかせて）','k.label':'個体番号',
+  'h.safety':'安全性の検査','rad':'放射性物質検査：','radDate':'検査日 {d}','radAll':'{n}頭すべて {r}',
+  'h.parts':'この一頭から採れた部位',
+  'h.blend':'この商品に入っている {n}頭','blend.p':'まとめて作っているため、<b>このパックがどの一頭かは特定できません。</b> 使った一頭をすべて載せています。タップすると、その一頭の記録が開きます。',
+  'caughtOn':'{d}獲れ',
+  'thisAnimal':'この一頭','thisProduct':'この商品',
+  'h.voice':'{what}の記録の、最後の一行を',
+  'voice.p':'山で獲れて、さばかれて、いまあなたの前にあります。この一頭の記録は、食べた人の一言で終わります。<br>獲った猟師と、さばいた私たちが読みます。送るとすぐこのページに載ります{count}。',
+  'voice.count':'（これまでに {n}人）',
+  'l.stamps':'ひとことスタンプ（押すだけ）','l.taste':'おいしさ','l.dish':'どんな料理にしましたか（任意）','ph.dish':'例: 串焼き、ぼたん鍋、カレー',
+  'l.comment':'ひとこと（任意）','ph.comment':'味わい、驚いたこと、どなたと召し上がったか など',
+  'l.nick':'ニックネーム（任意・空欄なら「匿名さん」として載ります）','ph.nick':'例: 館山の田中、Tさん、はじめてジビエ',
+  'btn.send':'{what}の記録に一行残す','need1':'スタンプ・星・ひとことのどれか1つで大丈夫です。','sending':'送信しています…',
+  'sendFail':'送信できませんでした。通信をご確認ください。','sendFail2':'送信できませんでした。',
+  'thanks':'ありがとうございます。{nth}{what}の記録に、いま一行が加わりました。','nth':'この一頭を食べた {n}人目の声として、',
+  'h.voices':'{what}を食べた人の声{count}','voices.count':'（{n}人）','anon':'匿名さん','san':'{n} さん','mine':'あなたの一行',
+  'maskDate':'捕獲日 {d}','todayItem':'今日の商品：{v}',
+  'menu.p':'館山・南房総の山で獲れた野生の命を、館山ジビエセンターでお肉にしました。<br>召し上がった料理を選んで、星かスタンプを押してください。',
+  'menu.from':'この料理のお肉になった一頭','menu.voices':'みんなの声 {n}人','menu.cm.p':'獲った猟師と、さばいた私たちが読みます。このページに出るのは人数・星・スタンプの集計だけです。',
+  'menu.ph.comment':'味わい、初めて食べた感想、どなたと召し上がったか など','menu.ph.nick':'例: 館山の田中、はじめてジビエ',
+  'menu.btn':'感想を送る','menu.need':'召し上がった料理の星かスタンプを1つ押してください。','menu.thanks':'ありがとうございます！{dishes} の感想を受け取りました。','menu.partial':'（一部送れませんでした: {e}）',
+  'ev.inds':'一頭ずつ分かるお肉（{n}頭）','ev.inds.p':'タップすると、その一頭の記録が開きます。',
+  'ev.lots':'小分けパック・加工商品（{n}種）','ev.lots.p':'まとめて作るので、<b>どの一つがどの一頭かは特定できません。</b><br>分かっているものは、入っている一頭たちをすべて載せています。',
+  'ev.qty':'{n}個','ev.members':'この商品に入っている {n}頭','ev.product':'加工商品','ev.prep':'原料の記録は準備中です',
+  'ev.empty':'この出店に持ってきたお肉は、まだ登録されていません。','ev.foot':'お買い上げのお肉は、ラベルのQRから<br>その一頭の記録と感想欄が開きます。',
+  'mile.h':'フードマイレージ','mile.noCap':'獲れた地区の位置がまだ登録されていないため、距離を出せません。','mile.noCenter':'センターの位置がまだ登録されていません。',
+  'mile.still':'このお肉が館山・南房総の山から来ていることは変わりません。','mile.trip':'このお肉が旅した距離','mile.unreg':'（位置が未登録）',
+  'mile.total':'合計','mile.toCenter':'捕獲地点 → 館山ジビエセンター まで','mile.noVenue':'販売・提供地点までの距離は、まだ含まれていません。',
+  'mile.area':'獲れた場所は捕獲地区のおおよその中心で数えています。',
+  'mile.cap':'捕獲地点','mile.center':'館山ジビエセンター','mile.venue':'販売・提供地点',
+  'mile.what':'ⓘ フードマイレージって？',
+  'mile.info':'食べ物が「どれくらいの量を、どれくらいの距離運ばれてきたか」を見るための指標です。<br><b>フードマイレージ ＝ 食品の重量 × 輸送距離</b><br>一般に、生産地から食卓までの距離が短いほど、輸送に伴う環境負荷を小さくできる可能性があります。<br>館山ジビエは、館山周辺で捕獲された野生動物を館山ジビエセンターで食肉にしています。<br><span style="font-size:12px;color:var(--ink3);">※フードマイレージは輸送に関する指標であり、生産・加工・冷蔵冷凍などを含む食品全体の環境負荷を表すものではありません。</span>',
+  'mile.kgkm':'この商品のフードマイレージ','mile.calc':'商品重量 {kg} kg × 移動距離 {km}','mile.calcPart':'（捕獲地点→センターまで）',
+  'mile.cmp':'どれくらい近い？ 参考比較','mile.cmpNote':'一般的な輸送距離の参考値・概算です。','mile.thisMeat':'このお肉','mile.toC':'（センターまで）',
+  'mile.approx':'約 {n} km','mile.estimate':'参考値・概算','mile.ratio':'{name}（参考値）と比べて、移動距離は <b>約{n}分の1</b>。',
+  'mile.src':'出典と注記','mile.srcLink':'出典','mile.open':'どれくらい近い？ 参考比較を見る','mile.close':'閉じる',
+  'mile.msg':'この一頭は、{city}の山から{km}。','mile.msg2':'遠くから運ばれてきた食材ではなく、<br>この地域に生きていた命を、この地域で食材にしています。',
+  'mile.from':'{km}'
+};
+I18N.ja=JA;
+// DBから来る値の訳（表示だけ）。無い語はそのまま出す
+const VOCAB={
+ en:{ 'イノシシ':'Wild boar','シカ':'Sika deer','キョン':"Reeves's muntjac",'アライグマ':'Raccoon','ハクビシン':'Masked palm civet','タヌキ':'Raccoon dog','ノウサギ':'Japanese hare',
+  'オス':'male','メス':'female','くくり罠':'Snare trap','箱罠':'Box trap','銃':'Firearm','銃猟':'Firearm','検出下限値以下':'Below the detection limit',
+  'うまい！':'Delicious!','くさみゼロ':'No gamey smell','やわらかい':'Tender','子どもが完食':'Kids ate it all','また食べたい':'Want it again','初めて食べた':'First time trying',
+  'ロース':'Loin','ヒレ':'Tenderloin','肩ロース':'Shoulder loin','カタ':'Shoulder','バラ':'Belly','モモ':'Leg','モモ（全体）':'Leg (whole)','モモ（ソト）':'Leg (outside round)','モモ（ウチ）':'Leg (inside round)','モモ（シンタマ）':'Leg (knuckle)',
+  'スネ':'Shank','ネック':'Neck','チチカブ':'Brisket','ミンチ用':'For grinding','スライス用':'For slicing','味肉用':'For seasoned meat','唐揚げ用':'For karaage (fried)',
+  'ペットフード用':'Pet food','ペットフード用（あり）':'Pet food (bone-in)','ペットフード用（なし）':'Pet food (boneless)','レバー':'Liver','ハツ':'Heart','フワ':'Lungs','タン':'Tongue','ショウチョウ':'Small intestine','骨':'Bones',
+  '枝肉':'Carcass','枝肉（全体）':'Carcass (whole)','枝肉（上）':'Carcass (upper)','枝肉（中）':'Carcass (middle)','枝肉（下）':'Carcass (lower)',
+  'ミンチ肉':'Ground meat','ミンチ肉（粗挽き）':'Ground meat (coarse)','ミンチ肉（細挽き）':'Ground meat (fine)','スライス肉':'Sliced meat','骨付き':'Bone-in','小売':'retail',
+  '館山市':'Tateyama City','南房総市':'Minamiboso City','鴨川市':'Kamogawa City','鋸南町':'Kyonan Town',
+  '豪州産の牛肉':'Australian beef','米国産の豚肉':'US pork','チリ産の豚肉':'Chilean pork','館山':'Tateyama' },
+ 'zh-TW':{ 'イノシシ':'山豬','シカ':'梅花鹿','キョン':'山羌','アライグマ':'浣熊','ハクビシン':'白鼻心','タヌキ':'貉','ノウサギ':'野兔',
+  'オス':'公','メス':'母','くくり罠':'套索陷阱','箱罠':'箱型陷阱','銃':'槍獵','銃猟':'槍獵','検出下限値以下':'低於檢出下限',
+  'うまい！':'好吃！','くさみゼロ':'完全沒有腥味','やわらかい':'很嫩','子どもが完食':'孩子全吃光','また食べたい':'還想再吃','初めて食べた':'第一次吃',
+  'ロース':'里肌肉','ヒレ':'腰內肉（小里肌）','肩ロース':'梅花肉','カタ':'前腿肉','バラ':'五花肉','モモ':'後腿肉','モモ（全体）':'後腿肉（整塊）','モモ（ソト）':'後腿外側','モモ（ウチ）':'後腿內側','モモ（シンタマ）':'後腿心',
+  'スネ':'腱子肉','ネック':'頸肉','チチカブ':'胸口肉','ミンチ用':'絞肉用','スライス用':'切片用','味肉用':'調味肉用','唐揚げ用':'日式炸肉用',
+  'ペットフード用':'寵物食品用','ペットフード用（あり）':'寵物食品用（帶骨）','ペットフード用（なし）':'寵物食品用（去骨）','レバー':'肝','ハツ':'心','フワ':'肺','タン':'舌','ショウチョウ':'小腸','骨':'骨頭',
+  '枝肉':'屠體','枝肉（全体）':'屠體（整隻）','枝肉（上）':'屠體（上段）','枝肉（中）':'屠體（中段）','枝肉（下）':'屠體（下段）',
+  'ミンチ肉':'絞肉','ミンチ肉（粗挽き）':'粗絞肉','ミンチ肉（細挽き）':'細絞肉','スライス肉':'肉片','骨付き':'帶骨','小売':'零售',
+  '館山市':'館山市','南房総市':'南房總市','鴨川市':'鴨川市','鋸南町':'鋸南町',
+  '豪州産の牛肉':'澳洲牛肉','米国産の豚肉':'美國豬肉','チリ産の豚肉':'智利豬肉','館山':'館山' }
+};
+// 参考比較の既定3件の出典・注記の訳（DB側で別の値に変えたときは原文のまま出す）
+const REF_I18N={
+ en:{ '館山ジビエセンター試算（主産地: クイーンズランド州）':'Estimate by Tateyama Gibier Center (main production area: Queensland)',
+      '館山ジビエセンター試算（主産地: 中西部）':'Estimate by Tateyama Gibier Center (main production area: the Midwest)',
+      '館山ジビエセンター試算（産地の代表点: サンティアゴ周辺）':'Estimate by Tateyama Gibier Center (reference point: around Santiago)',
+      '産地の代表点〜館山ジビエセンターの大円距離（直線）の概算':'Approximate great-circle (straight-line) distance from a reference point in the production area to Tateyama Gibier Center' },
+ 'zh-TW':{ '館山ジビエセンター試算（主産地: クイーンズランド州）':'館山ジビエセンター試算（主要產地：昆士蘭州）',
+      '館山ジビエセンター試算（主産地: 中西部）':'館山ジビエセンター試算（主要產地：中西部）',
+      '館山ジビエセンター試算（産地の代表点: サンティアゴ周辺）':'館山ジビエセンター試算（產地代表點：聖地牙哥周邊）',
+      '産地の代表点〜館山ジビエセンターの大円距離（直線）の概算':'產地代表點至館山ジビエセンター的大圓距離（直線）概算' }
+};
+function pickLang(){
+  const q=(new URLSearchParams(location.search).get('lang')||'').toLowerCase();
+  const norm=v=>v==='ja'?'ja':v==='en'?'en':(v==='zh-tw'||v==='zh'||v==='tw'||v==='zh-hant')?'zh-TW':'';
+  if(norm(q)) return norm(q);
+  try{ const s=localStorage.getItem('story_lang'); if(I18N[s]) return s; }catch(e){}
+  const nav=String((navigator.languages&&navigator.languages[0])||navigator.language||'ja').toLowerCase();
+  if(nav.startsWith('ja')) return 'ja';
+  if(nav.startsWith('zh')) return 'zh-TW';
+  return 'en';
+}
+let LANG=pickLang();
+function t(k,vars){
+  let s=(I18N[LANG]&&I18N[LANG][k]!=null)?I18N[LANG][k]:(JA[k]!=null?JA[k]:k);
+  if(vars) s=s.replace(/\{(\w+)\}/g,(m,n)=>vars[n]!=null?vars[n]:'');
+  return s;
+}
+// DBの語を訳す（表示用・HTMLエスケープ済みを返す）
+function v(s){ const x=String(s==null?'':s); if(LANG==='ja'||!x) return esc(x); const d=VOCAB[LANG]||{}; return esc(d[x]!=null?d[x]:x); }
+const vw=s=>v(s);
+// かっこ: 英語は半角＋空白、日本語・中国語は全角
+function par(x){ return LANG==='en'?' ('+x+')':'（'+x+'）'; }   // 声の一覧では変数 v が声そのものを指すので、別名で呼ぶ
+// 部位名・商品名: 「骨付き ロース [上] [小売]」「スライス肉（2mm）」のような組み合わせも訳す
+function partL(name){
+  const raw=String(name==null?'':name); if(LANG==='ja'||!raw) return esc(raw);
+  const d=VOCAB[LANG]||{};
+  let s=raw.trim(), pre='', tags=[];
+  if(s.startsWith('骨付き')){ pre=(d['骨付き']||'骨付き')+' '; s=s.replace(/^骨付き\s*/,''); }
+  s=s.replace(/\s*\[([^\]]+)\]/g,(m,g)=>{ tags.push(d[g]||g); return ''; }).trim();
+  let body=d[s];
+  if(body==null){
+    const m=s.match(/^(.+?)（(.+)）$/);
+    if(m && d[m[1]]!=null) body=d[m[1]]+(LANG==='en'?' ('+(d[m[2]]||m[2])+')':'（'+(d[m[2]]||m[2])+'）');
+  }
+  if(body==null) body=s;
+  return esc(pre+body+(tags.length?(LANG==='en'?' ['+tags.join('] [')+']':'['+tags.join('][')+']'):''));
+}
+// 捕獲地「館山市 洲宮」→ 英語は「Tateyama City – 洲宮」（地区名は固有名詞なのでそのまま）
+function placeL(place){
+  const p=String(place==null?'':place); if(LANG==='ja'||!p) return esc(p);
+  const m=p.match(/^(\S+?[市町村])\s*(.*)$/); const d=VOCAB[LANG]||{};
+  if(m && d[m[1]]) return esc(d[m[1]]+(m[2]?(LANG==='en'?' – ':' ')+m[2]:''));
+  return esc(p);
+}
+function setLang(l){
+  if(!I18N[l]||l===LANG) return; LANG=l;
+  try{ localStorage.setItem('story_lang',l); }catch(e){}
+  applyStatic();
+  if(story){ if(mode==='menu') renderMenu(); else if(mode==='event') renderEvent(); else render(); }
+  else load();
+}
+function applyStatic(){
+  document.documentElement.lang=LANG;
+  document.title=t('title');
+  const set=(sel,html)=>{ const el=document.querySelector(sel); if(el) el.innerHTML=html; };
+  set('header .eyebrow',esc(t('eyebrow')));
+  set('header h1',esc(t(mode==='menu'?'h1.menu':mode==='event'?'h1.event':'h1')));
+  set('header .sub',esc(t(mode==='menu'?'sub.menu':mode==='event'?'sub.event':mode==='individual'?'sub.ind':'sub.pack')));
+  set('#shopH',esc(t('shop.h'))); set('#shopP',esc(t('shop.p'))); set('#shopBtn',esc(t('shop.btn')));
+  set('footer',t('footer'));
+  document.querySelectorAll('#langSw button').forEach(b=>{ const on=b.dataset.l===LANG; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on?'true':'false'); });
+}
+
 
 let story=null, rating=0;
 // ?c=8桁     … パックのラベルから（お手元のお肉）
@@ -174,8 +448,8 @@ function buildMileageModel(m, product){
   const leg1=(hasCap&&hasCenter&&m.leg1_km!=null)?Number(m.leg1_km):null;
   const hasVenue=!!(venue&&venue.lat!=null&&venue.lng!=null&&m.leg2_km!=null);
   const leg2=hasVenue?Number(m.leg2_km):null;
-  const legs=[{key:'capture-center',from:'捕獲地点',to:'館山ジビエセンター',km:leg1}];
-  if(venue) legs.push({key:'center-venue',from:'館山ジビエセンター',to:venue.name||'販売・提供地点',km:leg2});
+  const legs=[{key:'capture-center',from:t('mile.cap'),to:t('mile.center'),km:leg1}];
+  if(venue) legs.push({key:'center-venue',from:t('mile.center'),to:venue.name||t('mile.venue'),km:leg2});
   const totalKm=leg1==null?null:(hasVenue?Math.round((leg1+leg2)*10)/10:leg1);
   const productKg=(product&&product.kg!=null&&Number(product.kg)>0)?Number(product.kg):null; // 商品の実重量だけ。生体重量は使わない
   return { legs, leg1, leg2, hasCap, hasCenter, hasVenue, venueName:venue?(venue.name||''):null, totalKm,
@@ -186,60 +460,58 @@ function mileageHtml(m){
   const model=buildMileageModel(m, story&&story.product);
   if(!model) return '';
   const ind=(story&&story.individual)||{};
-  const city=cityOf(ind.place)||'館山';
+  const cityJa=cityOf(ind.place)||'館山'; const city=LANG==='ja'?cityJa:((VOCAB[LANG]||{})[cityJa+'市']||(VOCAB[LANG]||{})[cityJa]||cityJa);
   const items=refItems();
   let dist='';
   if(!model.hasCap||!model.hasCenter){
-    dist=`<div style="font-size:13px;color:var(--ink2);">${!model.hasCap?'獲れた地区の位置がまだ登録されていないため、距離を出せません。':'センターの位置がまだ登録されていません。'}<br>このお肉が館山・南房総の山から来ていることは変わりません。</div>`;
+    dist=`<div style="font-size:13px;color:var(--ink2);">${esc(!model.hasCap?t('mile.noCap'):t('mile.noCenter'))}<br>${esc(t('mile.still'))}</div>`;
   }else{
-    dist=`<div style="font-size:13px;color:var(--ink2);margin:-6px 0 4px;">このお肉が旅した距離</div>
-      ${model.legs.map(l=>`<div class="row"><span class="k" style="flex:0 0 auto;">${esc(l.from)} → ${esc(l.to)}</span><span class="v" style="margin-left:auto;">${l.km!=null?fmtKm(l.km):'（位置が未登録）'}</span></div>`).join('')}
+    dist=`<div style="font-size:13px;color:var(--ink2);margin:-6px 0 4px;">${esc(t('mile.trip'))}</div>
+      ${model.legs.map(l=>`<div class="row"><span class="k" style="flex:0 0 auto;">${esc(l.from)} → ${esc(l.to)}</span><span class="v" style="margin-left:auto;">${l.km!=null?fmtKm(l.km):esc(t('mile.unreg'))}</span></div>`).join('')}
       ${model.complete
-        ? `<div class="row" style="border-bottom:none;"><span class="k">合計</span><span class="v" style="font-size:20px;color:var(--moss);margin-left:auto;">${fmtKm(model.totalKm)}</span></div>`
-        : `<div class="row" style="border-bottom:none;"><span class="k" style="flex:0 0 auto;">捕獲地点 → 館山ジビエセンター まで</span><span class="v" style="font-size:20px;color:var(--moss);margin-left:auto;">${fmtKm(model.totalKm)}</span></div>
-           <div style="font-size:12px;color:var(--ink3);">販売・提供地点までの距離は、まだ含まれていません。</div>`}
-      ${model.captureSrc==='area'?'<div style="font-size:12px;color:var(--ink3);">獲れた場所は捕獲地区のおおよその中心で数えています。</div>':''}`;
+        ? `<div class="row" style="border-bottom:none;"><span class="k">${esc(t('mile.total'))}</span><span class="v" style="font-size:20px;color:var(--moss);margin-left:auto;">${fmtKm(model.totalKm)}</span></div>`
+        : `<div class="row" style="border-bottom:none;"><span class="k" style="flex:0 0 auto;">${esc(t('mile.toCenter'))}</span><span class="v" style="font-size:20px;color:var(--moss);margin-left:auto;">${fmtKm(model.totalKm)}</span></div>
+           <div style="font-size:12px;color:var(--ink3);">${esc(t('mile.noVenue'))}</div>`}
+      ${model.captureSrc==='area'?`<div style="font-size:12px;color:var(--ink3);">${esc(t('mile.area'))}</div>`:''}`;
   }
-  const info=`<details id="mileInfo" style="margin-top:10px;"><summary style="cursor:pointer;font-size:13px;color:var(--gold);">ⓘ フードマイレージって？</summary>
+  const info=`<details id="mileInfo" style="margin-top:10px;"><summary style="cursor:pointer;font-size:13px;color:var(--gold);">${esc(t('mile.what'))}</summary>
     <div style="font-size:13.5px;color:var(--ink2);line-height:1.8;margin-top:8px;padding:12px;background:var(--bg);border-radius:10px;">
-      食べ物が「どれくらいの量を、どれくらいの距離運ばれてきたか」を見るための指標です。<br>
-      <b>フードマイレージ ＝ 食品の重量 × 輸送距離</b><br>
-      一般に、生産地から食卓までの距離が短いほど、輸送に伴う環境負荷を小さくできる可能性があります。<br>
-      館山ジビエは、館山周辺で捕獲された野生動物を館山ジビエセンターで食肉にしています。<br>
-      <span style="font-size:12px;color:var(--ink3);">※フードマイレージは輸送に関する指標であり、生産・加工・冷蔵冷凍などを含む食品全体の環境負荷を表すものではありません。</span>
+      ${t('mile.info')}
     </div></details>`;
-  const strict=model.kgKm!=null?`<div class="row" id="mileKgKm" style="margin-top:8px;border-top:1px dashed var(--line);border-bottom:none;padding-top:10px;"><span class="k" style="flex:0 0 auto;">この商品のフードマイレージ</span><span class="v" style="margin-left:auto;">${model.kgKm.toLocaleString()} kg・km</span></div>
-      <div style="font-size:12px;color:var(--ink3);">商品重量 ${model.productKg.toFixed(2)} kg × 移動距離 ${fmtKm(model.totalKm)}${model.complete?'':'（捕獲地点→センターまで）'}</div>`:'';
+  const strict=model.kgKm!=null?`<div class="row" id="mileKgKm" style="margin-top:8px;border-top:1px dashed var(--line);border-bottom:none;padding-top:10px;"><span class="k" style="flex:0 0 auto;">${esc(t('mile.kgkm'))}</span><span class="v" style="margin-left:auto;">${model.kgKm.toLocaleString()} kg・km</span></div>
+      <div style="font-size:12px;color:var(--ink3);">${esc(t('mile.calc',{kg:model.productKg.toFixed(2),km:fmtKm(model.totalKm)}))}${model.complete?'':esc(t('mile.calcPart'))}</div>`:'';
   let cmp='', btn='';
   if(model.totalKm!=null&&items.length){
     const maxKm=Math.max(...items.map(f=>Number(f.km)));
     const bar=(name,km,mine,note)=>`<div style="margin-top:8px;">
-        <div style="display:flex;justify-content:space-between;font-size:12.5px;${mine?'font-weight:700;color:var(--moss);':'color:var(--ink2);'}"><span>${esc(name)}</span><span>${mine?fmtKm(km):'約 '+Math.round(km).toLocaleString()+' km'}${note?` <span style="font-size:11px;color:var(--ink3);">${esc(note)}</span>`:''}</span></div>
+        <div style="display:flex;justify-content:space-between;font-size:12.5px;${mine?'font-weight:700;color:var(--moss);':'color:var(--ink2);'}"><span>${esc(name)}</span><span>${mine?fmtKm(km):esc(t('mile.approx',{n:Math.round(km).toLocaleString()}))}${note?` <span style="font-size:11px;color:var(--ink3);">${esc(note)}</span>`:''}</span></div>
         <div style="height:9px;background:var(--line);border-radius:5px;overflow:hidden;"><div style="height:100%;width:${Math.max(1.5,Math.min(100,km/maxKm*100))}%;background:${mine?'var(--moss)':'var(--ink3)'};border-radius:5px;"></div></div>
       </div>`;
     const first=items[0]; const ratio=model.totalKm>0?Math.round(Number(first.km)/model.totalKm):null;
     cmp=`<div id="mileBody" style="display:none;margin-top:10px;">
-      <div style="font-size:14px;font-weight:700;">${esc(REF.title||'どれくらい近い？ 参考比較')}</div>
-      <div style="font-size:12px;color:var(--ink3);">${esc(REF.note||'一般的な輸送距離の参考値・概算です。')}</div>
-      ${bar('このお肉'+(model.complete?'':'（センターまで）'),model.totalKm,true,'')}${items.map(f=>bar(f.name,Number(f.km),false,f.kind==='estimate'?'参考値・概算':'')).join('')}
-      ${ratio?`<div style="font-size:12.5px;color:var(--ink2);margin-top:10px;">${esc(first.name)}（参考値）と比べて、移動距離は <b>約${ratio.toLocaleString()}分の1</b>。</div>`:''}
-      <details style="margin-top:8px;"><summary style="cursor:pointer;font-size:12px;color:var(--ink3);">出典と注記</summary>
-        <ul style="font-size:12px;color:var(--ink3);padding-left:18px;margin:6px 0 0;">${items.map(f=>`<li>${esc(f.name)}：${esc(f.source)}${f.calculationNote?'／'+esc(f.calculationNote):''}${f.sourceUrl?` <a href="${esc(f.sourceUrl)}" target="_blank" rel="noopener">出典</a>`:''}</li>`).join('')}</ul></details>
+      <div style="font-size:14px;font-weight:700;">${esc(LANG==='ja'?(REF.title||t('mile.cmp')):t('mile.cmp'))}</div>
+      <div style="font-size:12px;color:var(--ink3);">${esc(LANG==='ja'?(REF.note||t('mile.cmpNote')):t('mile.cmpNote'))}</div>
+      ${bar(t('mile.thisMeat')+(model.complete?'':t('mile.toC')),model.totalKm,true,'')}${items.map(f=>bar(refName(f.name),Number(f.km),false,f.kind==='estimate'?t('mile.estimate'):'')).join('')}
+      ${ratio?`<div style="font-size:12.5px;color:var(--ink2);margin-top:10px;">${t('mile.ratio',{name:esc(refName(first.name)),n:ratio.toLocaleString()})}</div>`:''}
+      <details style="margin-top:8px;"><summary style="cursor:pointer;font-size:12px;color:var(--ink3);">${esc(t('mile.src'))}</summary>
+        <ul style="font-size:12px;color:var(--ink3);padding-left:18px;margin:6px 0 0;">${items.map(f=>`<li>${esc(refName(f.name))}${LANG==='en'?': ':'：'}${esc(refText(f.source))}${f.calculationNote?' / '+esc(refText(f.calculationNote)):''}${f.sourceUrl?` <a href="${esc(f.sourceUrl)}" target="_blank" rel="noopener">${esc(t('mile.srcLink'))}</a>`:''}</li>`).join('')}</ul></details>
     </div>`;
-    btn=`<button type="button" class="send" id="mileBtn" style="margin-top:12px;background:var(--gold-soft);color:var(--gold);border:1px solid var(--gold);" onclick="toggleMileage()">どれくらい近い？ 参考比較を見る</button>`;
+    btn=`<button type="button" class="send" id="mileBtn" style="margin-top:12px;background:var(--gold-soft);color:var(--gold);border:1px solid var(--gold);" onclick="toggleMileage()">${esc(t('mile.open'))}</button>`;
   }
   const msg=`<div id="mileMsg" style="margin-top:16px;text-align:center;">
-      <div style="font-size:20px;font-weight:700;color:var(--moss);line-height:1.5;">この一頭は、${esc(city)}の山から${model.leg1!=null?`<span style="white-space:nowrap;">${fmtKm(model.leg1)}</span>`:''}。</div>
-      <div style="font-size:13.5px;color:var(--ink2);margin-top:6px;line-height:1.8;">遠くから運ばれてきた食材ではなく、<br>この地域に生きていた命を、この地域で食材にしています。</div>
+      <div style="font-size:20px;font-weight:700;color:var(--moss);line-height:1.5;">${t('mile.msg',{city:esc(city),km:model.leg1!=null?t('mile.from',{km:`<span style="white-space:nowrap;">${fmtKm(model.leg1)}</span>`}):''})}</div>
+      <div style="font-size:13.5px;color:var(--ink2);margin-top:6px;line-height:1.8;">${t('mile.msg2')}</div>
     </div>`;
-  return `<div class="card"><h2><span class="ic">🚚</span>フードマイレージ</h2>${dist}${info}${strict}${btn}${cmp}${msg}</div>`;
+  return `<div class="card"><h2><span class="ic">🚚</span>${esc(t('mile.h'))}</h2>${dist}${info}${strict}${btn}${cmp}${msg}</div>`;
 }
 function toggleMileage(){
   const b=document.getElementById('mileBody'), btn=document.getElementById('mileBtn');
   if(!b||!btn) return;
   const open=b.style.display==='none'; b.style.display=open?'block':'none';
-  btn.textContent=open?'閉じる':'どれくらい近い？ 参考比較を見る';
+  btn.textContent=open?t('mile.close'):t('mile.open');
 }
+function refName(n){ return LANG==='ja'?n:((VOCAB[LANG]||{})[n]||n); }
+function refText(x){ return LANG==='ja'?x:((REF_I18N[LANG]||{})[x]||x); }
 function toggleStamp(s){ if(picked.has(s)) picked.delete(s); else picked.add(s); paintStamps(); }
 function paintStamps(){
   document.querySelectorAll('#stamps button').forEach(b=>b.classList.toggle('on', picked.has(b.dataset.s)));
@@ -247,30 +519,16 @@ function paintStamps(){
 
 async function load(){
   const box=document.getElementById('main');
-  const sub=document.querySelector('header .sub');
-  if(mode==='none'){ box.innerHTML='<div class="center">お肉のラベルのQRコードから開いてください。</div>'; return; }
-  if(mode==='individual') sub.textContent='この一頭が、どこで生まれてどう届いたか';
-  if(mode==='menu'){
-    document.querySelector('header h1').textContent='ジビエ料理の感想';
-    sub.textContent='召し上がったジビエ料理を選んで、ひとこと教えてください';
-  }
-  if(mode==='event'){
-    document.querySelector('header h1').textContent='本日のジビエ';
-    sub.textContent='いま並んでいるお肉が、どこで獲れた一頭か';
-  }
+  applyStatic();
+  if(mode==='none'){ box.innerHTML=`<div class="center">${esc(t('none'))}</div>`; return; }
+  box.innerHTML=`<div class="center">${esc(t('loading'))}</div>`;
   try{
     [story]=await Promise.all([fetchStory(), loadReference()]);
   }catch(e){
-    box.innerHTML='<div class="center">うまく読み込めませんでした。時間をおいてお試しください。</div>'; return;
+    box.innerHTML=`<div class="center">${esc(t('loadFail'))}</div>`; return;
   }
   if(!story){
-    box.innerHTML= mode==='menu'
-      ? '<div class="center">このメニューが見つかりませんでした。</div>'
-      : mode==='event'
-      ? '<div class="center">この出店の一覧が見つかりませんでした。</div>'
-      : mode==='individual'
-      ? '<div class="center">この個体番号が見つかりませんでした。<br>番号をご確認ください。</div>'
-      : '<div class="center">この番号のお肉が見つかりませんでした。<br>ラベルの数字をご確認ください。</div>';
+    box.innerHTML=`<div class="center">${t(mode==='menu'?'nf.menu':mode==='event'?'nf.event':mode==='individual'?'nf.ind':'nf.pack')}</div>`;
     return;
   }
   if(mode==='menu') renderMenu(); else if(mode==='event') renderEvent(); else render();
@@ -297,26 +555,26 @@ function renderMenu(thanks){
   let h=`<div class="card prod">
     <div class="nm">${esc(mn.title||'')}</div>
     ${(mn.date||mn.venue)?`<div class="kg">${esc(mn.date||'')}${mn.venue?' '+esc(mn.venue):''}</div>`:''}
-    <div style="font-size:13.5px;color:var(--ink2);margin-top:8px;line-height:1.8;">館山・南房総の山で獲れた野生の命を、館山ジビエセンターでお肉にしました。<br>召し上がった料理を選んで、星かスタンプを押してください。</div>
+    <div style="font-size:13.5px;color:var(--ink2);margin-top:8px;line-height:1.8;">${t('menu.p')}</div>
   </div>`;
   dishes.forEach((d,i)=>{
     const mem=d.members||[];
     h+=`<div class="card mdish" id="mdish-${i}">
       <h2><span class="ic">🍽</span>${esc(d.name)}${d.note?`<span style="font-size:12.5px;font-weight:400;color:var(--ink2);">${esc(d.note)}</span>`:''}</h2>
       <div class="stars" id="mstars-${i}">${[1,2,3,4,5].map(n=>`<button type="button" data-n="${n}" onclick="menuSetRating(${i},${n})">★</button>`).join('')}</div>
-      <div class="chips" id="mstamps-${i}" style="margin-top:10px;">${STAMPS.map(s=>`<button type="button" class="chip" data-s="${esc(s)}" onclick="menuToggleStamp(${i},'${esc(s)}')">${esc(s)}</button>`).join('')}</div>
-      ${mem.length?`<div class="lot-n" style="margin-top:10px;">この料理のお肉になった一頭</div><div class="chips">${mem.map(m=>`<a class="chip chip-a" href="?i=${encodeURIComponent(m.label)}">${esc(m.place||m.label)}${m.capture_date?' '+esc(m.capture_date):''}</a>`).join('')}</div>`:''}
-      ${d.count?`<div class="lot-n" style="margin-top:10px;">みんなの声 ${d.count}人${d.avg?`・<span style="color:var(--gold)">★${esc(d.avg)}</span>`:''}${Object.keys(d.stamps||{}).length?'　'+Object.entries(d.stamps).sort((a,b)=>b[1]-a[1]).map(([s,n])=>`${esc(s)}×${n}`).join('　'):''}</div>`:''}
+      <div class="chips" id="mstamps-${i}" style="margin-top:10px;">${STAMPS.map(s=>`<button type="button" class="chip" data-s="${esc(s)}" onclick="menuToggleStamp(${i},'${esc(s)}')">${v(s)}</button>`).join('')}</div>
+      ${mem.length?`<div class="lot-n" style="margin-top:10px;">${esc(t('menu.from'))}</div><div class="chips">${mem.map(m=>`<a class="chip chip-a" href="?i=${encodeURIComponent(m.label)}">${m.place?placeL(m.place):esc(m.label)}${m.capture_date?' '+esc(m.capture_date):''}</a>`).join('')}</div>`:''}
+      ${d.count?`<div class="lot-n" style="margin-top:10px;">${esc(t('menu.voices',{n:d.count}))}${d.avg?`・<span style="color:var(--gold)">★${esc(d.avg)}</span>`:''}${Object.keys(d.stamps||{}).length?'　'+Object.entries(d.stamps).sort((a,b)=>b[1]-a[1]).map(([s,n])=>`${v(s)}×${n}`).join('　'):''}</div>`:''}
     </div>`;
   });
   h+=`<div class="card">
-    <label for="comment" style="margin-top:0;">ひとこと（任意）</label>
-    <textarea id="comment" maxlength="1000" placeholder="味わい、初めて食べた感想、どなたと召し上がったか など"></textarea>
-    <label for="nickname">ニックネーム（任意）</label>
-    <input id="nickname" maxlength="60" placeholder="例: 館山の田中、はじめてジビエ">
-    <button class="send" id="send" onclick="sendMenu()">感想を送る</button>
+    <label for="comment" style="margin-top:0;">${esc(t('l.comment'))}</label>
+    <textarea id="comment" maxlength="1000" placeholder="${esc(t('menu.ph.comment'))}"></textarea>
+    <label for="nickname">${esc(LANG==='ja'?'ニックネーム（任意）':t('l.nick'))}</label>
+    <input id="nickname" maxlength="60" placeholder="${esc(t('menu.ph.nick'))}">
+    <button class="send" id="send" onclick="sendMenu()">${esc(t('menu.btn'))}</button>
     <div class="msg" id="msg"></div>
-    <div style="font-size:12px;color:var(--ink3);margin-top:8px;">獲った猟師と、さばいた私たちが読みます。このページに出るのは人数・星・スタンプの集計だけです。</div>
+    <div style="font-size:12px;color:var(--ink3);margin-top:8px;">${esc(t('menu.cm.p'))}</div>
   </div>`;
   document.getElementById('main').innerHTML=h;
   menuPaint();
@@ -326,8 +584,8 @@ async function sendMenu(){
   const btn=document.getElementById('send'), msg=document.getElementById('msg');
   const comment=document.getElementById('comment').value.trim(), nickname=document.getElementById('nickname').value;
   const picks=(story.dishes||[]).filter(d=>{ const m=menuIn[d.name]; return m&&(m.rating||m.stamps.size); });
-  if(!picks.length){ msg.style.color='var(--gold)'; msg.textContent='召し上がった料理の星かスタンプを1つ押してください。'; return; }
-  btn.disabled=true; msg.style.color='var(--ink2)'; msg.textContent='送信しています…';
+  if(!picks.length){ msg.style.color='var(--gold)'; msg.textContent=t('menu.need'); return; }
+  btn.disabled=true; msg.style.color='var(--ink2)'; msg.textContent=t('sending');
   try{
     let ok=0, err='';
     for(let k=0;k<picks.length;k++){
@@ -335,13 +593,13 @@ async function sendMenu(){
       // ひとことは最初の料理に1回だけ付ける（同じ文を料理の数だけ重ねない）
       const r=await rpc('story_add_voice_menu',{p_code:menuCode,p_dish:d.name,p_nickname:nickname,p_rating:m.rating||null,
         p_comment:k===0?comment:'',p_stamps:[...m.stamps]});
-      if(r&&r.ok) ok++; else err=(r&&r.error)||'送信できませんでした。';
+      if(r&&r.ok) ok++; else err=(LANG==='ja'&&r&&r.error)||t('sendFail2');
     }
     if(!ok){ msg.style.color='var(--gold)'; msg.textContent=err; btn.disabled=false; return; }
     story=await fetchStory(); menuIn={};
-    renderMenu('ありがとうございます！'+picks.map(d=>d.name).join('・')+' の感想を受け取りました。'+(err?'（一部送れませんでした: '+err+'）':''));
+    renderMenu(t('menu.thanks',{dishes:picks.map(d=>d.name).join('・')})+(err?t('menu.partial',{e:err}):''));
   }catch(e){
-    msg.style.color='var(--gold)'; msg.textContent='送信できませんでした。通信をご確認ください。';
+    msg.style.color='var(--gold)'; msg.textContent=t('sendFail');
     btn.disabled=false;
   }
 }
@@ -359,41 +617,36 @@ function renderEvent(){
   </div>`;
 
   if(inds.length){
-    h+=`<div class="card"><h2><span class="ic">🌿</span>一頭ずつ分かるお肉（${inds.length}頭）</h2>
-      <div style="font-size:13px;color:var(--ink2);margin:-6px 0 10px;">タップすると、その一頭の記録が開きます。</div>
+    h+=`<div class="card"><h2><span class="ic">🌿</span>${esc(t('ev.inds',{n:inds.length}))}</h2>
+      <div style="font-size:13px;color:var(--ink2);margin:-6px 0 10px;">${esc(t('ev.inds.p'))}</div>
       ${inds.map(i=>`<a class="lnk" href="?i=${encodeURIComponent(i.label)}">
         <div class="lnk-main">
-          <div class="lnk-t">${esc(i.place||'—')}</div>
-          <div class="lnk-s">${esc(i.species||'')}${i.sex?`（${esc(i.sex)}）`:''}${i.weight_total?` ${esc(i.weight_total)}kg`:''}
-            ${i.capture_date?` ・ ${esc(i.capture_date)}獲れ`:''}</div>
-          ${(i.parts&&i.parts.length)?`<div class="chips">${i.parts.map(p=>`<span class="chip">${esc(p)}</span>`).join('')}</div>`:''}
+          <div class="lnk-t">${i.place?placeL(i.place):'—'}</div>
+          <div class="lnk-s">${v(i.species||'')}${i.sex?par(v(i.sex)):''}${i.weight_total?` ${esc(i.weight_total)}kg`:''}
+            ${i.capture_date?` ・ ${esc(t('caughtOn',{d:i.capture_date}))}`:''}</div>
+          ${(i.parts&&i.parts.length)?`<div class="chips">${i.parts.map(p=>`<span class="chip">${partL(p)}</span>`).join('')}</div>`:''}
         </div><span class="lnk-go">›</span></a>`).join('')}
     </div>`;
   }
 
   if(lots.length){
-    h+=`<div class="card"><h2><span class="ic">🍖</span>小分けパック・加工商品（${lots.length}種）</h2>
-      <div style="font-size:13px;color:var(--ink2);margin:-6px 0 10px;">
-        まとめて作るので、<b>どの一つがどの一頭かは特定できません。</b><br>
-        分かっているものは、入っている一頭たちをすべて載せています。
-      </div>
+    h+=`<div class="card"><h2><span class="ic">🍖</span>${esc(t('ev.lots',{n:lots.length}))}</h2>
+      <div style="font-size:13px;color:var(--ink2);margin:-6px 0 10px;">${t('ev.lots.p')}</div>
       ${lots.map(l=>`<div class="lot">
-        <div class="lot-h">${esc(l.name||'—')}<span class="lot-q">${esc(l.qty)}個</span></div>
+        <div class="lot-h">${l.name?partL(l.name):'—'}<span class="lot-q">${esc(t('ev.qty',{n:l.qty}))}</span></div>
         ${(l.members&&l.members.length)
-          ? `<div class="lot-n">この商品に入っている ${l.members.length}頭</div>
-             <div class="chips">${l.members.map(m=>`<a class="chip chip-a" href="?i=${encodeURIComponent(m.label)}">${esc(m.place||m.label)}</a>`).join('')}</div>`
-          : `<div class="lot-n">${l.kind==='product'?'加工商品':'原料の記録は準備中です'}</div>`}
+          ? `<div class="lot-n">${esc(t('ev.members',{n:l.members.length}))}</div>
+             <div class="chips">${l.members.map(m=>`<a class="chip chip-a" href="?i=${encodeURIComponent(m.label)}">${m.place?placeL(m.place):esc(m.label)}</a>`).join('')}</div>`
+          : `<div class="lot-n">${esc(l.kind==='product'?t('ev.product'):t('ev.prep'))}</div>`}
       </div>`).join('')}
     </div>`;
   }
 
   if(!inds.length && !lots.length){
-    h+='<div class="center">この出店に持ってきたお肉は、まだ登録されていません。</div>';
+    h+=`<div class="center">${esc(t('ev.empty'))}</div>`;
   }
 
-  h+=`<div class="card" style="text-align:center;font-size:13.5px;color:var(--ink2);">
-    お買い上げのお肉は、ラベルのQRから<br>その一頭の記録と感想欄が開きます。
-  </div>`;
+  h+=`<div class="card" style="text-align:center;font-size:13.5px;color:var(--ink2);">${t('ev.foot')}</div>`;
   document.getElementById('main').innerHTML=h;
 }
 
@@ -404,7 +657,7 @@ function render(){
 
   if(p && p.name){
     h+=`<div class="card prod">
-      <div class="nm">${esc(p.name)}</div>
+      <div class="nm">${partL(p.name)}</div>
       ${p.kg?`<div class="kg">${Number(p.kg).toFixed(3)} kg</div>`:''}
       ${p.ident?`<div class="cd">${esc(p.ident)}</div>`:''}
     </div>`;
@@ -412,93 +665,93 @@ function render(){
     // 個体から開いたとき（出店シートのQRなど）。パックではなく一頭を見出しにする
     const sh=story.sheet||{}, ev=story.event||null;
     h+=`<div class="card prod">
-      ${story.photo?`<div class="ph-wrap"><img src="${esc(story.photo)}" alt="" onload="storyMaskSign(this)">${(story.photo_kind!=='sheet' && i.hunter_public!==true)?`<div class="sign-mask"><b>${esc(i.label||'')}</b><span>捕獲日 ${esc(i.capture_date||'')}</span></div>`:''}</div>`:''}
-      <div class="nm">${esc(i.place||'—')} の一頭</div>
-      <div class="kg">${esc(i.species||'')}${i.sex?`（${esc(i.sex)}）`:''}${i.weight_total?` ${esc(i.weight_total)} kg`:''}</div>
+      ${story.photo?`<div class="ph-wrap"><img src="${esc(story.photo)}" alt="" onload="storyMaskSign(this)">${(story.photo_kind!=='sheet' && i.hunter_public!==true)?`<div class="sign-mask"><b>${esc(i.label||'')}</b><span>${esc(t('maskDate',{d:i.capture_date||''}))}</span></div>`:''}</div>`:''}
+      <div class="nm">${t('oneAnimal',{place:i.place?placeL(i.place):'—'})}</div>
+      <div class="kg">${v(i.species||'')}${i.sex?par(v(i.sex)):''}${i.weight_total?` ${esc(i.weight_total)} kg`:''}</div>
       <div class="cd">${esc(i.label||'')}</div>
       ${sh.story_text?`<div style="margin-top:12px;font-size:14.5px;line-height:1.8;text-align:left;">${esc(sh.story_text)}</div>`:''}
-      ${sh.product_note?`<div class="chips" style="justify-content:center;margin-top:10px;"><span class="chip">今日の商品：${esc(sh.product_note)}</span></div>`:''}
+      ${sh.product_note?`<div class="chips" style="justify-content:center;margin-top:10px;"><span class="chip">${esc(t('todayItem',{v:sh.product_note}))}</span></div>`:''}
       ${ev?`<div class="cd" style="margin-top:8px;">${esc(ev.venue||'')}${ev.date?' '+esc(ev.date):''}</div>`:''}
     </div>`;
   }
 
   // まとめて作る商品は、どのパックがどの一頭かを言えない。入っている頭を全部載せる。
   if(blend && blend.length){
-    h+=`<div class="card"><h2><span class="ic">🍖</span>この商品に入っている ${blend.length}頭</h2>
-      <div style="font-size:13px;color:var(--ink2);margin:-6px 0 10px;">
-        まとめて作っているため、<b>このパックがどの一頭かは特定できません。</b>
-        使った一頭をすべて載せています。タップすると、その一頭の記録が開きます。
-      </div>
+    h+=`<div class="card"><h2><span class="ic">🍖</span>${esc(t('h.blend',{n:blend.length}))}</h2>
+      <div style="font-size:13px;color:var(--ink2);margin:-6px 0 10px;">${t('blend.p')}</div>
       ${blend.map(b=>`<a class="lnk" href="?i=${encodeURIComponent(b.label)}">
         <div class="lnk-main">
-          <div class="lnk-t">${esc(b.place||'—')}</div>
-          <div class="lnk-s">${esc(b.species||'')}${b.sex?`（${esc(b.sex)}）`:''}${b.capture_date?` ・ ${esc(b.capture_date)}獲れ`:''}${b.method?` ・ ${esc(b.method)}`:''}</div>
+          <div class="lnk-t">${b.place?placeL(b.place):'—'}</div>
+          <div class="lnk-s">${v(b.species||'')}${b.sex?par(v(b.sex)):''}${b.capture_date?` ・ ${esc(t('caughtOn',{d:b.capture_date}))}`:''}${b.method?` ・ ${v(b.method)}`:''}</div>
         </div><span class="lnk-go">›</span></a>`).join('')}
       ${blend.every(b=>b.radiation_result)
-        ? `<div class="safe" style="margin-top:10px;">放射性物質検査：<b>${blend.length}頭すべて ${esc(blend[0].radiation_result)}</b></div>` : ''}
+        ? `<div class="safe" style="margin-top:10px;">${esc(t('rad'))}<b>${t('radAll',{n:blend.length,r:v(blend[0].radiation_result)})}</b></div>` : ''}
     </div>`;
   }
 
   if(i){
     h+=`<div class="card">
-      <h2><span class="ic">🌿</span>このお肉になった一頭</h2>
-      <div class="row"><span class="k">獲れた場所</span><span class="v">${esc(i.place||'—')}</span></div>
-      <div class="row"><span class="k">獲れた日</span><span class="v">${esc(i.capture_date||'—')}</span></div>
-      ${i.method?`<div class="row"><span class="k">捕獲方法</span><span class="v">${esc(i.method)}</span></div>`:''}
-      ${i.species?`<div class="row"><span class="k">鳥獣種</span><span class="v">${esc(i.species)}${i.sex?'（'+esc(i.sex)+'）':''}</span></div>`:''}
-      ${i.weight_total?`<div class="row"><span class="k">体重</span><span class="v">${esc(i.weight_total)} kg</span></div>`:''}
-      ${i.processed_date?`<div class="row"><span class="k">${i.processed_kind==='organ'?'さばいた日':'精肉した日'}</span><span class="v">${esc(i.processed_date)}${i.processed_kind==='organ'?`<span style="font-weight:400;color:var(--ink2);font-size:13px;">（内臓は獲れた日に処理）</span>`:(i.aging_days!=null?`<span style="font-weight:400;color:var(--ink2);font-size:13px;">（${esc(i.aging_days)}日ねかせて）</span>`:'')}</span></div>`:''}
-      <div class="row"><span class="k">個体番号</span><span class="v">${esc(i.label||'—')}</span></div>
+      <h2><span class="ic">🌿</span>${esc(t('h.animal'))}</h2>
+      <div class="row"><span class="k">${esc(t('k.place'))}</span><span class="v">${i.place?placeL(i.place):'—'}</span></div>
+      <div class="row"><span class="k">${esc(t('k.date'))}</span><span class="v">${esc(i.capture_date||'—')}</span></div>
+      ${i.method?`<div class="row"><span class="k">${esc(t('k.method'))}</span><span class="v">${v(i.method)}</span></div>`:''}
+      ${i.species?`<div class="row"><span class="k">${esc(t('k.species'))}</span><span class="v">${v(i.species)}${i.sex?par(v(i.sex)):''}</span></div>`:''}
+      ${i.weight_total?`<div class="row"><span class="k">${esc(t('k.weight'))}</span><span class="v">${esc(i.weight_total)} kg</span></div>`:''}
+      ${i.processed_date?`<div class="row"><span class="k">${esc(i.processed_kind==='organ'?t('k.butchered'):t('k.cut'))}</span><span class="v">${esc(i.processed_date)}${i.processed_kind==='organ'?`<span style="font-weight:400;color:var(--ink2);font-size:13px;">${esc(t('organNote'))}</span>`:(i.aging_days!=null?`<span style="font-weight:400;color:var(--ink2);font-size:13px;">${esc(t('aging',{n:i.aging_days}))}</span>`:'')}</span></div>`:''}
+      <div class="row"><span class="k">${esc(t('k.label'))}</span><span class="v">${esc(i.label||'—')}</span></div>
     </div>`;
 
     if(i.radiation_result){
-      h+=`<div class="card"><h2><span class="ic">🔬</span>安全性の検査</h2>
-        <div class="safe">放射性物質検査：<b>${esc(i.radiation_result)}</b>${i.radiation_date?`<br><span style="font-size:12px;">検査日 ${esc(i.radiation_date)}</span>`:''}</div>
+      h+=`<div class="card"><h2><span class="ic">🔬</span>${esc(t('h.safety'))}</h2>
+        <div class="safe">${esc(t('rad'))}<b>${v(i.radiation_result)}</b>${i.radiation_date?`<br><span style="font-size:12px;">${esc(t('radDate',{d:i.radiation_date}))}</span>`:''}</div>
       </div>`;
     }
     if(story.mileage) h+=mileageHtml(story.mileage);
   }
 
   if(parts.length){
-    h+=`<div class="card"><h2><span class="ic">🔪</span>この一頭から採れた部位</h2>
-      <div class="chips">${parts.map(x=>`<span class="chip">${esc(x.part)}${x.kg?' '+Number(x.kg).toFixed(2)+'kg':''}</span>`).join('')}</div>
+    h+=`<div class="card"><h2><span class="ic">🔪</span>${esc(t('h.parts'))}</h2>
+      <div class="chips">${parts.map(x=>`<span class="chip">${partL(x.part)}${x.kg?' '+Number(x.kg).toFixed(2)+'kg':''}</span>`).join('')}</div>
     </div>`;
   }
 
   /* 感想。特典は付けない。「あなたの一言が、この一頭の記録の最後の行になる」ことが意味。
      書かなくてもスタンプ1つで残せる。送るとその場で掲載され、何人目かが分かる（2026-09-16） */
   const vc=story.voice_count!=null?Number(story.voice_count):voices.length;
+  const what=t(blend?'thisProduct':'thisAnimal');
+  // 送信中・送信後に言語を切り替えても、書きかけの内容は消さない
+  const keep=k=>{ const el=document.getElementById(k); return el?el.value:''; };
+  const kept={dish:keep('dish'),comment:keep('comment'),nickname:keep('nickname')};
   h+=`<div class="card">
-    <h2><span class="ic">💬</span>${blend?'この商品':'この一頭'}の記録の、最後の一行を</h2>
+    <h2><span class="ic">💬</span>${esc(t('h.voice',{what}))}</h2>
     <div style="font-size:13.5px;color:var(--ink2);margin-bottom:6px;line-height:1.8;">
-      山で獲れて、さばかれて、いまあなたの前にあります。この一頭の記録は、食べた人の一言で終わります。<br>
-      獲った猟師と、さばいた私たちが読みます。送るとすぐこのページに載ります${vc?`（これまでに ${vc}人）`:''}。
+      ${t('voice.p',{count:vc?esc(t('voice.count',{n:vc})):''})}
     </div>
-    <label>ひとことスタンプ（押すだけ）</label>
-    <div class="chips" id="stamps">${STAMPS.map(s=>`<button type="button" class="chip" data-s="${esc(s)}" onclick="toggleStamp('${esc(s)}')" style="border:1px solid var(--line);background:var(--bg);color:var(--ink2);cursor:pointer;font-size:14px;padding:8px 12px;font-family:inherit;">${esc(s)}</button>`).join('')}</div>
-    <label>おいしさ</label>
+    <label>${esc(t('l.stamps'))}</label>
+    <div class="chips" id="stamps">${STAMPS.map(s=>`<button type="button" class="chip" data-s="${esc(s)}" onclick="toggleStamp('${esc(s)}')" style="border:1px solid var(--line);background:var(--bg);color:var(--ink2);cursor:pointer;font-size:14px;padding:8px 12px;font-family:inherit;">${v(s)}</button>`).join('')}</div>
+    <label>${esc(t('l.taste'))}</label>
     <div class="stars" id="stars">${[1,2,3,4,5].map(n=>`<button type="button" data-n="${n}" onclick="setRating(${n})">★</button>`).join('')}</div>
-    <label for="dish">どんな料理にしましたか（任意）</label>
-    <input id="dish" maxlength="120" placeholder="例: 串焼き、ぼたん鍋、カレー">
-    <label for="comment">ひとこと（任意）</label>
-    <textarea id="comment" maxlength="1000" placeholder="味わい、驚いたこと、どなたと召し上がったか など"></textarea>
-    <label for="nickname">ニックネーム（任意・空欄なら「匿名さん」として載ります）</label>
-    <input id="nickname" maxlength="60" placeholder="例: 館山の田中、Tさん、はじめてジビエ">
-    <button class="send" id="send" onclick="send()">${blend?'この商品':'この一頭'}の記録に一行残す</button>
+    <label for="dish">${esc(t('l.dish'))}</label>
+    <input id="dish" maxlength="120" placeholder="${esc(t('ph.dish'))}" value="${esc(kept.dish)}">
+    <label for="comment">${esc(t('l.comment'))}</label>
+    <textarea id="comment" maxlength="1000" placeholder="${esc(t('ph.comment'))}">${esc(kept.comment)}</textarea>
+    <label for="nickname">${esc(t('l.nick'))}</label>
+    <input id="nickname" maxlength="60" placeholder="${esc(t('ph.nick'))}" value="${esc(kept.nickname)}">
+    <button class="send" id="send" onclick="send()">${esc(t('btn.send',{what}))}</button>
     <div class="msg" id="msg"></div>
   </div>`;
 
   if(voices.length){
     // スタンプの集計（「うまい！ ×3」）。声を並べる前に、みんなの反応がひと目で分かるように
     const tally={}; voices.forEach(v=>(v.stamps||[]).forEach(s=>{ tally[s]=(tally[s]||0)+1; }));
-    const tallyHtml=Object.keys(tally).length?`<div class="chips" style="margin:-4px 0 10px;">${Object.entries(tally).sort((a,b)=>b[1]-a[1]).map(([s,n])=>`<span class="chip">${esc(s)} ×${n}</span>`).join('')}</div>`:'';
-    h+=`<div class="card"><h2><span class="ic">🍽</span>${blend?'この商品':'この一頭'}を食べた人の声${vc?`（${vc}人）`:''}</h2>
+    const tallyHtml=Object.keys(tally).length?`<div class="chips" style="margin:-4px 0 10px;">${Object.entries(tally).sort((a,b)=>b[1]-a[1]).map(([s,n])=>`<span class="chip">${v(s)} ×${n}</span>`).join('')}</div>`:'';
+    h+=`<div class="card"><h2><span class="ic">🍽</span>${esc(t('h.voices',{what,count:vc?t('voices.count',{n:vc}):''}))}</h2>
       ${tallyHtml}
       ${voices.map((v,k)=>`<div class="voice${(myVoice&&k===0)?' mine':''}">
-        <div class="top"><span class="nm">${v.nickname?esc(v.nickname)+' さん':'匿名さん'}</span>${(myVoice&&k===0)?'<span class="mine-badge">あなたの一行</span>':''}
+        <div class="top"><span class="nm">${v.nickname?esc(t('san',{n:v.nickname})):esc(t('anon'))}</span>${(myVoice&&k===0)?`<span class="mine-badge">${esc(t('mine'))}</span>`:''}
           ${v.rating?`<span style="color:var(--gold)">${'★'.repeat(v.rating)}</span>`:''}
           ${v.dish?`<span>${esc(v.dish)}</span>`:''}<span style="margin-left:auto">${esc(v.at||'')}</span></div>
-        ${(v.stamps&&v.stamps.length)?`<div class="chips" style="margin-top:4px;">${v.stamps.map(s=>`<span class="chip">${esc(s)}</span>`).join('')}</div>`:''}
+        ${(v.stamps&&v.stamps.length)?`<div class="chips" style="margin-top:4px;">${v.stamps.map(s=>`<span class="chip">${vw(s)}</span>`).join('')}</div>`:''}
         ${v.comment?`<div class="cm">${esc(v.comment)}</div>`:''}
       </div>`).join('')}
     </div>`;
@@ -534,8 +787,8 @@ async function send(){
   const btn=document.getElementById('send'), msg=document.getElementById('msg');
   const comment=document.getElementById('comment').value.trim();
   const stamps=[...picked];
-  if(!rating && !comment && !stamps.length){ msg.style.color='var(--gold)'; msg.textContent='スタンプ・星・ひとことのどれか1つで大丈夫です。'; return; }
-  btn.disabled=true; msg.style.color='var(--ink2)'; msg.textContent='送信しています…';
+  if(!rating && !comment && !stamps.length){ msg.style.color='var(--gold)'; msg.textContent=t('need1'); return; }
+  btn.disabled=true; msg.style.color='var(--ink2)'; msg.textContent=t('sending');
   try{
     const r=byIndividual
       ? await rpc('story_add_voice_individual',{
@@ -546,18 +799,20 @@ async function send(){
           p_rating:rating||null, p_dish:document.getElementById('dish').value, p_comment:comment, p_stamps:stamps});
     if(r && r.ok){
       msg.style.color='var(--moss)';
-      const nth=r.voice_count?`この一頭を食べた ${r.voice_count}人目の声として、`:'';
-      const thanks='ありがとうございます。'+nth+(story&&story.blend?'この商品':'この一頭')+'の記録に、いま一行が加わりました。';
+      const nth=r.voice_count?t('nth',{n:r.voice_count}):'';
+      const thanks=t('thanks',{nth,what:t(story&&story.blend?'thisProduct':'thisAnimal')});
       msg.textContent=thanks;
-      story=await fetchStory(); rating=0; picked=new Set(); myVoice=true; render();
+      story=await fetchStory(); rating=0; picked=new Set(); myVoice=true;
+      ['dish','comment','nickname'].forEach(k=>{ const el=document.getElementById(k); if(el) el.value=''; });
+      render();
       const m2=document.getElementById('msg');
       if(m2){ m2.style.color='var(--moss)'; m2.textContent=thanks; }
     }else{
-      msg.style.color='var(--gold)'; msg.textContent=(r&&r.error)||'送信できませんでした。';
+      msg.style.color='var(--gold)'; msg.textContent=(LANG==='ja'&&r&&r.error)||t('sendFail2');
       btn.disabled=false;
     }
   }catch(e){
-    msg.style.color='var(--gold)'; msg.textContent='送信できませんでした。通信をご確認ください。';
+    msg.style.color='var(--gold)'; msg.textContent=t('sendFail');
     btn.disabled=false;
   }
 }

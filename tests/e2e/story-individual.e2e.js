@@ -26,7 +26,7 @@ const PACK = {
 async function open(query, opts) {
   const o = opts || {};
   const browser = await chromium.launch({ executablePath: process.env.CHROME || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome' });
-  const page = await browser.newContext().then(c => c.newPage());
+  const page = await browser.newContext({ locale: 'ja-JP' }).then(c => c.newPage());
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   const calls = [];
   await page.route('**/*', r => {

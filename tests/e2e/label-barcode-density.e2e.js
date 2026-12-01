@@ -19,7 +19,7 @@ const path = require('path');
 
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROME || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome' });
-  const page = await browser.newContext().then(c => c.newPage());
+  const page = await browser.newContext({ locale: 'ja-JP' }).then(c => c.newPage());
   await page.route('**/*', r => {
     const u = r.request().url();
     if (u.includes('jsdelivr') || u.includes('cdn')) return r.fulfill({ status: 200, contentType: 'application/javascript', body: 'window.JsBarcode=function(){};' });
