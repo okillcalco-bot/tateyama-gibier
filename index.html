@@ -7429,6 +7429,7 @@ function pmDoPrint(plan) {
 // 現場では確認のワンタップが手間になるため、登録を押したら即・印刷画面へ進む。
 // 部位を間違えた場合は、直前登録カードの削除機能ですぐ取り消せる運用でカバーする。
 function pmRequestRegister(weight_kg) {
+  if (pmSaveInFlight) { pmBusyNotice(); return; }   // 保存中に押されたら刷らずに知らせる（1袋が2件に分かれない）
   if (!pmSelectedPart) { toast('部位を選択してください', 'error'); return; }
   if (!pmIndividual)   { toast('個体が選択されていません', 'error'); return; }
   if (!(weight_kg >= 0.050)) { toast('重量が小さすぎます', 'error'); return; }
@@ -7502,7 +7503,20 @@ function pmStartMeasure() {
 }
 
 // ── 重量受信後の全自動処理 ──
+/* 保存中は次の登録を受け付けない（2026-12-01）。
+   はかりの入力（Enter で届く）や登録ボタンが、前の保存の終わりを待たずに次の登録を始めていたため、
+   現物1袋が在庫に2件（MU-2・MU-4）と、ラベルだけ出て在庫に無い1件（MU-3）に分かれた
+   （2026-11-30 T480・2026-10-23 T387。同じ重さ・1秒以内・同じロット番号）。
+   2回目以降は黙って捨てず「保存中」と知らせる。失敗しても必ずロックを外す。 */
+let pmSaveInFlight = false;
+function pmBusyNotice() { toast('前の袋を保存中です。終わってから次を登録してください（いまの入力は登録していません）', 'info'); }
 async function pmOnWeightReceived(weight_kg, plan) {
+  if (pmSaveInFlight) { pmBusyNotice(); return; }
+  pmSaveInFlight = true;
+  try { return await pmOnWeightReceivedInner(weight_kg, plan); }
+  finally { pmSaveInFlight = false; }
+}
+async function pmOnWeightReceivedInner(weight_kg, plan) {
   pmWaitingForScale = false;
 
   if (!pmSelectedPart) {
@@ -7669,7 +7683,7 @@ async function pmOnWeightReceived(weight_kg, plan) {
     refocusScaleInput();
     if (again) {
       if (pmIndividual) await pmReloadUsedIdentsOrWarn(pmIndividual.label_id);
-      return pmOnWeightReceived(weight_kg);   // 番号を採り直して入れ直す
+      return pmOnWeightReceivedInner(weight_kg);   // 番号を採り直して入れ直す（ロックは外側が持ったまま）
     }
   }
 }
