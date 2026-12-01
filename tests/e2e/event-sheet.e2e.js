@@ -129,7 +129,7 @@ const INDS = [
 
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROME || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome' });
-  const ctx = await browser.newContext();
+  const ctx = await browser.newContext({ locale: 'ja-JP' });
   // 「最近30日」の判定を固定するため、今日を2026-08-28にする
   await ctx.addInitScript(() => {
     const RealDate = Date;

@@ -13,7 +13,7 @@ const http = require('http'); const fs = require('fs'); const path = require('pa
   }).listen(9103);
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium/chrome-linux/chrome' }).catch(() => chromium.launch());
   const out = []; const ck = (n, c, e) => out.push((c ? 'PASS ' : 'FAIL ') + n + (e ? ' — ' + e : ''));
-  const ctx = await b.newContext({ viewport: { width: 1200, height: 900 } });
+  const ctx = await b.newContext({ locale: 'ja-JP', viewport: { width: 1200, height: 900 } });
   const p = await ctx.newPage();
   const errs = []; p.on('pageerror', e => errs.push(String(e)));
 

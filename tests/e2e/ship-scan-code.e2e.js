@@ -59,7 +59,7 @@ function pick(qs) {
 
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROME || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome' });
-  const ctx = await browser.newContext();
+  const ctx = await browser.newContext({ locale: 'ja-JP' });
   await ctx.addInitScript(() => { try { sessionStorage.setItem('tg_access_v1', 'ok'); } catch (e) {} });
   const page = await ctx.newPage();
   const errors = []; page.on('pageerror', e => errors.push(e.message));
