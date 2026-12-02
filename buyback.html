@@ -131,6 +131,7 @@ tr:last-child td { border-bottom:none; }
     <div class="nv-bar">
       <button class="btn btn-secondary" onclick="noticeViewZoom(-1)">Ａ−</button>
       <button class="btn btn-secondary" onclick="noticeViewZoom(1)">Ａ＋</button>
+      <button class="btn btn-secondary" id="nvLineCopy" type="button" onclick="noticeViewCopyLine()" disabled>LINE通知文をコピー</button>
       <button class="btn btn-secondary" id="nvPrint" onclick="noticeViewPrint()">🖨 この人の通知書を印刷</button>
       <button class="btn btn-accent" style="margin-left:auto" onclick="noticeViewClose()">✕ 閉じる</button>
     </div>
@@ -560,6 +561,7 @@ async function runOpen(id){
     const items = payees.flatMap(p=>p.items||[]);
     D.inds = []; D.meat = {};
     D.result = { items, payees, summary: d.summary||{bySpecies:{},byCity:{}}, total: d.total||0, pending: d.pending||0, pickups: items.filter(i=>i.pickup).length };
+    lineNoticeSnapshot = { run:D.run, result:D.result };
     renderAll(); showTab('calc');
     document.getElementById('btnSave').disabled = x.status==='確定'; document.getElementById('btnFix').disabled = x.status==='確定';
     document.getElementById('runState').textContent = `保存済み（${x.status}）${new Date(x.updated_at||x.created_at).toLocaleString('ja-JP')} を表示中`;
@@ -760,11 +762,47 @@ function printNotices(){
    捕獲者さんに「いくらになる？」と聞かれたときに、一覧（全員の名前・口座が並ぶ小さな表）ではなく、
    提出する通知書と同じ表をその人の分だけ見せる。表の中身は noticeRows / noticeTotalRows をそのまま使う
    （印刷と画面で数字や列がずれないように）。確定前は「現時点の計算」と必ず表示する。 */
+const LINE_NOTICE_HELP = '過去の計算から確定済みの通知書を開いてください。未確定や仮の金額はコピーできません。';
+let lineNoticeSnapshot = null;
+function lineNoticeText(run, payee){
+  if (!run || run.status !== '確定' || !run.id || !payee) return '';
+  const name = typeof payee.payee === 'string' ? payee.payee.trim() : '';
+  if (!name || /未記入|未登録|[\r\n]/.test(name) || !Number.isSafeInteger(payee.pay) || payee.pay < 0 || payee.pending !== 0 || !Array.isArray(payee.items) || !payee.items.length || payee.items.some(i=>!i || i.pending || i.yield_assumed)) return '';
+  const fy = Number(run.fiscal_year);
+  if (!Number.isInteger(fy) || fy < 1 || (run.half !== '上半期' && run.half !== '下半期')) return '';
+  return [
+    '【館山ジビエセンター｜買取金額のお知らせ】',
+    name + ' 様',
+    'いつもありがとうございます。',
+    '令和' + fy + '年度' + run.half + 'の捕獲個体の買取金額をお知らせします。',
+    '買取金額：' + payee.pay.toLocaleString('ja-JP') + '円',
+    '明細についてご不明な点があれば、このトークでお問い合わせください。',
+    '館山ジビエセンター／合同会社アルコ'
+  ].join('\n');
+}
+function lineNoticeForView(){
+  if (!lineNoticeSnapshot || lineNoticeSnapshot.run !== D.run || lineNoticeSnapshot.result !== D.result) return null;
+  const idx = D.nvLineIndex;
+  const p = D.result?.payees?.[idx];
+  if (!p || p.payee !== D.nvPayee || D.result.payees.filter(x=>x.payee === p.payee).length !== 1) return null;
+  const body = lineNoticeText(D.run, p);
+  return body ? { name:p.payee, body } : null;
+}
+async function noticeViewCopyLine(){
+  const n = lineNoticeForView();
+  if (!n) return;
+  if (!confirm(n.name + ' 様の買取金額です。送信前に捕獲者台帳で同姓同名がないか確認し、LINE公式アカウントの本人との1対1トークだけに貼り付けてください。コピーしますか？')) return;
+  await noAccCopyText(n.body, 'この人のLINE通知文');
+}
 let nvZoom = 0;
 const NV_SIZES = [18, 21, 24, 28, 32];
 function noticeViewOpen(idx){
   const r = D.result; const p = r && r.payees[idx]; if (!p) return;
   D.nvPayee = p.payee;
+  D.nvLineIndex = idx;
+  const lineCopy = document.getElementById('nvLineCopy');
+  lineCopy.disabled = !lineNoticeForView();
+  lineCopy.title = lineCopy.disabled ? LINE_NOTICE_HELP : 'この人の金額だけをコピー（自動送信はしません）';
   const period = `${reiwa(D.run.fiscal_year)}${D.run.half}`;
   const fixed = D.run.status === '確定';
   const prov = [];
