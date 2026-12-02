@@ -1174,8 +1174,11 @@ function printAnnouncement(){
   const sp = Object.entries(r.summary.bySpecies).sort((a,b)=>b[1]-a[1]);
   const cities = [...new Set(Object.keys(r.summary.byCity).map(k=>k.split('|')[1]))].sort();
   const yr = (rl.boar.yield_ranks||[]).map(y=>`<tr><td>${esc(y.rank)}</td><td>${esc(y.label||y.min_pct+'%以上')}</td><td>${Math.round(y.ratio*10)}割</td></tr>`).join('');
-  printDoc('告知', `@page{size:A4;margin:10mm} html,body{margin:0;padding:0} body{font-family:"Noto Sans JP",sans-serif;font-size:12.5pt;line-height:1.65} .pg{box-sizing:border-box;padding:12mm 10mm 12mm} table{border-collapse:collapse;width:100%;margin:5pt 0;page-break-inside:avoid} th,td{border:1px solid #333;padding:3pt 7pt} th{background:#eee} h1{font-size:15pt;margin:0 0 8pt} h2{font-size:13pt;margin:10pt 0 4pt;page-break-after:avoid} p{margin:5pt 0}`,
-    `<div class="pg"><h1>${esc(period)}受入状況及び受入の詳細に関して（ご連絡）</h1>
+  /* A4 1枚に収める（2026-12-02 沖「2枚に渡るので1枚で収まるようにして」）。文字の大きさは em で書き、
+     印刷画面を開いたときに実際の高さを測って、1枚（275mm）に収まるまで本文を 12.5pt から 0.25pt ずつ縮める（下限 9pt）。
+     市の数・獣種の数で表の行数が変わるため、大きさを決め打ちにしない */
+  printDoc('告知', `@page{size:A4;margin:10mm} html,body{margin:0;padding:0} body{font-family:"Noto Sans JP",sans-serif} .pg{box-sizing:border-box;padding:12mm 10mm 10mm;font-size:12.5pt;line-height:1.55} table{border-collapse:collapse;width:100%;margin:.35em 0;page-break-inside:avoid} th,td{border:1px solid #333;padding:.2em .55em} th{background:#eee} h1{font-size:1.2em;margin:0 0 .55em} h2{font-size:1.04em;margin:.75em 0 .3em;page-break-after:avoid} p{margin:.35em 0}`,
+    `<div class="pg" id="annPg"><h1>${esc(period)}受入状況及び受入の詳細に関して（ご連絡）</h1>
      <h2>別紙1　${esc(period)}の受入頭数</h2>
      <table><thead><tr><th>獣種</th>${cities.map(c=>`<th>${esc(c)}</th>`).join('')}<th>合計</th></tr></thead><tbody>${sp.map(([s,n])=>`<tr><td>${esc(s)}</td>${cities.map(c=>`<td>${r.summary.byCity[s+'|'+c]||''}</td>`).join('')}<td>${n}</td></tr>`).join('')}<tr><td>合計</td>${cities.map(c=>`<td>${Object.keys(r.summary.byCity).filter(k=>k.endsWith('|'+c)).reduce((a,k)=>a+r.summary.byCity[k],0)}</td>`).join('')}<td>${r.items.length}</td></tr></tbody></table>
      <p>買取合計 ${yen(r.total)}（支払先 ${r.payees.filter(p=>p.pay>0).length}名）${r.pending?`。うち ${r.pending}頭は精肉待ちのため未確定`:''}。</p>
@@ -1189,7 +1192,8 @@ function printAnnouncement(){
        <tr><td>シカ</td><td>一律</td><td>${rl.deer.unit}円/kg</td></tr>
        <tr><td>中型獣</td><td>一律（${esc((rl.small.species||[]).join('、'))}）</td><td>${Number(rl.small.price).toLocaleString()}円/頭</td></tr></tbody></table>
      <table><thead><tr><th>歩留まりランク</th><th>歩留まり率</th><th>買取価格の割合</th></tr></thead><tbody>${yr}</tbody></table>
-     <p>現場引取は1回${Number(rl.pickup_fee).toLocaleString()}円（止めさし込み）で、個体ごとに買取代金から天引きします。買取料金より引取額が上回る場合でも追加の請求はありません（0円に調整）。</p></div>`);
+     <p>現場引取は1回${Number(rl.pickup_fee).toLocaleString()}円（止めさし込み）で、個体ごとに買取代金から天引きします。買取料金より引取額が上回る場合でも追加の請求はありません（0円に調整）。</p></div>
+     <script>(function(){var H=275*96/25.4,b=document.body,w0=b.style.width,pg=document.getElementById('annPg'),fs=12.5;b.style.width='190mm';while(pg.offsetHeight>H&&fs>9.01){fs-=0.25;pg.style.fontSize=fs+'pt';}b.setAttribute('data-fs',fs);if(pg.offsetHeight>H)b.setAttribute('data-over','1');b.style.width=w0;})();<\/script>`);
 }
 
 // ───────────── 宛名ラベル（コメリ KML-506：A4 24面 70×33.9mm・3列×8段・上下余白12.9mm・左右余白0） ─────────────
