@@ -86,6 +86,12 @@ tr:last-child td { border-bottom:none; }
 .rule-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:12px; }
 .rule-grid label { display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:12.5px; color:var(--text2); }
 .rule-grid input { width:110px; }
+.tp-block { border:1px solid var(--border); border-radius:8px; padding:10px; margin-bottom:10px; background:var(--surface2); }
+.tp-block .tp-head { display:flex; gap:8px; align-items:center; margin-bottom:6px; flex-wrap:wrap; }
+.tp-block input[type=text] { flex:1; min-width:200px; }
+.tp-block textarea { width:100%; min-height:64px; }
+.tp-vars code { background:var(--surface2); border:1px solid var(--border); border-radius:4px; padding:4px 8px; margin:3px; display:inline-block; min-height:28px; line-height:18px; cursor:pointer; font-size:12px; }
+.bk-grp td { background:var(--surface2); font-weight:700; }
 @media (max-width:1000px) { .kpi-row { grid-template-columns:repeat(2,1fr); } }
 /* 指で押す端末では押せる大きさにする（2026-11-10 実測: 「保存」44×20・「印刷」61×23・チェック 13px） */
 @media (pointer:coarse) { .btn { min-height:38px; } input[type=checkbox], input[type=radio] { width:24px; height:24px; min-width:24px; flex:0 0 auto; } select { min-height:34px; } }
@@ -188,6 +194,22 @@ tr:last-child td { border-bottom:none; }
         <span class="muted">住所・郵便番号は捕獲者台帳から。印刷ダイアログは余白「なし」・倍率100%で。</span>
       </div>
     </div>
+    <div class="card">
+      <div class="card-header"><div><div class="card-title">📌 毎回入れるお知らせ（通知書の1枚目の下に入ります）</div>
+        <div class="card-sub">捕獲状況・豚熱・LINE登録など。<b>{受入頭数}</b> のような差し込みは計算結果から自動で入ります（下の札を押すと本文に足せます）。保存すると次回以降もこの文面が出ます。</div></div>
+        <div class="muted" id="tpState"></div></div>
+      <div id="tpBlocks"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0 10px">
+        <button class="btn btn-secondary btn-sm" onclick="tpAdd()">＋ お知らせを足す</button>
+        <label class="muted">LINE公式アカウントのURL（友だち追加のリンク）<input type="text" id="tpLineUrl" placeholder="https://lin.ee/…" style="width:260px" oninput="tpPreview()"></label>
+      </div>
+      <div class="tp-vars muted" id="tpVars"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px">
+        <button class="btn btn-accent" onclick="tpSave()">💾 お知らせを保存</button>
+        <span class="muted" id="tpMsg"></span>
+      </div>
+      <div id="tpPreview" style="margin-top:10px"></div>
+    </div>
   </div>
 
   <!-- 振込一覧 -->
@@ -195,7 +217,7 @@ tr:last-child td { border-bottom:none; }
     <div class="card">
       <div class="card-header"><div><div class="card-title">🏦 振込一覧（銀行・支店順）</div>
         <div class="card-sub">捕獲者台帳の口座を使います。口座の無い人は赤で出ます（台帳で登録してください）。金額0円の人は出しません。</div></div>
-        <div><button class="btn btn-secondary btn-sm" onclick="downloadCsv('bank')">⬇ 振込CSV</button> <button class="btn btn-secondary btn-sm" onclick="printBank()">🖨 印刷</button></div></div>
+        <div><select id="bkSort" onchange="renderBank()"><option value="bank">銀行ごと（小計つき）</option><option value="amount">金額の大きい順</option><option value="no">台帳No順</option><option value="name">名前順</option></select> <button class="btn btn-secondary btn-sm" onclick="downloadCsv('bank')">⬇ 振込CSV</button> <button class="btn btn-accent btn-sm" onclick="printBank()">🖨 振込表（A4・1枚）</button></div></div>
       <div style="overflow-x:auto"><table><thead><tr><th>No</th><th>名前</th><th>フリガナ</th><th>銀行名</th><th>支店名</th><th>種類</th><th>口座番号</th><th class="td-num">金額</th><th>備考</th></tr></thead>
         <tbody id="bankBody"><tr><td colspan="9" class="muted">計算すると出ます。</td></tr></tbody></table></div>
     </div>
@@ -367,6 +389,8 @@ async function init(){
       sb('app_settings','?key=eq.buyback_rules&select=value'),
       sb('hunters','?select=id,name,furigana,city&deleted_at=is.null&limit=1000'),
     ]);
+    try { const tp = await sb('app_settings','?key=eq.buyback_notice_topics&select=value'); if (tp[0] && tp[0].value && Array.isArray(tp[0].value.blocks)) { TOPICS = tp[0].value; topicsFromDb = true; } }
+    catch (e) { showStatus('error', 'お知らせの文面を読めませんでした: ' + (e.message || e) + '（既定の文面を出しています）'); }
     if (rules[0] && rules[0].value && rules[0].value.boar) { RULES = rules[0].value; rulesFromDb = true; }
     // 口座・住所は個人情報のため表からは読まず、スタッフキーの端末だけ staff_hunters_private で足す（2026-11-08）
     try {
@@ -378,7 +402,7 @@ async function init(){
     }
     D.hunters = {}; hs.forEach(h => { D.hunters[normName(h.name)] = h; });
   } catch(e) { showStatus('error', '設定/捕獲者台帳を読み込めませんでした: ' + (e.message||e) + '（既定のルールで計算します）'); }
-  rulesRender();
+  rulesRender(); tpRender();
   document.getElementById('nDate').value = `令和${zen(now.getFullYear() - 2018)}年${zen(m)}月吉日`;
 }
 async function loadPeriod(from, to){
@@ -435,7 +459,8 @@ async function runCalc(){
     D.inds = list; D.meat = meat; D.grades = grades;
     D.run = { period_key: periodKey(), fiscal_year: parseInt(document.getElementById('fYear').value,10), half: document.getElementById('fHalf').value==='H1'?'上半期':'下半期', from_date: from, to_date: to, adjustments: (D.run && D.run.period_key===periodKey() ? D.run.adjustments : {}) || {}, id: (D.run && D.run.period_key===periodKey() ? D.run.id : null), status: '未保存' };
     D.result = compute(list, meat, RULES, D.run.adjustments);
-    renderAll();
+    D.prev = await loadPrevCount(from, to);
+    renderAll(); tpPreview();
     document.getElementById('btnSave').disabled = false; document.getElementById('btnFix').disabled = false;
     document.getElementById('runState').textContent = `計算: ${new Date().toLocaleString('ja-JP')}（${D.run.status}）`;
     const r = D.result;
@@ -489,9 +514,7 @@ function renderAll(){
   const cities = [...new Set(Object.keys(r.summary.byCity).map(k=>k.split('|')[1]))].sort();
   const species = Object.keys(r.summary.bySpecies).sort((a,b)=>r.summary.bySpecies[b]-r.summary.bySpecies[a]);
   document.getElementById('summaryBox').innerHTML = species.length ? `<table><thead><tr><th>獣種</th>${cities.map(c=>`<th class="td-num">${esc(c)}</th>`).join('')}<th class="td-num">合計</th></tr></thead><tbody>${species.map(s=>`<tr><td>${esc(s)}</td>${cities.map(c=>`<td class="td-num">${r.summary.byCity[s+'|'+c]||''}</td>`).join('')}<td class="td-num"><b>${r.summary.bySpecies[s]}</b></td></tr>`).join('')}<tr><td><b>合計</b></td>${cities.map(c=>`<td class="td-num"><b>${Object.keys(r.summary.byCity).filter(k=>k.endsWith('|'+c)).reduce((a,k)=>a+r.summary.byCity[k],0)}</b></td>`).join('')}<td class="td-num"><b>${r.items.length}</b></td></tr></tbody></table>` : '—';
-  // 振込一覧
-  const rows = r.payees.filter(p=>p.pay>0).map(p=>({ p, b:p.bank||{} })).sort((a,b)=>(a.b.bank||'ん').localeCompare(b.b.bank||'ん','ja')||(a.b.branch||'').localeCompare(b.b.branch||'','ja')||(a.b.no||999)-(b.b.no||999));
-  document.getElementById('bankBody').innerHTML = rows.length ? rows.map(({p,b})=>`<tr${b.number?'':' style="color:var(--red)"'}><td>${b.no!=null?b.no:''}</td><td>${esc(p.payee)}${b.holder&&normName(b.holder)!==normName(p.payee)?`<br><span class="muted">名義: ${esc(b.holder)}</span>`:''}</td><td>${esc(b.furigana||'')}</td><td>${esc(b.bank||'')}</td><td>${esc(b.branch||'')}</td><td>${esc(b.type||'')}</td><td>${esc(b.number||'（未登録）')}</td><td class="td-num"><b>${yen(p.pay)}</b></td><td class="muted">${esc(p.adjust_note||'')}${p.pending?' 精肉待ちあり':''}</td></tr>`).join('') + `<tr><td colspan="7" style="text-align:right"><b>合計 ${rows.length}件</b></td><td class="td-num"><b>${yen(rows.reduce((s,x)=>s+x.p.pay,0))}</b></td><td></td></tr>` : '<tr><td colspan="9" class="muted">支払額のある支払先がありません。</td></tr>';
+  renderBank();
   // 通知書の対象
   const one = document.getElementById('nOne'); one.innerHTML = '<option value="">全員</option>' + r.payees.map(p=>`<option value="${esc(p.payee)}">${esc(p.payee)}（${yen(p.pay)}）</option>`).join('');
 }
@@ -638,11 +661,12 @@ function printDoc(title, css, body){
   w.document.write(`<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><title>${esc(title)}</title><style>${css}</style></head><body>${body}<script>window.onload=function(){setTimeout(function(){window.print();},300);};<\/script></body></html>`);
   w.document.close();
 }
+const TOPICS_CSS = ` .topics{margin-top:5pt;border:1px solid #444;border-radius:2mm;padding:3pt 7pt 4pt;font-family:"Noto Sans JP","Yu Gothic",sans-serif;font-size:9.5pt;line-height:1.45;page-break-inside:avoid} .topics .tph{font-size:8.5pt;letter-spacing:.3em;color:#333;margin-bottom:1pt} .topics .tpb{margin:2pt 0} .topics .tpb b{font-size:10pt} .topics .tpq{float:right;margin:1pt 0 1pt 6pt;text-align:center;font-size:7pt;line-height:1.2} .topics::after{content:"";display:block;clear:both}`;
 /* 余白は用紙側(@page)と紙面側(.pg の padding)の両方で取る。印刷ダイアログで余白「なし」にされても
    .pg の padding が残るので紙の端に文字が張り付かない（納品書 #309 と同じ考え方）。
    文字は本文13pt・表10.5pt（以前は11.5pt・9.5pt。表は9列を1行に収めるため折り返し禁止）。別紙は22行ごとに手で改ページしているので、
    ページの途中で表が割れて余白ゼロの行が出ることもない。 */
-const NOTICE_CSS = `@page{size:A4;margin:10mm} html,body{margin:0;padding:0} body{font-family:"Noto Serif JP","Yu Mincho","Hiragino Mincho ProN",serif;font-size:13pt;color:#000;line-height:1.75} .pg{box-sizing:border-box;padding:12mm 10mm 12mm;page-break-after:always} .pg:last-child{page-break-after:auto} h1{font-size:17pt;text-align:center;margin:0 0 12pt;letter-spacing:.1em} .r{text-align:right} .c{text-align:center} .greet{margin:8pt 0} .kiki{margin:12pt 0 6pt} .item{margin:4pt 0 4pt 2em} .name{margin:8pt 0 4pt;font-size:15pt} table{border-collapse:collapse;width:100%;font-size:10.5pt;line-height:1.4;margin-top:6pt;font-family:"Noto Sans JP","Yu Gothic",sans-serif;page-break-inside:avoid} th,td{border:1px solid #333;padding:4pt 5pt;white-space:nowrap} th{background:#eee;font-weight:600} .n{text-align:right} .c{text-align:center} .tight{line-height:1.5;padding-top:10mm;padding-bottom:8mm} .tight h1{margin-bottom:6pt} .tight .name{margin:4pt 0 2pt} .tight .greet{margin:5pt 0} .tight .kiki{margin:6pt 0 3pt} .tight .item{margin:2pt 0 2pt 2em} .tight table{font-size:10pt} .tight th,.tight td{padding:2.2pt 4pt} h1.bh{font-size:13pt;margin:0 0 6pt} .pg table.t1 th,.pg table.t1 td{padding:2.4pt 5pt} .legend{font-size:8.5pt;line-height:1.4;margin:0 0 4pt;font-family:"Noto Sans JP","Yu Gothic",sans-serif} .two{display:flex;gap:3mm;align-items:flex-start;max-width:100%} .two table{width:auto;flex:1;margin-top:0} table.t2{font-size:9pt;line-height:1.2;page-break-inside:auto} table.t2 th,table.t2 td{padding:0.6pt 1.6pt} table.tot2{margin-top:4pt} table.tot2 td{font-size:10pt} .tot td{font-weight:700;background:#f6f6f6} .sub{font-size:10pt;color:#333;line-height:1.6;margin-top:6pt}`;
+const NOTICE_CSS = `@page{size:A4;margin:10mm} html,body{margin:0;padding:0} body{font-family:"Noto Serif JP","Yu Mincho","Hiragino Mincho ProN",serif;font-size:13pt;color:#000;line-height:1.75} .pg{box-sizing:border-box;padding:12mm 10mm 12mm;page-break-after:always} .pg:last-child{page-break-after:auto} h1{font-size:17pt;text-align:center;margin:0 0 12pt;letter-spacing:.1em} .r{text-align:right} .c{text-align:center} .greet{margin:8pt 0} .kiki{margin:12pt 0 6pt} .item{margin:4pt 0 4pt 2em} .name{margin:8pt 0 4pt;font-size:15pt} table{border-collapse:collapse;width:100%;font-size:10.5pt;line-height:1.4;margin-top:6pt;font-family:"Noto Sans JP","Yu Gothic",sans-serif;page-break-inside:avoid} th,td{border:1px solid #333;padding:4pt 5pt;white-space:nowrap} th{background:#eee;font-weight:600} .n{text-align:right} .c{text-align:center} .tight{line-height:1.5;padding-top:10mm;padding-bottom:8mm} .tight h1{margin-bottom:6pt} .tight .name{margin:4pt 0 2pt} .tight .greet{margin:5pt 0} .tight .kiki{margin:6pt 0 3pt} .tight .item{margin:2pt 0 2pt 2em} .tight table{font-size:10pt} .tight th,.tight td{padding:2.2pt 4pt} h1.bh{font-size:13pt;margin:0 0 6pt} .pg table.t1 th,.pg table.t1 td{padding:2.4pt 5pt} .legend{font-size:8.5pt;line-height:1.4;margin:0 0 4pt;font-family:"Noto Sans JP","Yu Gothic",sans-serif} .two{display:flex;gap:3mm;align-items:flex-start;max-width:100%} .two table{width:auto;flex:1;margin-top:0} table.t2{font-size:9pt;line-height:1.2;page-break-inside:auto} table.t2 th,table.t2 td{padding:0.6pt 1.6pt} table.tot2{margin-top:4pt} table.tot2 td{font-size:10pt} .tot td{font-weight:700;background:#f6f6f6} .sub{font-size:10pt;color:#333;line-height:1.6;margin-top:6pt}` + TOPICS_CSS;
 /* 2026-11-17 沖: 通知書は可能な限り1枚、多数捕獲している人でも2枚に収める。
    頭数で組み方を変える（実際にPDFにして測った値）:
      〜12頭 … 通知書の本文に明細表を入れて1枚
@@ -650,6 +674,7 @@ const NOTICE_CSS = `@page{size:A4;margin:10mm} html,body{margin:0;padding:0} bod
      31〜90頭 … 通知書1枚＋別紙1枚（2段組み。番号は TGC-08- を省き、種類・性別は1文字に）
      91頭〜 … 別紙を90頭ごとに増やす（今季の最多は79頭なので、通常は出ない） */
 const NOTICE_INLINE_MAX = 12;
+const NOTICE_INLINE_MAX_TOPICS = 6;   // お知らせ（3項目・QR付き）を入れるときは本文の明細を6頭までにして1枚に収める（PDFで実測。7頭で2枚目にはみ出す）
 const NOTICE_SINGLE_MAX = 30;
 const NOTICE_TWOCOL_MAX = 90;
 function noticeRows(items){
@@ -677,7 +702,8 @@ function noticeTotalRows(p, cols){
 function noticeHtml(p, opts){
   const period = `${reiwa(D.run.fiscal_year)}${D.run.half}`;
   const items = p.items;
-  const inline = items.length <= NOTICE_INLINE_MAX;
+  const tp = topicsHtml(p);
+  const inline = items.length <= (tp ? NOTICE_INLINE_MAX_TOPICS : NOTICE_INLINE_MAX);
   const letter = `<div class="pg${inline ? ' tight' : ''}">
     <h1>${esc(period)}捕獲個体買取金のご通知</h1>
     <div class="r">${esc(opts.date)}</div>
@@ -692,7 +718,8 @@ function noticeHtml(p, opts){
     <div class="item">２．買取内容${inline ? '' : '　　別紙のとおり'}</div>
     ${inline ? `<table class="t1">${NOTICE_THEAD}<tbody>${noticeRows(items)}${noticeTotalRows(p)}</tbody></table>${noticeSub(items)}` : ''}
     <div class="item">３．お問い合わせ先　　${esc(opts.tel)}</div>
-    <div class="r" style="margin-top:8pt">以上</div>
+    <div class="r" style="margin-top:${inline ? 3 : 8}pt">以上</div>
+    ${tp}
   </div>`;
   if (inline) return letter;
   const head = (k, n) => `<h1 class="bh">別紙　${esc(p.payee)}　様　買取内容（${esc(period)}）${n > 1 ? `　${k+1}／${n}` : ''}</h1>`;
@@ -715,6 +742,8 @@ function printNotices(){
   const only = document.getElementById('nOne').value; const zero = document.getElementById('nZero').checked;
   const list = r.payees.filter(p => (!only || p.payee===only) && (zero || p.pay>0));
   if (!list.length) { showStatus('error','出力する支払先がありません'); return; }
+  const tpErr = topicsProblems();
+  if (tpErr.length) { showStatus('error', '「毎回入れるお知らせ」を直してから印刷してください：' + tpErr.join('／')); return; }
   printDoc('買取金のご通知', NOTICE_CSS, list.map(p=>noticeHtml(p, opts)).join(''));
 }
 /* 通知書の「買取内容」の表を、印刷せずに画面で大きく見る（2026-10-04）。
@@ -755,11 +784,376 @@ function noticeViewZoom(d){ nvZoom = Math.max(0, Math.min(NV_SIZES.length - 1, n
 function noticeViewClose(){ document.getElementById('noticeView').classList.remove('on'); document.body.style.overflow = ''; }
 function noticeViewPrint(){ const one = document.getElementById('nOne'); const prev = one.value; one.value = D.nvPayee; printNotices(); one.value = prev; }
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.getElementById('noticeView').classList.contains('on')) noticeViewClose(); });
+/* 振込表（2026-12-02 沖「A4で1枚だけ。僕しか見ないから文字が小さくてもOK。誰にいくら振り込むか。
+   銀行ごとにソートできて、金額がいくらかすぐわかる。チェックも容易」）
+   ・並びは画面の「並び」と同じ（既定は銀行ごと。銀行の見出し行に件数と小計。左右2段に組んで文字を大きく保つ）
+   ・金額は太字・右寄せで一番大きく。左に「振込済」、右に「確認」のチェック欄
+   ・下に「小計の和＝合計」の照合（銀行ごと以外の並びでは銀行別小計の一覧も）
+   ・1枚に収まるよう、印刷画面を開いたときに実際の高さを測って文字を縮める（下限5pt。超えたら2枚目に回り、その旨を出す）
+   口座は印刷画面にだけ出す（リポジトリ・テストには架空の値しか置かない） */
+function bankList(sort){
+  const r = D.result; if (!r) return [];
+  const rows = r.payees.filter(p => p.pay > 0).map(p => ({ p, b: p.bank || {} }));
+  const no = x => (x.b.no != null && x.b.no !== '') ? Number(x.b.no) : 99999;
+  const kana = x => String(x.b.holder || x.b.furigana || x.p.payee || '');
+  if (sort === 'amount') rows.sort((a, b) => b.p.pay - a.p.pay || no(a) - no(b));
+  else if (sort === 'no') rows.sort((a, b) => no(a) - no(b) || kana(a).localeCompare(kana(b), 'ja'));
+  else if (sort === 'name') rows.sort((a, b) => kana(a).localeCompare(kana(b), 'ja'));
+  else rows.sort((a, b) => (!a.b.number) - (!b.b.number) || String(a.b.bank || '').localeCompare(String(b.b.bank || ''), 'ja') || String(a.b.branch || '').localeCompare(String(b.b.branch || ''), 'ja') || no(a) - no(b));
+  return rows;
+}
+function bankGroups(rows){
+  const g = [];
+  rows.forEach(x => {
+    const k = x.b.number ? (x.b.bank || '（銀行名なし）') : '口座未登録';
+    let last = g[g.length - 1];
+    if (!last || last.name !== k) g.push(last = { name: k, rows: [], sum: 0, missing: !x.b.number });
+    last.rows.push(x); last.sum += x.p.pay;
+  });
+  return g;
+}
+function bankSort(){ const el = document.getElementById('bkSort'); return el ? el.value : 'bank'; }
+function renderBank(){
+  const r = D.result; const body = document.getElementById('bankBody'); if (!r || !body) return;
+  const sort = bankSort(); const rows = bankList(sort);
+  if (!rows.length) { body.innerHTML = '<tr><td colspan="9" class="muted">支払額のある支払先がありません。</td></tr>'; return; }
+  const tr = ({p,b}) => `<tr${b.number?'':' style="color:var(--red)"'}><td>${b.no!=null?b.no:''}</td><td>${esc(p.payee)}${b.holder&&normName(b.holder)!==normName(p.payee)?`<br><span class="muted">名義: ${esc(b.holder)}</span>`:''}</td><td>${esc(b.furigana||'')}</td><td>${esc(b.bank||'')}</td><td>${esc(b.branch||'')}</td><td>${esc(b.type||'')}</td><td>${esc(b.number||'（未登録）')}</td><td class="td-num"><b>${yen(p.pay)}</b></td><td class="muted">${esc(p.adjust_note||'')}${p.pending?' 精肉待ちあり':''}</td></tr>`;
+  const html = sort === 'bank'
+    ? bankGroups(rows).map(g => `<tr class="bk-grp"${g.missing?' style="color:var(--red)"':''}><td colspan="7">${esc(g.name)}（${g.rows.length}件）</td><td class="td-num">${yen(g.sum)}</td><td></td></tr>` + g.rows.map(tr).join('')).join('')
+    : rows.map(tr).join('');
+  body.innerHTML = html + `<tr><td colspan="7" style="text-align:right"><b>合計 ${rows.length}件</b></td><td class="td-num"><b>${yen(rows.reduce((s,x)=>s+x.p.pay,0))}</b></td><td></td></tr>`;
+}
+const BANK_SORT_LABEL = { bank: '銀行ごと', amount: '金額の大きい順', no: '台帳No順', name: '名前順' };
+const BANK_SHEET_CSS = `@page{size:A4 portrait;margin:6mm} html,body{margin:0;padding:0;background:#fff} body{font-family:"Noto Sans JP","Yu Gothic","Hiragino Sans",sans-serif;color:#000}
+#sheet{width:198mm;box-sizing:border-box;font-size:9pt;line-height:1.15}
+h1{font-size:1.5em;margin:0 0 .1em} .meta{margin:0 0 .35em;display:flex;gap:1.2em;flex-wrap:wrap} .meta b{font-size:1.3em} .warn{color:#c00;font-weight:700}
+.cols{display:flex;gap:2.5mm;align-items:flex-start} .cols table{flex:1 1 0;width:50%}
+table{border-collapse:collapse} th,td{border:.5pt solid #777;padding:.08em .3em;white-space:nowrap} th{background:#e6e6e6;font-weight:700;font-size:.92em}
+td.amt{text-align:right;font-weight:700;font-size:1.2em;line-height:1.05;font-variant-numeric:tabular-nums} td.ck{width:1.2em;text-align:center;color:#555} td.no{text-align:right;color:#555;font-size:.9em} td.num{font-variant-numeric:tabular-nums}
+td.kn{font-size:.88em;max-width:9em;overflow:hidden;text-overflow:ellipsis}
+tr.gh td{background:#ececec;border-top:1.3pt solid #000} tr.gh td.gn{font-weight:700} tr.gh .cnt{font-weight:400;color:#333;margin-left:.5em}
+tr.miss td{color:#c00} tr.r:nth-child(even) td{background:#f8f8f8}
+.foot{margin-top:.45em;display:flex;gap:1em;align-items:flex-start} .bgrid{flex:1;display:grid;grid-template-columns:repeat(3,1fr);gap:0 .8em;font-size:.95em} .bgrid b{font-variant-numeric:tabular-nums} .bgrid .miss{color:#c00}
+.tot{font-size:1.25em;font-weight:700;border:1.2pt solid #000;padding:.2em .6em;white-space:nowrap}`;
+function bankSheetHtml(sort){
+  const r = D.result; const rows = bankList(sort); const grouped = sort === 'bank';
+  const total = rows.reduce((s, x) => s + x.p.pay, 0);
+  const groups = bankGroups(grouped ? rows : bankList('bank'));
+  const missing = rows.filter(x => !x.b.number).length;
+  const ck = '<td class="ck">□</td>';
+  const typ = t => String(t || '').replace('普通預金', '普通').replace('当座預金', '当座');
+  const row = ({p,b}) => `<tr class="r${b.number?'':' miss'}">${ck}${grouped ? '' : `<td>${esc(b.bank||'')}</td>`}<td>${esc(b.branch||'')}</td><td>${esc(typ(b.type))}</td><td class="num">${esc(b.number||'未登録')}</td><td class="kn">${esc(b.holder||b.furigana||'')}</td><td>${esc(p.payee)}${p.adjust?` <span style="color:#555">(調整${p.adjust>0?'+':''}${Number(p.adjust).toLocaleString()})</span>`:''}</td><td class="no">${b.no!=null?esc(b.no):''}</td><td class="amt">${Number(p.pay).toLocaleString()}</td>${ck}</tr>`;
+  const ghead = (g, cont) => `<tr class="gh${g.missing?' miss':''}"><td class="gn" colspan="7">${esc(g.name)}${cont ? '（続き）' : `<span class="cnt">${g.rows.length}件</span>`}</td><td class="amt">${cont ? '' : Number(g.sum).toLocaleString()}</td>${cont ? '<td></td>' : ck}</tr>`;
+  // 行の並び（銀行ごとのときは銀行の見出し行＝件数・小計を挟む）を左右2段に分ける。見出しだけが左の最後に残らないようにし、
+  // 右段が銀行の途中から始まるときは「（続き）」の見出しを付ける
+  const items = grouped ? groups.flatMap(g => [{ h: g }].concat(g.rows.map(x => ({ x, g })))) : rows.map(x => ({ x }));
+  let cut = items.length <= 50 ? items.length : Math.ceil(items.length / 2);
+  if (cut < items.length && items[cut - 1].h) cut--;
+  const render = (list, isRight) => list.map((it, i) => it.h ? ghead(it.h, false) : ((isRight && i === 0 && grouped) ? ghead(it.g, true) : '') + row(it.x)).join('');
+  const head = `<thead><tr><th>済</th>${grouped ? '' : '<th>銀行</th>'}<th>支店</th><th>種</th><th>口座番号</th><th>口座名義</th><th>名前</th><th>No</th><th>金額</th><th>確認</th></tr></thead>`;
+  const left = items.slice(0, cut), right = items.slice(cut);
+  const tables = `<div class="cols"><table>${head}<tbody>${render(left, false)}</tbody></table>${right.length ? `<table>${head}<tbody>${render(right, true)}</tbody></table>` : ''}</div>`;
+  const subSum = groups.reduce((s, g) => s + g.sum, 0);
+  const st = D.run && D.run.status ? D.run.status : '未保存';
+  return `<div id="sheet"><h1>${esc(reiwa(D.run.fiscal_year) + D.run.half)} 買取金 振込表</h1>
+    <div class="meta"><span>件数 <b>${rows.length}</b>件</span><span>合計 <b>${Number(total).toLocaleString()}</b>円</span><span>銀行 ${groups.filter(g=>!g.missing).length}行</span><span>状態 ${esc(st)}</span><span>並び ${esc(BANK_SORT_LABEL[sort]||sort)}</span><span>作成 ${new Date().toLocaleDateString('ja-JP')}</span>
+    ${r.pending ? `<span class="warn">精肉待ち ${r.pending}頭は金額に入っていません</span>` : ''}${missing ? `<span class="warn">口座未登録 ${missing}人</span>` : ''}</div>
+    ${tables}
+    <div class="foot">${grouped ? '<div style="flex:1"></div>' : `<div class="bgrid">${groups.map(g => `<div${g.missing?' class="miss"':''}>□ ${esc(g.name)} ${g.rows.length}件 <b>${Number(g.sum).toLocaleString()}</b></div>`).join('')}</div>`}
+      <div><div class="tot">合計 ${rows.length}件　${Number(total).toLocaleString()} 円</div>
+      <div style="margin-top:.3em;white-space:nowrap">銀行別小計の和 ${Number(subSum).toLocaleString()} 円 ${subSum === total ? '＝ 合計と一致' : '<span class="warn">≠ 合計（要確認）</span>'}</div>
+      <div style="margin-top:.3em;white-space:nowrap">ネットバンクの振込合計と照合 □　　振込日　　／　　</div></div></div></div>
+  <script>(function(){var H=283*96/25.4,b=document.getElementById('sheet'),fs=9;function over(){return b.scrollHeight>H||b.scrollWidth>b.clientWidth+1;}b.style.fontSize=fs+'pt';while(over()&&fs>5.05){fs-=0.2;b.style.fontSize=fs.toFixed(1)+'pt';}document.body.setAttribute('data-fs',fs.toFixed(1));if(over()){document.body.setAttribute('data-over','1');var w=document.createElement('div');w.className='warn';w.textContent='※ 1枚に収まりませんでした（'+${rows.length}+'件）。2枚目に続きます。';b.insertBefore(w,b.children[1]);}})();<\/script>`;
+}
 function printBank(){
-  const r = D.result; if (!r) return;
-  const rows = r.payees.filter(p=>p.pay>0).map(p=>({p,b:p.bank||{}})).sort((a,b)=>(a.b.bank||'ん').localeCompare(b.b.bank||'ん','ja')||(a.b.branch||'').localeCompare(b.b.branch||'','ja'));
-  printDoc('振込一覧', `@page{size:A4;margin:15mm} body{font-family:"Noto Sans JP",sans-serif;font-size:10pt} table{border-collapse:collapse;width:100%} th,td{border:1px solid #333;padding:3pt 5pt} th{background:#eee} .n{text-align:right} h1{font-size:13pt}`,
-    `<h1>${esc(reiwa(D.run.fiscal_year)+D.run.half)} 買取金 振込一覧（${rows.length}件・${yen(rows.reduce((s,x)=>s+x.p.pay,0))}）</h1><table><thead><tr><th>No</th><th>名前</th><th>フリガナ</th><th>銀行名</th><th>支店名</th><th>種類</th><th>口座番号</th><th class="n">金額</th><th>備考</th></tr></thead><tbody>${rows.map(({p,b})=>`<tr><td>${b.no!=null?b.no:''}</td><td>${esc(p.payee)}</td><td>${esc(b.furigana||'')}</td><td>${esc(b.bank||'')}</td><td>${esc(b.branch||'')}</td><td>${esc(b.type||'')}</td><td>${esc(b.number||'未登録')}</td><td class="n">${Number(p.pay).toLocaleString()}</td><td>${esc(p.adjust_note||'')}</td></tr>`).join('')}</tbody></table>`);
+  const r = D.result; if (!r) { showStatus('error','先に計算してください'); return; }
+  if (!r.payees.some(p => p.pay > 0)) { showStatus('error','支払額のある支払先がありません'); return; }
+  printDoc('振込表', BANK_SHEET_CSS, bankSheetHtml(bankSort()));
+}
+
+/* 通知書に毎回入れるお知らせ（2026-12-02 沖「上半期の捕獲状況・豚熱の状況・LINE公式アカウントへの登録。
+   毎回入れたいネタをデータから入れられるようにしたい。ページ数は少ないほどいい」）
+   ・文面は app_settings の buyback_notice_topics に保存（ページに埋め込まない）。{受入頭数} などは計算結果から差し込む
+   ・通知書1枚目の「以上」の下に枠で入れる。明細を本文に入れる人（少頭数）は、お知らせの分だけ本文に入れる頭数を減らして1枚に収める
+   ・未記入（【…】が残っている）・知らない差し込み・LINEのURL未入力は印刷させない（下書きの文が捕獲者さんに届かないように） */
+var TOPICS = {
+  line_url: '',
+  blocks: [
+    { on: true, qr: false, title: '{期間}の捕獲状況', body: 'センターで受け入れた個体は {受入頭数}頭（{獣種別}）でした。月別では {月別}。{支払先}様からは {あなたの頭数}頭をお持ち込みいただきました。ご協力ありがとうございました。' },
+    { on: true, qr: false, title: '豚熱（CSF）について', body: '【県内・市内の最新の状況を書いてください（例：○月○日現在、千葉県内の野生イノシシの陽性確認○頭。館山市・南房総市では…）】\n捕獲・運搬のあとは、長靴や車両のタイヤ・荷台の消毒にご協力ください。' },
+    { on: true, qr: true, title: 'LINE公式アカウントにご登録ください', body: '受入の休止・再開や買取価格の変更など、急ぎのお知らせはLINE公式アカウントでお送りします。右上のQRコードをスマートフォンで読み取り、友だち追加をお願いします。' },
+  ],
+};
+var topicsFromDb = false, tpFocus = null;
+const TOPIC_VARS = [
+  ['期間', '令和○年度上半期'], ['受入頭数', 'センター全体の受入頭数'], ['獣種別', 'イノシシ○・キョン○…'], ['市別', '館山市○・南房総市○'], ['月別', '4月○・5月○…'],
+  ['捕獲者数', '支払先の人数'], ['前年同期', '前年の同じ期間の受入頭数'], ['前年比', '前年同期との比（%）'],
+  ['支払先', 'その人の名前'], ['あなたの頭数', 'その人の頭数'], ['あなたのイノシシ', 'その人のイノシシの頭数'],
+];
+async function loadPrevCount(from, to){
+  const back = d => (parseInt(d.slice(0, 4), 10) - 1) + d.slice(4);
+  try {
+    const rows = await sb('individuals', `?select=label_id,species&deleted_at=is.null&capture_date=gte.${back(from)}&capture_date=lte.${back(to)}&limit=5000`);
+    const list = rows.filter(i => i.label_id && /^TGC-\d{2}-/.test(i.label_id) && !/^TGC-TEST/.test(i.label_id));
+    return { total: list.length };
+  } catch (e) { return { error: String(e.message || e) }; }
+}
+function topicVars(p){
+  const r = D.result || { items: [], payees: [], summary: { bySpecies: {}, byCity: {} } };
+  const sp = Object.entries(r.summary.bySpecies).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k}${n}`).join('・');
+  const cityN = {}; Object.entries(r.summary.byCity).forEach(([k, n]) => { const c = k.split('|')[1] || '不明'; cityN[c] = (cityN[c] || 0) + n; });
+  const city = Object.entries(cityN).sort((a, b) => b[1] - a[1]).map(([c, n]) => `${c}${n}`).join('・');
+  const mon = {}; r.items.forEach(i => { const m = parseInt(String(i.capture_date || '').slice(5, 7), 10); if (m) mon[m] = (mon[m] || 0) + 1; });
+  const order = Object.keys(mon).map(Number).sort((a, b) => ((a + 8) % 12) - ((b + 8) % 12));   // 4月始まり
+  const prev = D.prev || {};
+  const its = p ? p.items : [];
+  return {
+    '期間': D.run ? reiwa(D.run.fiscal_year) + D.run.half : '',
+    '受入頭数': r.items.length.toLocaleString(), '獣種別': sp || '—', '市別': city || '—',
+    '月別': order.map(m => `${m}月${mon[m]}`).join('・') || '—',
+    '捕獲者数': r.payees.length.toLocaleString(),
+    '前年同期': prev.total ? prev.total.toLocaleString() + '頭' : '（記録なし）',
+    '前年比': prev.total ? Math.round(r.items.length / prev.total * 100) + '%' : '（記録なし）',
+    '支払先': p ? p.payee : '', 'あなたの頭数': its.length.toLocaleString(), 'あなたのイノシシ': its.filter(i => i.species === 'イノシシ').length.toLocaleString(),
+  };
+}
+function topicFill(text, vars){
+  return esc(text).replace(/\{([^{}\n]{1,20})\}/g, (m, k) => Object.prototype.hasOwnProperty.call(vars, k) ? esc(vars[k]) : m).replace(/\n/g, '<br>');
+}
+const TOPIC_QR_MM = 19;
+function topicsHtml(p){
+  const on = (TOPICS.blocks || []).filter(b => b.on && (b.title || b.body));
+  if (!on.length) return '';
+  const vars = topicVars(p);
+  const qr = TOPICS.line_url && TOPICS.line_url.length <= 100 ? makeQRSVG(TOPICS.line_url, TOPIC_QR_MM) : '';
+  const withQr = qr && on.some(b => b.qr);
+  return `<div class="topics">${withQr ? `<div class="tpq">${qr}LINE 友だち追加</div>` : ''}<div class="tph">お知らせ</div>${on.map(b => `<div class="tpb">${b.title ? `<b>■ ${topicFill(b.title, vars)}</b>　` : ''}${topicFill(b.body || '', vars)}</div>`).join('')}</div>`;
+}
+function topicsProblems(){
+  const out = []; const known = new Set(TOPIC_VARS.map(v => v[0]));
+  (TOPICS.blocks || []).filter(b => b.on).forEach(b => {
+    const name = `「${b.title || '（題なし）'}」`; const txt = (b.title || '') + '\n' + (b.body || '');
+    if (/【/.test(txt)) out.push(`${name}に未記入の【 】が残っています`);
+    const unk = [...txt.matchAll(/\{([^{}\n]{1,20})\}/g)].map(m => m[1]).filter(k => !known.has(k));
+    if (unk.length) out.push(`${name}に使えない差し込み {${[...new Set(unk)].join('}・{')}}`);
+    if (b.qr) {
+      if (!TOPICS.line_url) out.push(`${name}にQRを付けるには LINE公式アカウントのURLを入れてください`);
+      else if (!/^https:\/\//.test(TOPICS.line_url)) out.push('LINEのURLは https:// で始めてください');
+      else if (TOPICS.line_url.length > 100) out.push('LINEのURLが長すぎてQRにできません（100文字まで）');
+    }
+  });
+  return out;
+}
+function tpRender(){
+  const box = document.getElementById('tpBlocks'); if (!box) return;
+  box.innerHTML = (TOPICS.blocks || []).map((b, i) => `<div class="tp-block"><div class="tp-head">
+      <label><input type="checkbox" ${b.on ? 'checked' : ''} onchange="TOPICS.blocks[${i}].on=this.checked;tpPreview()"> 入れる</label>
+      <input type="text" value="${esc(b.title || '')}" placeholder="題（例: 豚熱について）" oninput="TOPICS.blocks[${i}].title=this.value;tpPreview()" onfocus="tpFocus=this">
+      <label class="muted"><input type="checkbox" ${b.qr ? 'checked' : ''} onchange="TOPICS.blocks[${i}].qr=this.checked;tpPreview()"> LINEのQRを付ける</label>
+      <button class="btn btn-secondary btn-sm" onclick="tpMove(${i},-1)" title="上へ">↑</button><button class="btn btn-secondary btn-sm" onclick="tpMove(${i},1)" title="下へ">↓</button>
+      <button class="btn btn-secondary btn-sm" onclick="tpDel(${i})">削除</button></div>
+    <textarea oninput="TOPICS.blocks[${i}].body=this.value;tpPreview()" onfocus="tpFocus=this">${esc(b.body || '')}</textarea></div>`).join('') || '<div class="muted">お知らせはありません。</div>';
+  document.getElementById('tpLineUrl').value = TOPICS.line_url || '';
+  document.getElementById('tpVars').innerHTML = '差し込み（押すと入力中の欄に足します）：' + TOPIC_VARS.map(([k, d]) => `<code onmousedown="event.preventDefault()" onclick="tpInsert('{${k}}')" title="${esc(d)}">{${esc(k)}}</code>`).join('');
+  document.getElementById('tpState').textContent = topicsFromDb ? (TOPICS.updated_at ? `保存済み（${TOPICS.updated_at}）` : '保存済み') : '既定の文面（未保存）';
+  tpPreview();
+}
+function tpInsert(t){
+  const el = tpFocus; if (!el) { document.getElementById('tpMsg').textContent = '先に題か本文の欄を押してから札を押してください'; return; }
+  const a = el.selectionStart != null ? el.selectionStart : el.value.length, z = el.selectionEnd != null ? el.selectionEnd : a;
+  el.value = el.value.slice(0, a) + t + el.value.slice(z); el.selectionStart = el.selectionEnd = a + t.length; el.dispatchEvent(new Event('input')); el.focus();
+}
+function tpAdd(){ TOPICS.blocks.push({ on: true, qr: false, title: '', body: '' }); tpRender(); }
+function tpDel(i){ if (!confirm(`「${TOPICS.blocks[i].title || '（題なし）'}」を消しますか？（保存するまでは元に戻せます: ページを開き直す）`)) return; TOPICS.blocks.splice(i, 1); tpRender(); }
+function tpMove(i, d){ const j = i + d; if (j < 0 || j >= TOPICS.blocks.length) return; const t = TOPICS.blocks[i]; TOPICS.blocks[i] = TOPICS.blocks[j]; TOPICS.blocks[j] = t; tpRender(); }
+function tpPreview(){
+  const u = document.getElementById('tpLineUrl'); if (u) TOPICS.line_url = u.value.trim();
+  const box = document.getElementById('tpPreview'); if (!box) return;
+  const probs = topicsProblems();
+  const p = D.result && D.result.payees[0];
+  const html = topicsHtml(p || null);
+  box.innerHTML = (probs.length ? `<div class="note" style="border-color:var(--red)">⚠ このままでは通知書を印刷できません：<br>・${probs.map(esc).join('<br>・')}</div>` : '')
+    + (html ? `<div class="muted" style="margin:6px 0">見本（${p ? esc(p.payee) + ' 様の分。' : '計算すると差し込みに数字が入ります。'}実際の大きさに近い表示）</div><iframe id="tpFrame" style="width:100%;max-width:820px;height:260px;border:1px solid var(--border);border-radius:6px;background:#fff"></iframe>` : '<div class="muted">入れるお知らせがありません（通知書はお知らせなしで出ます）。</div>');
+  const fr = document.getElementById('tpFrame');
+  if (fr) fr.srcdoc = `<!DOCTYPE html><html><head><meta charset="UTF-8"><style>${NOTICE_CSS} body{padding:6mm 10mm;background:#fff}</style></head><body>${html}</body></html>`;
+}
+async function tpSave(){
+  const msg = document.getElementById('tpMsg');
+  try {
+    tpPreview();
+    const val = JSON.parse(JSON.stringify(TOPICS)); val.updated_at = new Date().toISOString().slice(0, 10);
+    const r = await sb('app_settings', '?key=eq.buyback_notice_topics', 'PATCH', { value: val });
+    if (!Array.isArray(r) || !r.length) await sb('app_settings', '', 'POST', { key: 'buyback_notice_topics', value: val });
+    TOPICS = val; topicsFromDb = true; tpRender();
+    const probs = topicsProblems();
+    msg.textContent = '✅ 保存しました' + (probs.length ? '（ただし直すところがあるため、まだ印刷はできません）' : '');
+  } catch (e) { msg.textContent = '⚠ 保存に失敗: ' + (e.message || e); }
+}
+
+/* QRコード（バイトモード・誤り訂正M・バージョン1〜6）。
+   加工品ラベルに「この肉の物語」への入口を刷るため、外部ライブラリなしで自前生成する。
+   （ラベル印刷はオフラインでも動く必要があるのでCDNには依存しない） */
+function makeQRSVG(text, sizeMm) {
+  // ---- GF(256) ----
+  const EXP = new Array(512), LOG = new Array(256);
+  for (let i = 0, x = 1; i < 255; i++) { EXP[i] = x; LOG[x] = i; x <<= 1; if (x & 0x100) x ^= 0x11d; }
+  for (let i = 255; i < 512; i++) EXP[i] = EXP[i - 255];
+  const gmul = (a, b) => (a === 0 || b === 0) ? 0 : EXP[LOG[a] + LOG[b]];
+  function rsGen(n) {
+    let g = [1];
+    for (let i = 0; i < n; i++) {
+      const ng = new Array(g.length + 1).fill(0);
+      for (let j = 0; j < g.length; j++) { ng[j] ^= g[j]; ng[j + 1] ^= gmul(g[j], EXP[i]); }
+      g = ng;
+    }
+    return g;
+  }
+  function rsEncode(data, n) {
+    const g = rsGen(n), res = new Array(n).fill(0);
+    for (const d of data) {
+      const f = d ^ res[0];
+      res.shift(); res.push(0);
+      for (let i = 0; i < n; i++) res[i] ^= gmul(g[i + 1], f);
+    }
+    return res;
+  }
+  // v1..v6 / EC=M : [データ語数, ブロック数, 1ブロックのEC語数]
+  const SPEC = { 1: [16, 1, 10], 2: [28, 1, 16], 3: [44, 1, 26], 4: [64, 2, 18], 5: [86, 2, 24], 6: [108, 4, 16] };
+  const ALIGN = { 1: [], 2: [6, 18], 3: [6, 22], 4: [6, 26], 5: [6, 30], 6: [6, 34] };
+
+  const bytes = Array.from(new TextEncoder().encode(String(text)));
+  let ver = 0;
+  for (let v = 1; v <= 6; v++) { if (Math.ceil((12 + 8 * bytes.length) / 8) <= SPEC[v][0]) { ver = v; break; } }
+  if (!ver) return '';
+  const [dataWords, blocks, ecPer] = SPEC[ver];
+
+  const bits = [];
+  const push = (val, len) => { for (let i = len - 1; i >= 0; i--) bits.push((val >> i) & 1); };
+  push(0b0100, 4); push(bytes.length, 8);
+  bytes.forEach(b => push(b, 8));
+  for (let i = 0; i < 4 && bits.length < dataWords * 8; i++) bits.push(0);
+  while (bits.length % 8) bits.push(0);
+  const dw = [];
+  for (let i = 0; i < bits.length; i += 8) dw.push(parseInt(bits.slice(i, i + 8).join(''), 2));
+  const PADS = [0xEC, 0x11];
+  for (let i = 0; dw.length < dataWords; i++) dw.push(PADS[i % 2]);
+
+  const per = dataWords / blocks;
+  const dBlocks = [], eBlocks = [];
+  for (let b = 0; b < blocks; b++) {
+    const chunk = dw.slice(b * per, (b + 1) * per);
+    dBlocks.push(chunk); eBlocks.push(rsEncode(chunk, ecPer));
+  }
+  const finalWords = [];
+  for (let i = 0; i < per; i++) for (const b of dBlocks) finalWords.push(b[i]);
+  for (let i = 0; i < ecPer; i++) for (const b of eBlocks) finalWords.push(b[i]);
+
+  const N = 17 + 4 * ver;
+  const M = Array.from({ length: N }, () => new Array(N).fill(null));
+  const RES = Array.from({ length: N }, () => new Array(N).fill(false));  // true=機能パターン
+  const set = (r, c, v) => { M[r][c] = v; RES[r][c] = true; };
+
+  const finder = (r0, c0) => {
+    for (let r = -1; r <= 7; r++) for (let c = -1; c <= 7; c++) {
+      const rr = r0 + r, cc = c0 + c;
+      if (rr < 0 || cc < 0 || rr >= N || cc >= N) continue;
+      const on = (r >= 0 && r <= 6 && (c === 0 || c === 6)) || (c >= 0 && c <= 6 && (r === 0 || r === 6))
+        || (r >= 2 && r <= 4 && c >= 2 && c <= 4);
+      set(rr, cc, on ? 1 : 0);
+    }
+  };
+  finder(0, 0); finder(0, N - 7); finder(N - 7, 0);
+  for (let i = 8; i < N - 8; i++) { const v = i % 2 === 0 ? 1 : 0; set(6, i, v); set(i, 6, v); }
+  const ac = ALIGN[ver];
+  for (const r of ac) for (const c of ac) {
+    if ((r <= 8 && c <= 8) || (r <= 8 && c >= N - 9) || (r >= N - 9 && c <= 8)) continue;
+    for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++)
+      set(r + dr, c + dc, (Math.max(Math.abs(dr), Math.abs(dc)) !== 1) ? 1 : 0);
+  }
+  set(N - 8, 8, 1);
+  for (let i = 0; i < 9; i++) { if (!RES[8][i]) set(8, i, 0); if (!RES[i][8]) set(i, 8, 0); }
+  for (let i = 0; i < 8; i++) { if (!RES[8][N - 1 - i]) set(8, N - 1 - i, 0); if (!RES[N - 1 - i][8]) set(N - 1 - i, 8, 0); }
+
+  const dataBits = [];
+  finalWords.forEach(w => { for (let i = 7; i >= 0; i--) dataBits.push((w >> i) & 1); });
+  let bi = 0, up = true;
+  for (let col = N - 1; col > 0; col -= 2) {
+    if (col === 6) col--;
+    for (let k = 0; k < N; k++) {
+      const row = up ? N - 1 - k : k;
+      for (const c of [col, col - 1]) {
+        if (RES[row][c]) continue;
+        M[row][c] = bi < dataBits.length ? dataBits[bi++] : 0;
+      }
+    }
+    up = !up;
+  }
+
+  const MASKS = [
+    (i, j) => (i + j) % 2 === 0, (i, j) => i % 2 === 0, (i, j) => j % 3 === 0,
+    (i, j) => (i + j) % 3 === 0, (i, j) => (Math.floor(i / 2) + Math.floor(j / 3)) % 2 === 0,
+    (i, j) => (i * j) % 2 + (i * j) % 3 === 0, (i, j) => ((i * j) % 2 + (i * j) % 3) % 2 === 0,
+    (i, j) => ((i + j) % 2 + (i * j) % 3) % 2 === 0
+  ];
+  function penalty(g) {
+    let p = 0;
+    for (let i = 0; i < N; i++) {
+      for (const line of [g[i], g.map(r => r[i])]) {
+        let run = 1;
+        for (let j = 1; j < N; j++) {
+          if (line[j] === line[j - 1]) { run++; if (run === 5) p += 3; else if (run > 5) p++; }
+          else run = 1;
+        }
+        const s = line.join('');
+        for (const pat of ['10111010000', '00001011101']) {
+          let idx = s.indexOf(pat);
+          while (idx !== -1) { p += 40; idx = s.indexOf(pat, idx + 1); }
+        }
+      }
+    }
+    for (let i = 0; i < N - 1; i++) for (let j = 0; j < N - 1; j++) {
+      const a = g[i][j];
+      if (a === g[i][j + 1] && a === g[i + 1][j] && a === g[i + 1][j + 1]) p += 3;
+    }
+    let dark = 0;
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) if (g[i][j]) dark++;
+    p += Math.floor(Math.abs(dark * 100 / (N * N) - 50) / 5) * 10;
+    return p;
+  }
+  function fmtBits(mask) {
+    let d = (0b00 << 3) | mask, v = d << 10;   // 0b00 = 誤り訂正レベルM
+    for (let i = 4; i >= 0; i--) if ((v >> (i + 10)) & 1) v ^= 0x537 << i;
+    return ((d << 10) | v) ^ 0x5412;
+  }
+
+  let best = null, bestP = Infinity;
+  for (let m = 0; m < 8; m++) {
+    const g = M.map((row, i) => row.map((v, j) => RES[i][j] ? v : (v ^ (MASKS[m](i, j) ? 1 : 0))));
+    const f = fmtBits(m);
+    for (let i = 0; i < 15; i++) {
+      const b = (f >> i) & 1;
+      // 左上のコピー（bit0が(0,8)、bit14が(8,0)）
+      if (i <= 5) g[i][8] = b;
+      else if (i === 6) g[7][8] = b;
+      else if (i === 7) g[8][8] = b;
+      else if (i === 8) g[8][7] = b;
+      else g[8][14 - i] = b;
+      // 右上・左下のコピー
+      if (i <= 7) g[8][N - 1 - i] = b;
+      else g[N - 15 + i][8] = b;
+    }
+    g[N - 8][8] = 1;
+    const p = penalty(g);
+    if (p < bestP) { bestP = p; best = g; }
+  }
+
+  const Q = 4, T = N + Q * 2;   // Qは静穏帯（規格の最小4モジュール）
+  let rects = '';
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++)
+    if (best[i][j]) rects += '<rect x="' + (j + Q) + '" y="' + (i + Q) + '" width="1" height="1"/>';
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + T + ' ' + T + '" shape-rendering="crispEdges"'
+    + ' style="display:block;width:' + sizeMm + 'mm;height:' + sizeMm + 'mm;">'
+    + '<rect width="' + T + '" height="' + T + '" fill="#fff"/><g fill="#000">' + rects + '</g></svg>';
 }
 function printAnnouncement(){
   const r = D.result; if (!r) { showStatus('error','先に計算してください'); return; }

@@ -51,6 +51,8 @@ async function open(width) {
   await page.goto('file://' + path.resolve(__dirname, '../../buyback.html'));
   await page.waitForTimeout(700);
   await page.selectOption('#fYear', '8'); await page.selectOption('#fHalf', 'H1');
+  // 「毎回入れるお知らせ」（buyback-notice-topics で測る）は外し、従来の組み方を測る
+  await page.evaluate(() => { if (typeof TOPICS !== 'undefined') TOPICS.blocks = []; });
   await page.evaluate(() => { document.getElementById('fFrom').value = '2026-09-01'; document.getElementById('fTo').value = '2026-09-30'; return runCalc(); });
   await page.waitForTimeout(600);
   return { browser, page, errors };
