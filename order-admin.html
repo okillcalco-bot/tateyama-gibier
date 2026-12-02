@@ -679,7 +679,18 @@ th,td{padding:8px 6px;font-size:.8rem}
           <datalist id="invUnitList"><option value="kg"><option value="個"><option value="枚"><option value="式"><option value="頭"><option value="箱"><option value="パック"></datalist>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px">
             <button class="btn btn-outline btn-sm" onclick="invAddLine(true)">+ 明細を追加</button>
+            <button class="btn btn-outline btn-sm" onclick="invMenuToggle()" title="解体体験・加工品など、肉の価格マスタに無い品目を品名の候補に載せる">📋 品目メニュー</button>
             <span style="font-size:.72rem;color:var(--text2)">Enter で 数量→単価→次の行（最後の行なら行が増えます）。Excel・スプレッドシートの「品名・数量・単位・単価」の列をコピーして品名欄に貼り付けると、まとめて入ります。</span>
+          </div>
+          <div id="invMenuBox" style="display:none;margin-top:10px;border:1px solid var(--border);border-radius:var(--radius);padding:10px 12px;background:var(--surface2)">
+            <div style="font-weight:600;margin-bottom:4px">📋 品目メニュー（肉の価格マスタに無いもの）</div>
+            <div style="font-size:.75rem;color:var(--text2);margin-bottom:8px">ここに載せた品目は品名の候補に出て、選ぶと単位・単価・税率が入ります（単価が空なら入れません）。解体体験・加工品・損害の請求など。保存すると次回からも出ます。</div>
+            <div id="invMenuRows"></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px">
+              <button class="btn btn-outline btn-sm" onclick="invMenuAdd()">+ 品目を足す</button>
+              <button class="btn btn-primary btn-sm" onclick="invMenuSave()">💾 メニューを保存</button>
+              <span id="invMenuMsg" style="font-size:.78rem;color:var(--text2)"></span>
+            </div>
           </div>
           <div id="invPasteMsg" class="inv-hint ok"></div>
           <div id="invLineWarn" class="inv-warn" style="display:none"></div>
@@ -1272,7 +1283,7 @@ async function init(){
   try{
     // RLS引き締め後は、スタッフキーが無いと顧客・注文が読めない（空になる）ため先に確認する
     if(!staffKeyGet()) await staffKeyEnsure();
-    await Promise.all([loadOrders(),loadCustomers(),loadProducts(),loadInvoiceSettings(),loadOrgInfo(),loadShipData()]);
+    await Promise.all([loadOrders(),loadCustomers(),loadProducts(),loadInvoiceSettings(),loadInvMenu(),loadOrgInfo(),loadShipData()]);
     orderedCustomerIds=new Set(allOrders.map(o=>o.customer_id).filter(Boolean));
     if(shipData.length) renderShipData();   // 顧客の備考による請求先の印（wholesalerTagOf）は顧客の読み込み後でないと出ないため描き直す（読込エラーの表示は消さない）
     await loadCustomerActivity();   // 発送/請求の実績を集計（スター・カラム用）。allOrders 確定後に呼ぶ
@@ -3953,12 +3964,62 @@ function onInvCustomerInput(){
   invSchedulePreview();
 }
 
-// 品目datalist（価格マスタから。顧客の価格パターンで単価を初期入力）
+/* 品目メニュー（2026-12-02 沖「解体体験とかでも請求書を出したいからメニューに載せたい」「イレギュラーも作れるように」）
+   肉の価格マスタに無い品目（解体体験・加工品・損害の請求など）を app_settings の invoice_menu に置き、
+   品名の候補に価格マスタより先に出す。選ぶと単位・単価・税率が入る（単価が空の品目は単価を入れない＝毎回打つ）。
+   税率は品目ごとに持つ（体験・サービスは10%、食品は8%軽、損害賠償など消費税の対象外は「対象外」）。 */
+const INV_MENU_DEFAULT=[
+  {name:'解体体験',unit:'人',price:'',tax:10},
+  {name:'味付け肉（みそ）',unit:'パック',price:'',tax:8},
+  {name:'味付け肉（塩ニンニク）',unit:'パック',price:'',tax:8},
+  {name:'味付け肉（うま辛）',unit:'パック',price:'',tax:8},
+  {name:'つくね串',unit:'パック',price:'',tax:8},
+  {name:'ミニバーグ',unit:'パック',price:'',tax:8},
+  {name:'山さんが',unit:'パック',price:'',tax:8},
+];
+let invMenu=INV_MENU_DEFAULT.map(x=>Object.assign({},x)), invMenuFromDb=false;
+async function loadInvMenu(){
+  try{
+    const rows=await sb('GET','app_settings','',`?key=eq.invoice_menu&select=value`);
+    if(rows.length&&rows[0].value&&Array.isArray(rows[0].value.items)){ invMenu=rows[0].value.items; invMenuFromDb=true; }
+  }catch(e){ console.error('品目メニューの読込エラー',e); const m=document.getElementById('invMenuMsg'); if(m) m.textContent='⚠ 品目メニューを読めませんでした（既定の品目を出しています）: '+e.message; }
+  populateInvItemDatalist();
+}
+function invMenuToggle(){ const b=document.getElementById('invMenuBox'); if(!b) return; const on=b.style.display==='none'; b.style.display=on?'':'none'; if(on) invMenuRender(); }
+function invMenuRender(){
+  const box=document.getElementById('invMenuRows'); if(!box) return;
+  box.innerHTML=invMenu.map((m,i)=>`<div class="inv-menu-row" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px">
+    <input type="text" value="${escAttr(m.name||'')}" placeholder="品名（例: 解体体験）" style="flex:2;min-width:160px" oninput="invMenu[${i}].name=this.value" aria-label="品目${i+1}の品名">
+    <input type="text" list="invUnitList" value="${escAttr(m.unit||'')}" placeholder="単位" style="width:70px" oninput="invMenu[${i}].unit=this.value" aria-label="品目${i+1}の単位">
+    <input type="number" min="0" step="1" value="${escAttr(m.price==null?'':m.price)}" placeholder="単価（空なら毎回入力）" style="width:150px" oninput="invMenu[${i}].price=this.value" aria-label="品目${i+1}の単価">
+    <select onchange="invMenu[${i}].tax=parseInt(this.value)" aria-label="品目${i+1}の税率"><option value="8"${m.tax===8?' selected':''}>8%軽</option><option value="10"${m.tax===10?' selected':''}>10%</option><option value="0"${m.tax===0?' selected':''}>対象外</option></select>
+    <button class="btn btn-outline btn-sm" onclick="invMenu.splice(${i},1);invMenuRender()" aria-label="品目${i+1}を削除">×</button></div>`).join('')
+    || '<div style="font-size:.8rem;color:var(--text2)">品目はありません。</div>';
+  const m=document.getElementById('invMenuMsg'); if(m && !m.textContent.startsWith('⚠')) m.textContent=invMenuFromDb?'保存済みのメニュー':'既定のメニュー（未保存）';
+}
+function invMenuAdd(){ invMenu.push({name:'',unit:'個',price:'',tax:10}); invMenuRender(); const rows=document.querySelectorAll('#invMenuRows .inv-menu-row input[type=text]'); const last=document.querySelectorAll('#invMenuRows .inv-menu-row'); if(last.length) last[last.length-1].querySelector('input').focus(); }
+async function invMenuSave(){
+  const msg=document.getElementById('invMenuMsg');
+  const items=invMenu.map(m=>({name:String(m.name||'').trim(),unit:String(m.unit||'').trim(),price:(m.price===''||m.price==null)?'':Number(m.price),tax:[0,8,10].includes(m.tax)?m.tax:8})).filter(m=>m.name);
+  const dup=items.map(m=>m.name).filter((n,i,a)=>a.indexOf(n)!==i);
+  if(dup.length){ msg.textContent='⚠ 同じ品名が2つあります: '+[...new Set(dup)].join('、'); return; }
+  try{
+    const val={items,updated_at:new Date().toISOString().slice(0,10)};
+    const r=await sb('PATCH','app_settings',{value:val},`?key=eq.invoice_menu`);
+    if(!Array.isArray(r)||!r.length) await sb('POST','app_settings',{key:'invoice_menu',value:val});
+    invMenu=items; invMenuFromDb=true; populateInvItemDatalist(); invMenuRender();
+    msg.textContent='✅ 保存しました（品名の候補に出ます）';
+  }catch(e){ msg.textContent='⚠ 保存に失敗: '+e.message; }
+}
+
+// 品目datalist（品目メニュー＋価格マスタ。価格マスタは顧客の価格パターンで単価を初期入力）
+let invMenuMap={};
 function populateInvItemDatalist(){
   const dl=document.getElementById('invItemList');
   if(!dl) return;
-  invItemMap={};
-  dl.innerHTML=allPriceMaster.map(p=>{
+  invItemMap={}; invMenuMap={};
+  const menuOpts=invMenu.filter(m=>m&&m.name).map(m=>{ invMenuMap[m.name]=m; return `<option value="${escAttr(m.name)}">`; }).join('');
+  dl.innerHTML=menuOpts+allPriceMaster.map(p=>{
     const label=`${p.species||''} ${p.part_name||''}${p.grade&&p.grade!=='並'?'（'+p.grade+'）':''}`.trim();
     invItemMap[label]=p;
     return `<option value="${escAttr(label)}">`;
@@ -3967,6 +4028,13 @@ function populateInvItemDatalist(){
 function invLineNameInput(i,el){
   const l=invLines[i];
   l.name=el.value;
+  const mm=invMenuMap[(el.value||'').trim()];
+  if(mm){
+    if(mm.unit) l.unit=mm.unit;
+    l.tax=[0,8,10].includes(mm.tax)?mm.tax:8; l._taxTouched=true; l._autoTax=false;
+    if(mm.price!==''&&mm.price!=null&&(l.price===''||l.price==null)) l.price=mm.price;
+    renderInvLines(); invFocusLine(i,'qty'); return;
+  }
   const p=invItemMap[(el.value||'').trim()];
   if(p && (l.price===''||l.price==null)){
     const cust=allCustomers.find(c=>c.id===document.getElementById('invCustomerId').value);
