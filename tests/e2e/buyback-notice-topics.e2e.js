@@ -7,7 +7,8 @@
 //   ここで測ること（実際にPDFにして測る。捕獲者・銀行・口座はすべて架空）
 //     1. 既定の文面（豚熱が【 】のまま・LINEのURLなし）では印刷させず、理由を画面に出す
 //     2. 直すと印刷でき、{受入頭数}{獣種別}{月別}{支払先}{あなたの頭数} に計算結果が入る（{ } が残らない）
-//     3. お知らせを入れても、〜6頭は1枚、7〜90頭は2枚（通知書＋別紙）。お知らせは1枚目に入り、余白も守る
+//     3. お知らせを入れても通知書は1枚か2枚（本文に明細を入れるかは印刷画面で高さを測って決める）。1枚目が割れない・余白を守る
+//        長い文面（豚熱の文）でも割れない（2026-12-02: 決め打ちの6頭では5・6頭の人が2枚目に割れた）
 //     4. LINEのQRを読み取ると入れたURLになる
 //     5. 振込表: 93人・20銀行が A4 1枚（左右2段・7pt以上）。全員の名前と金額、銀行の見出しは1回だけ（件数・小計つき）、小計の和＝合計
 //        金額は他の列より大きい文字。口座未登録は最後に赤で。金額順に並べ替えもできる
@@ -122,12 +123,34 @@ print(json.dumps(out))
   const who = []; let cur = '?';
   n.pages.forEach(pg => { const m = pg.text.match(/架空捕獲者\d\d(?=\s*様)/); if (m) cur = m[0]; who.push(cur); });
   const cnt = {}; who.forEach(w => cnt[w] = (cnt[w] || 0) + 1);
-  NS.forEach((num, k) => { const nm = `架空捕獲者${String(k + 1).padStart(2, '0')}`; const want = num <= 6 ? 1 : 2; T(`3. ${num}頭の人は ${want}枚`, cnt[nm] === want, cnt[nm]); });
+  // 本文に入れるか別紙にするかは印刷画面で高さを測って決める。少ない人は1枚、13頭以上は2枚、その間は「選んだ組み方のページ数どおり（割れない）」
+  const domPages = async (p2, name) => p2.evaluate(nm => [...document.querySelectorAll('.pg')].filter(x => x.textContent.includes(nm + '　様')).length, name);
+  for (const [k, num] of NS.entries()) {
+    const nm = `架空捕獲者${String(k + 1).padStart(2, '0')}`; const dp = await domPages(n.p2, nm);
+    const want = num <= 5 ? 1 : (num >= 13 ? 2 : dp);
+    T(`3. ${num}頭の人は ${want}枚（組み方 ${dp}枚と一致）`, cnt[nm] === want && dp === want, `PDF ${cnt[nm]}枚・組み方 ${dp}枚`);
+  }
+  T('3. 高さを測った後に、組み方の候補（.fitpick）が残らない', await n.p2.evaluate(() => document.querySelectorAll('.fitpick, .fit-a, .fit-b').length === 0), '');
   const firstPages = n.pages.filter((pg, i) => /捕獲個体買取金のご通知/.test(pg.text));
   T('3. お知らせは全員の1枚目に入る（3つとも）', firstPages.length === 93 && firstPages.every(pg => /お知らせ/.test(pg.text) && /捕獲状況/.test(pg.text) && /豚熱/.test(pg.text) && /LINE公式アカウント/.test(pg.text)), firstPages.length);
   T('3. 全ページ余白 18mm 以上（既定の印刷）', Math.min(...n.pages.map(m => Math.min(m.left, m.top, m.right, m.bottom))) >= 18, Math.min(...n.pages.map(m => Math.min(m.left, m.top, m.right, m.bottom))).toFixed(1));
   const tpSize = Math.min(...firstPages.flatMap(pg => pg.spans.filter(s => /ご協力ありがとうございました|友だち追加をお願いします/.test(s.text)).map(s => s.size)));
   T('3. お知らせの文字は 9pt 以上', tpSize >= 9, tpSize.toFixed(1));
+
+  // 3'. 長い文面（2026-12-02 の豚熱の文と同じ長さ）でも、1枚目がはみ出さない
+  const LONG = '12月1日、県は南房総市で野生イノシシの豚熱感染を初めて確認し、感染確認区域は館山市の一部にも及びます（館山市内で陽性が出たわけではありません）。同日14時52分以降に区域内で捕獲したイノシシは、販売・譲渡を控えるよう県が求めています。持ち込む前に区域図で捕獲場所をご確認ください。判断がつかない場合は、持ち込む前に捕獲日時と場所をセンターへご連絡ください。現場では泥落としと器具・車両の消毒にご協力をお願いします。\n区域図：https://www.pref.chiba.lg.jp/chikusan/press/2026/documents/20261201inoshishi.jpg';
+  await page.evaluate(v => { TOPICS.blocks[1].body = v; }, LONG);
+  const cL = await capture(`document.getElementById('nZero').checked = true; printNotices();`);
+  const nL = await render('buyback-topics-notice-long', cL.out);
+  const whoL = []; let curL = '?';
+  nL.pages.forEach(pg => { const m = pg.text.match(/架空捕獲者\d\d(?=\s*様)/); if (m) curL = m[0]; whoL.push(curL); });
+  const cntL = {}; whoL.forEach(w => cntL[w] = (cntL[w] || 0) + 1);
+  let splitL = [];
+  for (const [k, num] of NS.entries()) { const nm = `架空捕獲者${String(k + 1).padStart(2, '0')}`; const dp = await domPages(nL.p2, nm); if (cntL[nm] !== dp) splitL.push(`${num}頭: PDF ${cntL[nm]}枚・組み方 ${dp}枚`); }
+  T("3'. 長い文面でも1頭の人は1枚", cntL['架空捕獲者01'] === 1, cntL['架空捕獲者01']);
+  T("3'. 長い文面でも通知書が2枚目に割れない（全員、組み方どおりの枚数）", splitL.length === 0, splitL.join(' / '));
+  T("3'. 長い文面でも全ページ余白 18mm 以上", Math.min(...nL.pages.map(m => Math.min(m.left, m.top, m.right, m.bottom))) >= 18, Math.min(...nL.pages.map(m => Math.min(m.left, m.top, m.right, m.bottom))).toFixed(1));
+  await nL.p2.close();
 
   // 4. QR を読み取ると LINE の URL
   await n.p2.setViewportSize({ width: 900, height: 1200 });

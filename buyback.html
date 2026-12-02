@@ -674,7 +674,7 @@ const NOTICE_CSS = `@page{size:A4;margin:10mm} html,body{margin:0;padding:0} bod
      31〜90頭 … 通知書1枚＋別紙1枚（2段組み。番号は TGC-08- を省き、種類・性別は1文字に）
      91頭〜 … 別紙を90頭ごとに増やす（今季の最多は79頭なので、通常は出ない） */
 const NOTICE_INLINE_MAX = 12;
-const NOTICE_INLINE_MAX_TOPICS = 6;   // お知らせ（3項目・QR付き）を入れるときは本文の明細を6頭までにして1枚に収める（PDFで実測。7頭で2枚目にはみ出す）
+// （旧）NOTICE_INLINE_MAX_TOPICS = 6 は廃止。お知らせを入れるときは印刷画面で高さを測って決める（noticeHtml）
 const NOTICE_SINGLE_MAX = 30;
 const NOTICE_TWOCOL_MAX = 90;
 function noticeRows(items){
@@ -699,11 +699,21 @@ function noticeTotalRows(p, cols){
   return `${p.adjust?`<tr><td colspan="${c}">調整 ${esc(p.adjust_note||'')}</td><td class="n">${p.adjust>0?'+':''}${Number(p.adjust).toLocaleString()}</td></tr>`:''}
     <tr class="tot"><td colspan="${c}">合計（${p.items.length}頭）</td><td class="n">${Number(p.pay).toLocaleString()}</td></tr>`;
 }
+/* お知らせを入れる人で明細が12頭以下のときは「本文に明細（1枚）」と「通知書＋別紙（2枚）」の両方を作っておき、
+   印刷画面を開いたときに1枚目の実際の高さを測って、A4に収まる方を残す（NOTICE_FIT_SCRIPT）。
+   お知らせの文面は毎回書き換えるので、「何頭まで本文に入れるか」を決め打ちにするとはみ出す（2026-12-02 豚熱の文で実測:
+   既定の文面では6頭まで入ったが、豚熱の文を入れると4頭まで。決め打ちの6頭では5・6頭の人の通知書が2枚目に割れた） */
 function noticeHtml(p, opts){
+  const tp = topicsHtml(p);
+  if (tp && p.items.length <= NOTICE_INLINE_MAX) return `<div class="fitpick"><div class="fit-a">${noticeHtmlAs(p, opts, true, tp)}</div><div class="fit-b">${noticeHtmlAs(p, opts, false, tp)}</div></div>`;
+  return noticeHtmlAs(p, opts, p.items.length <= NOTICE_INLINE_MAX, tp);
+}
+const NOTICE_FIT_SCRIPT = `<script>(function(){var H=275*96/25.4,b=document.body,w0=b.style.width;b.style.width='190mm';
+document.querySelectorAll('.fitpick').forEach(function(w){var a=w.querySelector('.fit-a'),z=w.querySelector('.fit-b'),pg=a.querySelector('.pg');var keep=(pg&&pg.offsetHeight<=H)?a:z;var f=document.createDocumentFragment();while(keep.firstChild)f.appendChild(keep.firstChild);w.parentNode.replaceChild(f,w);});
+b.style.width=w0;})();<\/script>`;
+function noticeHtmlAs(p, opts, inline, tp){
   const period = `${reiwa(D.run.fiscal_year)}${D.run.half}`;
   const items = p.items;
-  const tp = topicsHtml(p);
-  const inline = items.length <= (tp ? NOTICE_INLINE_MAX_TOPICS : NOTICE_INLINE_MAX);
   const letter = `<div class="pg${inline ? ' tight' : ''}">
     <h1>${esc(period)}捕獲個体買取金のご通知</h1>
     <div class="r">${esc(opts.date)}</div>
@@ -744,7 +754,7 @@ function printNotices(){
   if (!list.length) { showStatus('error','出力する支払先がありません'); return; }
   const tpErr = topicsProblems();
   if (tpErr.length) { showStatus('error', '「毎回入れるお知らせ」を直してから印刷してください：' + tpErr.join('／')); return; }
-  printDoc('買取金のご通知', NOTICE_CSS, list.map(p=>noticeHtml(p, opts)).join(''));
+  printDoc('買取金のご通知', NOTICE_CSS, list.map(p=>noticeHtml(p, opts)).join('') + NOTICE_FIT_SCRIPT);
 }
 /* 通知書の「買取内容」の表を、印刷せずに画面で大きく見る（2026-10-04）。
    捕獲者さんに「いくらになる？」と聞かれたときに、一覧（全員の名前・口座が並ぶ小さな表）ではなく、
