@@ -131,6 +131,7 @@
 - 出荷: `shipments`（375・送料あり 318）。送料表 `shipping_rates`・`shipping_areas`
 - 単価: `price_master`（ランク別: 標準・地元・スタートメンバー等）＋顧客別単価 `customer_prices`
 - 書類: `order-admin.html` で納品書・請求書・領収書（`documents` 209・`document_items`・`document_orders`）。発行済みは上書きしない・送付済みと見なさない・自動再送しない
+- 請求書作成の品目メニュー: 肉の価格マスタに無い品目（解体体験・加工品・損害の請求など）は `app_settings` の `invoice_menu`＝{items:[{name,unit,price,tax(0=対象外/8/10)}]}。品名の候補に価格マスタより先に出し、選ぶと単位・単価・税率が入る（単価が空の品目は毎回入力）。宛名は台帳外の自由入力も可
 
 ### 4.6 食べた人の声（販売 → 声）
 
