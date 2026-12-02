@@ -31,7 +31,7 @@ for (let k = 0; k < 93; k++) {
     account_number: noAcc ? null : String(9000000 + k), account_holder: k % 3 === 0 ? `カクウホカクシャタロウ${k + 1}` : `ｶｸｳ ﾎｶｸｼｬ${k + 1}` });
   const n = k < NS.length ? NS[k] : 1 + (k % 6);
   for (let i = 1; i <= n; i++) INDS.push({ id: `x${k}_${i}`, label_id: `TGC-08-T${String(k + 1).padStart(2, '0')}${String(i).padStart(3, '0')}`,
-    species: i % 7 === 0 ? 'キョン' : (i % 11 === 0 ? 'シカ' : 'イノシシ'), capture_date: `2026-${String(4 + (i % 6)).padStart(2, '0')}-${String(1 + (i % 28)).padStart(2, '0')}`,
+    species: i % 7 === 0 ? 'キョン' : (i % 11 === 0 ? 'シカ' : (i % 13 === 0 ? 'アライグマ' : (i % 17 === 0 ? 'ハクビシン' : (i % 19 === 0 ? 'ノウサギ' : 'イノシシ')))), capture_date: `2026-${String(4 + (i % 6)).padStart(2, '0')}-${String(1 + (i % 28)).padStart(2, '0')}`,
     capture_city: k % 3 ? '館山市' : '南房総市', capture_area: '宮下', hunter_name: name, sex: i % 2 ? 'オス' : 'メス', weight_total: 30 + (i % 50) + 0.5,
     meat_rank: i % 3 ? '並' : '上', stopkill_pickup: false, intake_method: '持込', processing_done_at: '2026-09-30T00:00:00Z', buyback_amount: null });
 }
@@ -194,6 +194,15 @@ print(json.dumps(out))
   T('5. 金額の大きい順にも並べ替えられる（画面・印刷とも）', amtOrder && /並び 金額の大きい順/.test(b2.out), amtOrder);
   const scr = await page.evaluate(() => { document.getElementById('bkSort').value = 'bank'; renderBank(); return document.querySelectorAll('#bankBody tr.bk-grp').length; });
   T('5. 画面の振込一覧も銀行ごとに小計行', scr === 21, scr);
+
+  // 7. 告知文（受入状況及び受入の詳細）は A4 1枚（2026-12-02 沖「2枚に渡るので1枚で収まるようにして」。実データは獣種6・市2）
+  const an = await capture(`printAnnouncement();`);
+  const anr = await render('buyback-announcement', an.out);
+  const anM = Math.min(...anr.pages.map(m => Math.min(m.left, m.top, m.right, m.bottom)));
+  const anSize = Math.max(...anr.pages[0].spans.filter(s => /買取価格は、獣種/.test(s.text)).map(s => s.size));
+  T('7. 告知文は A4 1枚（獣種6・市2）', anr.pages.length === 1 && !anr.attrs.over, `${anr.pages.length}枚 fs=${anr.attrs.fs}`);
+  T('7. 告知文の本文は 10pt 以上・余白 18mm 以上', anSize >= 10 && anM >= 18, `本文${anSize.toFixed(1)}pt 余白${anM.toFixed(1)}mm`);
+  await anr.p2.close();
 
   // 6. 保存先
   await page.evaluate(() => tpSave()); await page.waitForTimeout(300);
