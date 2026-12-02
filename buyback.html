@@ -837,10 +837,11 @@ const BANK_SORT_LABEL = { bank: '銀行ごと', amount: '金額の大きい順',
 const BANK_SHEET_CSS = `@page{size:A4 portrait;margin:6mm} html,body{margin:0;padding:0;background:#fff} body{font-family:"Noto Sans JP","Yu Gothic","Hiragino Sans",sans-serif;color:#000}
 #sheet{width:198mm;box-sizing:border-box;font-size:9pt;line-height:1.15}
 h1{font-size:1.5em;margin:0 0 .1em} .meta{margin:0 0 .35em;display:flex;gap:1.2em;flex-wrap:wrap} .meta b{font-size:1.3em} .warn{color:#c00;font-weight:700}
-.cols{display:flex;gap:2.5mm;align-items:flex-start} .cols table{flex:1 1 0;width:50%}
-table{border-collapse:collapse} th,td{border:.5pt solid #777;padding:.08em .3em;white-space:nowrap} th{background:#e6e6e6;font-weight:700;font-size:.92em}
+.cols{display:flex;gap:2.5mm;align-items:flex-start} .cols table{flex:1 1 0;width:50%;table-layout:fixed}
+table{border-collapse:collapse} th,td{border:.5pt solid #777;padding:.08em .3em;white-space:nowrap;overflow:hidden} th{background:#e6e6e6;font-weight:700;font-size:.92em;white-space:normal}
+td.w{white-space:normal;word-break:break-all;line-height:1.1}
 td.amt{text-align:right;font-weight:700;font-size:1.2em;line-height:1.05;font-variant-numeric:tabular-nums} td.ck{width:1.2em;text-align:center;color:#555} td.no{text-align:right;color:#555;font-size:.9em} td.num{font-variant-numeric:tabular-nums}
-td.kn{font-size:.88em;max-width:9em;overflow:hidden;text-overflow:ellipsis}
+td.kn{font-size:.88em}
 tr.gh td{background:#ececec;border-top:1.3pt solid #000} tr.gh td.gn{font-weight:700} tr.gh .cnt{font-weight:400;color:#333;margin-left:.5em}
 tr.miss td{color:#c00} tr.r:nth-child(even) td{background:#f8f8f8}
 .foot{margin-top:.45em;display:flex;gap:1em;align-items:flex-start} .bgrid{flex:1;display:grid;grid-template-columns:repeat(3,1fr);gap:0 .8em;font-size:.95em} .bgrid b{font-variant-numeric:tabular-nums} .bgrid .miss{color:#c00}
@@ -852,7 +853,7 @@ function bankSheetHtml(sort){
   const missing = rows.filter(x => !x.b.number).length;
   const ck = '<td class="ck">□</td>';
   const typ = t => String(t || '').replace('普通預金', '普通').replace('当座預金', '当座');
-  const row = ({p,b}) => `<tr class="r${b.number?'':' miss'}">${ck}${grouped ? '' : `<td>${esc(b.bank||'')}</td>`}<td>${esc(b.branch||'')}</td><td>${esc(typ(b.type))}</td><td class="num">${esc(b.number||'未登録')}</td><td class="kn">${esc(b.holder||b.furigana||'')}</td><td>${esc(p.payee)}${p.adjust?` <span style="color:#555">(調整${p.adjust>0?'+':''}${Number(p.adjust).toLocaleString()})</span>`:''}</td><td class="no">${b.no!=null?esc(b.no):''}</td><td class="amt">${Number(p.pay).toLocaleString()}</td>${ck}</tr>`;
+  const row = ({p,b}) => `<tr class="r${b.number?'':' miss'}">${ck}${grouped ? '' : `<td class="w">${esc(b.bank||'')}</td>`}<td class="w">${esc(b.branch||'')}</td><td>${esc(typ(b.type))}</td><td class="num">${esc(b.number||'未登録')}</td><td class="kn w">${esc(b.holder||b.furigana||'')}</td><td class="w">${esc(p.payee)}${p.adjust?` <span style="color:#555">(調整${p.adjust>0?'+':''}${Number(p.adjust).toLocaleString()})</span>`:''}</td><td class="no">${b.no!=null?esc(b.no):''}</td><td class="amt">${Number(p.pay).toLocaleString()}</td>${ck}</tr>`;
   const ghead = (g, cont) => `<tr class="gh${g.missing?' miss':''}"><td class="gn" colspan="7">${esc(g.name)}${cont ? '（続き）' : `<span class="cnt">${g.rows.length}件</span>`}</td><td class="amt">${cont ? '' : Number(g.sum).toLocaleString()}</td>${cont ? '<td></td>' : ck}</tr>`;
   // 行の並び（銀行ごとのときは銀行の見出し行＝件数・小計を挟む）を左右2段に分ける。見出しだけが左の最後に残らないようにし、
   // 右段が銀行の途中から始まるときは「（続き）」の見出しを付ける
@@ -860,7 +861,9 @@ function bankSheetHtml(sort){
   let cut = items.length <= 50 ? items.length : Math.ceil(items.length / 2);
   if (cut < items.length && items[cut - 1].h) cut--;
   const render = (list, isRight) => list.map((it, i) => it.h ? ghead(it.h, false) : ((isRight && i === 0 && grouped) ? ghead(it.g, true) : '') + row(it.x)).join('');
-  const head = `<thead><tr><th>済</th>${grouped ? '' : '<th>銀行</th>'}<th>支店</th><th>種</th><th>口座番号</th><th>口座名義</th><th>名前</th><th>No</th><th>金額</th><th>確認</th></tr></thead>`;
+  // 列幅は固定（実データの支店名は最長22文字。幅を中身に任せると表が横に広がり、文字が5ptまで縮んでも1枚に収まらなかった 2026-12-02）
+  const colg = `<colgroup>${(grouped ? [4, 18, 8, 12, 17, 18, 5, 14, 4] : [4, 12, 12, 7, 12, 14, 16, 5, 14, 4]).map(w => `<col style="width:${w}%">`).join('')}</colgroup>`;
+  const head = colg + `<thead><tr><th>済</th>${grouped ? '' : '<th>銀行</th>'}<th>支店</th><th>種</th><th>口座番号</th><th>口座名義</th><th>名前</th><th>No</th><th>金額</th><th>確認</th></tr></thead>`;
   const left = items.slice(0, cut), right = items.slice(cut);
   const tables = `<div class="cols"><table>${head}<tbody>${render(left, false)}</tbody></table>${right.length ? `<table>${head}<tbody>${render(right, true)}</tbody></table>` : ''}</div>`;
   const subSum = groups.reduce((s, g) => s + g.sum, 0);
@@ -873,7 +876,7 @@ function bankSheetHtml(sort){
       <div><div class="tot">合計 ${rows.length}件　${Number(total).toLocaleString()} 円</div>
       <div style="margin-top:.3em;white-space:nowrap">銀行別小計の和 ${Number(subSum).toLocaleString()} 円 ${subSum === total ? '＝ 合計と一致' : '<span class="warn">≠ 合計（要確認）</span>'}</div>
       <div style="margin-top:.3em;white-space:nowrap">ネットバンクの振込合計と照合 □　　振込日　　／　　</div></div></div></div>
-  <script>(function(){var H=283*96/25.4,b=document.getElementById('sheet'),fs=9;function over(){return b.scrollHeight>H||b.scrollWidth>b.clientWidth+1;}b.style.fontSize=fs+'pt';while(over()&&fs>5.05){fs-=0.2;b.style.fontSize=fs.toFixed(1)+'pt';}document.body.setAttribute('data-fs',fs.toFixed(1));if(over()){document.body.setAttribute('data-over','1');var w=document.createElement('div');w.className='warn';w.textContent='※ 1枚に収まりませんでした（'+${rows.length}+'件）。2枚目に続きます。';b.insertBefore(w,b.children[1]);}})();<\/script>`;
+  <script>(function(){var H=283*96/25.4,b=document.getElementById('sheet'),fs=9;var nc=document.querySelectorAll('#sheet td.amt,#sheet td.num');function over(){if(b.scrollHeight>H||b.scrollWidth>b.clientWidth+1)return true;for(var i=0;i<nc.length;i++){if(nc[i].scrollWidth>nc[i].clientWidth+1)return true;}return false;}b.style.fontSize=fs+'pt';while(over()&&fs>5.05){fs-=0.2;b.style.fontSize=fs.toFixed(1)+'pt';}document.body.setAttribute('data-fs',fs.toFixed(1));if(over()){document.body.setAttribute('data-over','1');var w=document.createElement('div');w.className='warn';w.textContent='※ 1枚に収まりませんでした（'+${rows.length}+'件）。2枚目に続きます。';b.insertBefore(w,b.children[1]);}})();<\/script>`;
 }
 function printBank(){
   const r = D.result; if (!r) { showStatus('error','先に計算してください'); return; }

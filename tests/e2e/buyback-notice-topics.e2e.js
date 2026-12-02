@@ -10,7 +10,7 @@
 //     3. お知らせを入れても通知書は1枚か2枚（本文に明細を入れるかは印刷画面で高さを測って決める）。1枚目が割れない・余白を守る
 //        長い文面（豚熱の文）でも割れない（2026-12-02: 決め打ちの6頭では5・6頭の人が2枚目に割れた）
 //     4. LINEのQRを読み取ると入れたURLになる
-//     5. 振込表: 93人・20銀行が A4 1枚（左右2段・7pt以上）。全員の名前と金額、銀行の見出しは1回だけ（件数・小計つき）、小計の和＝合計
+//     5. 振込表: 93人・20銀行が A4 1枚（左右2段・6.5pt以上）。全員の名前と金額、銀行の見出しは1回だけ（件数・小計つき）、小計の和＝合計
 //        金額は他の列より大きい文字。口座未登録は最後に赤で。金額順に並べ替えもできる
 //     6. 保存は app_settings の buyback_notice_topics へ
 const pw = (() => { try { return require('/opt/node22/lib/node_modules/playwright'); } catch (e) { return require('playwright'); } })();
@@ -27,8 +27,8 @@ for (let k = 0; k < 93; k++) {
   const name = `架空捕獲者${String(k + 1).padStart(2, '0')}`;
   const noAcc = k === 92;   // 1人だけ口座未登録
   HUNTERS.push({ id: 'h' + k, name, furigana: 'かくうほかくしゃ' + (k + 1), payee_no: k + 1, city: k % 3 ? '館山市' : '南房総市',
-    bank_name: noAcc ? null : `テスト第${(k % 20) + 1}銀行`, bank_branch: noAcc ? null : `架空${(k % 4) + 1}支店`, account_type: '普通',
-    account_number: noAcc ? null : String(9000000 + k), account_holder: `ｶｸｳ ﾎｶｸｼｬ${k + 1}` });
+    bank_name: noAcc ? null : `テスト第${(k % 20) + 1}銀行`, bank_branch: noAcc ? null : (k % 30 === 0 ? `架空第${(k % 4) + 1}支店（店番号${100 + k}）出張所テスト分室` : `架空${(k % 4) + 1}支店`), account_type: '普通',
+    account_number: noAcc ? null : String(9000000 + k), account_holder: k % 3 === 0 ? `カクウホカクシャタロウ${k + 1}` : `ｶｸｳ ﾎｶｸｼｬ${k + 1}` });
   const n = k < NS.length ? NS[k] : 1 + (k % 6);
   for (let i = 1; i <= n; i++) INDS.push({ id: `x${k}_${i}`, label_id: `TGC-08-T${String(k + 1).padStart(2, '0')}${String(i).padStart(3, '0')}`,
     species: i % 7 === 0 ? 'キョン' : (i % 11 === 0 ? 'シカ' : 'イノシシ'), capture_date: `2026-${String(4 + (i % 6)).padStart(2, '0')}-${String(1 + (i % 28)).padStart(2, '0')}`,
@@ -168,7 +168,7 @@ print(json.dumps(out))
   const bk = await render('buyback-bank-sheet', b.out);
   const bt = bk.pages.map(p => p.text).join('\n');
   T('5. 93人・20銀行で A4 1枚', bk.pages.length === 1 && !bk.attrs.over, `${bk.pages.length}枚 fs=${bk.attrs.fs}`);
-  T('5. 文字は 7pt 以上（自動で縮めた値。2段組み）', Number(bk.attrs.fs) >= 7, bk.attrs.fs);
+  T('5. 文字は 6.5pt 以上（自動で縮めた値。2段組み・長い支店名と全角の口座名義を含む）', Number(bk.attrs.fs) >= 6.5, bk.attrs.fs);
   const missingNames = HUNTERS.filter(h => !bt.includes(h.name)).map(h => h.name);
   T('5. 全員の名前が載る', missingNames.length === 0, missingNames.join(','));
   const banks = Array.from({ length: 20 }, (_, i) => `テスト第${i + 1}銀行`);
@@ -182,6 +182,12 @@ print(json.dumps(out))
   const nameSize = Math.max(...sp.filter(s => /^架空捕獲者/.test(s.text.trim())).map(s => s.size));
   T('5. 金額は名前より大きい文字', amtSize > nameSize, `金額${amtSize.toFixed(1)} 名前${nameSize.toFixed(1)}`);
   T('5. 振込済・確認のチェック欄（□）が全員分＋銀行ごと', (bt.match(/□/g) || []).length >= 93 * 2 + 21, (bt.match(/□/g) || []).length);
+  const cut = await bk.p2.evaluate(() => [...document.querySelectorAll('#sheet td.amt, #sheet td.num')].filter(c => c.scrollWidth > c.clientWidth + 1).map(c => c.textContent));
+  T('5. 金額・口座番号が欄からはみ出して切れていない', cut.length === 0, cut.slice(0, 5).join(','));
+  const clipped = await bk.p2.evaluate(() => [...document.querySelectorAll('#sheet tr.r td:not(.w), #sheet tr.gh td')].filter(c => c.scrollWidth > c.clientWidth + 1).map(c => c.textContent));
+  T('5. 折り返さない欄（種・番号・金額など）で文字が欠けていない', clipped.length === 0, clipped.slice(0, 5).join(','));
+  const longBr = await bk.p2.evaluate(() => { const td = [...document.querySelectorAll('#sheet td.w')].find(c => /出張所テスト分室/.test(c.textContent)); return td ? { full: td.textContent.includes('出張所テスト分室'), w: td.scrollWidth <= td.clientWidth + 1 } : null; });
+  T('5. 長い支店名（22文字）は折り返して全部見える', longBr && longBr.full && longBr.w, JSON.stringify(longBr));
   await bk.p2.close();
   const amtOrder = await page.evaluate(() => { document.getElementById('bkSort').value = 'amount'; renderBank(); const r = bankList('amount').map(x => x.p.pay); return r.every((v, i) => i === 0 || r[i - 1] >= v); });
   const b2 = await capture(`printBank();`);
