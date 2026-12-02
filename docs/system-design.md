@@ -147,7 +147,7 @@
 | 産廃 | `sanpai.html`・`waste_weighings`・`waste_checklists` |
 | 勤怠・給与 | `punch.html`・`attendance`（956）・`shifts`・`payroll.html`・`payroll_lines` |
 | 会計 | `finance.html`・`bank_transactions`・`card_transactions`・`receipts`（領収書・部門 gibier/alco） |
-| 買取 | `buyback.html`（捕獲者への買取金額通知・半期） |
+| 買取 | `buyback.html`（捕獲者への買取金額通知・半期）。通知書1枚目の下に「毎回入れるお知らせ」（`app_settings` の `buyback_notice_topics`＝{line_url, blocks:[{on,title,body,qr}]}。{受入頭数}{獣種別}{月別}{前年同期}{支払先}{あなたの頭数} などを計算結果から差し込み、LINEのURLはQRで刷る。【 】の残り・知らない差し込み・URL未入力は印刷させない）。お知らせを入れるときは本文に明細を入れるのを6頭まで（7頭からは別紙）。振込表は A4 1枚（銀行ごとの見出し行に件数・小計、左右2段、チェック欄つき。高さを測って文字を縮める） |
 | 解析 | 売上・捕獲条件・フードマイレージ・公的データ・LCA・収支 |
 
 ---
@@ -164,7 +164,7 @@
 | `payroll.html` / `payslip.html` / `labor-notice.html` | 給与・明細・労働条件 | 951 / 182 / 325 |
 | `punch.html` | 出退勤打刻 | 1,167 |
 | `outlet.html` | 道の駅の納品・店頭在庫 | 420 |
-| `buyback.html` | 買取金額通知 | 827 |
+| `buyback.html` | 買取金額通知・振込表 | 1,221 |
 | `capture-report.html` / `yoshiki2.html` | 放射能検査台帳／捕獲個体管理台帳（様式2） | 723 / 413 |
 | `s.html` / `dishes.html` / `manabu.html` | 公開: この肉の物語・料理ギャラリー・獣を知る | 568 / 163 / 912 |
 | 解析系 | `sales-dashboard`・`catch-analysis`・`mileage-analysis`・`public-analysis`・`lca`・`history` | — |
