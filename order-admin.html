@@ -240,6 +240,16 @@ th,td{padding:8px 6px;font-size:.8rem}
 .pb-red{background:rgba(185,61,61,.14);color:var(--red);border:1px solid var(--red)}
 .ps-detail{font-size:.85rem;color:var(--text2)}
 .portal-actions{display:flex;gap:10px;flex-wrap:wrap}
+.pst{display:grid;gap:8px;margin:4px 0 2px}
+.pst-row{border:1px solid var(--border);border-radius:8px;padding:8px 10px;background:var(--surface)}
+.pst-hd{display:flex;align-items:center;gap:8px;font-weight:700;font-size:13.5px}
+.pst-no{flex:none;width:24px;height:24px;border-radius:50%;background:var(--surface2);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:12.5px}
+.pst-row.done .pst-no{background:var(--green,#6a9e5a);border-color:var(--green,#6a9e5a);color:#fff}
+.pst-st{font-weight:400;font-size:12px;color:var(--text2);margin-left:auto;text-align:right}
+.pst-row.done .pst-st{color:var(--green,#6a9e5a)}
+.pst-btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.pst-btns .btn{min-height:40px}
+.pst-help{font-size:11.5px;color:var(--text3);margin-top:4px;line-height:1.6}
 .portal-issue-btn{min-height:48px;font-size:1rem;padding:10px 20px;flex:1;min-width:180px}
 .portal-unlock-btn{min-height:48px;font-size:.95rem;padding:10px 18px}
 /* 発行完了モーダル */
@@ -1172,8 +1182,10 @@ th,td{padding:8px 6px;font-size:.8rem}
       </div>
 
       <!-- アクション（48px以上） -->
+      <!-- お客さんへの案内を3つの手順で（2026-12-03 沖「リンクとパスワード、注文の仕方がわかりづらい」） -->
+      <div class="pst" id="cfSteps"></div>
       <div class="portal-actions">
-        <button type="button" class="btn btn-gold portal-issue-btn" onclick="custReissuePassword()">仮パスワードを発行</button>
+        <button type="button" class="btn btn-outline portal-issue-btn" onclick="custReissuePassword()" title="案内文は作らず、仮パスワードだけ画面に出す">仮パスワードだけ発行</button>
         <button type="button" class="btn btn-outline portal-unlock-btn" id="cfUnlockBtn" style="display:none" onclick="custUnlockPortal()">ロックを解除</button>
       </div>
       <div class="pf-note">仮パスワードは初回ログイン時にお客様がご自身のパスワードへ変更します。管理者は本パスワードを見られません。</div>
@@ -1414,6 +1426,7 @@ async function loadCustomers(){
   allCustomers=await sb('GET','customers','','?order=code.asc&limit=2000');
   renderCustomers();
   refreshPortalStatuses();   // 注文サイトの認証状態（状態バッジ用）。キーが無ければ何もしない
+  loadPortalInvites();       // 案内を送った記録（手順②）
 }
 
 /* 各お客様の注文サイト認証状態を取得して portalStatusById に入れる（状態バッジ・詳細に使う）。
@@ -2891,6 +2904,8 @@ function wipeIssuedSecrets(rerender){
 const ORDER_URL='https://tateyama-gibier.vercel.app/order.html';
 // ジビエ料理ギャラリー（誰でも見られる・2026-10-05）。注文ページの案内と一緒に送る
 const GALLERY_URL='https://tateyama-gibier.vercel.app/dishes.html';
+// お客様向け「注文のしかた」（誰でも見られる・2026-12-03 沖「注文の仕方がわかりづらい」）。案内文に必ず添える
+const GUIDE_URL='https://tateyama-gibier.vercel.app/order-guide.html';
 /* 納品希望日が「今日・明日・あと何日・過ぎている」かをひと目で分かる印にする（2026-11-20 注文システム見直し）。
    日付だけだと、今日が何日かを思い出して引き算しないと急ぎかどうか分からなかった。 */
 function dueInfo(dateStr, today) {
@@ -3016,6 +3031,7 @@ function buildPortalMsg(c,channel){
       '在庫のない商品は予約もできます。','',
       '▼ご注文ページ',ORDER_URL,'　ログインID：'+id,'　仮パスワード：'+pw,
       '　※はじめのログインで、ご自身のパスワードへの変更をお願いします。','',
+      '▼ご注文のしかた（5つの手順）',GUIDE_URL,'',
       '▼ジビエ料理ギャラリー（お店のみなさんの料理を、獲れた個体の情報つきで紹介しています）',GALLERY_URL,
       '　貴店の料理も、ご注文ページの「🍽 料理」から写真を載せていただけます（掲載はご了承いただいた場合のみ）。','',
       'お電話・SNSでのご注文も、これまでどおり承ります。',
@@ -3028,6 +3044,7 @@ function buildPortalMsg(c,channel){
       '在庫の無い商品は予約もできます。','',
       '【ご注文ページ】'+ORDER_URL,'【ログインID】'+id,'【仮パスワード】'+pw,
       '　※はじめのログインで、ご自身のパスワードへの変更をお願いします。','',
+      '【ご注文のしかた】'+GUIDE_URL,'',
       '【ジビエ料理ギャラリー】'+GALLERY_URL,
       '　お店のみなさんの料理を紹介しています。貴店の料理もご注文ページの「🍽 料理」から掲載できます（ご了承いただいた場合のみ）。','',
       '※このご案内は大切に保管してください。','※お電話・SNSでのご注文もこれまでどおり承ります。','',orgFooter()].join('\n');
@@ -3055,6 +3072,7 @@ function buildPortalMsg(c,channel){
     '在庫のある部位をご覧いただきながら、24時間いつでもご注文いただけます。',
     '在庫の無い商品に関しては予約もできますのでご利用ください。','',
     '■ ご注文ページ','　'+ORDER_URL,'','■ ログイン情報','　ログインID：'+id,'　仮パスワード：'+pw,'',
+    '■ ご注文のしかた（画面の言葉どおりの手順・印刷もできます）','　'+GUIDE_URL,'',
     '■ ご注文の流れ',
     '　1. 上のページを開く\n　2. ログインIDと仮パスワードを入れる\n　3. ご自身のパスワードを設定する\n　4. ご希望の部位と数量を選んで注文する',
     '','はじめのログインで、ご自身のパスワードへの変更をお願いします（以後はそのパスワードでログインいただけます）。','',
@@ -3415,6 +3433,7 @@ function renderPortalCard(c){
   }
   document.getElementById('cfPwDetail').textContent=parts.join('　・　');
   document.getElementById('cfUnlockBtn').style.display=(st&&st.locked)?'':'none';
+  renderPortalSteps(c);
 }
 async function copyLoginId(){
   const v=document.getElementById('cfLoginId').value||document.getElementById('cfCode').value||'';
@@ -3423,6 +3442,90 @@ async function copyLoginId(){
     const ta=document.createElement('textarea');ta.value=v;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();
   }
   alert('ログインIDをコピーしました');
+}
+
+/* ══ お客さんへの案内の3手順（2026-12-03） ══
+   ① 案内文を作る（仮パスワードを発行して、注文ページ・ID・パスワード・「注文のしかた」入りの文面をコピー）
+   ② 送ったら押す（いつ・何で送ったかを app_settings の portal_invites に残す。送ったつもりで送っていない／二重に送るを防ぐ）
+   ③ お客さんがログインしたか（注文サイトの最終ログインから自動。押すものは無い）
+   保存に失敗したら必ず画面に出す（サイレント失敗を作らない）。 */
+let portalInvites={}, portalInvitesErr='';
+async function loadPortalInvites(){
+  try{
+    const r=await sb('GET','app_settings','','?key=eq.portal_invites&select=value');
+    portalInvites=(r&&r[0]&&r[0].value&&r[0].value.list)||{}; portalInvitesErr='';
+  }catch(e){ portalInvitesErr='送った記録を読み込めませんでした（'+e.message+'）'; }
+}
+async function savePortalInvite(customerId,rec){
+  // 他の端末の記録を消さないよう、保存の直前に読み直して1件だけ差し替える
+  const r=await sb('GET','app_settings','','?key=eq.portal_invites&select=value');
+  const list=Object.assign({},(r&&r[0]&&r[0].value&&r[0].value.list)||{});
+  list[customerId]=rec;
+  const val={list,updated_at:new Date().toISOString()};
+  if(r&&r.length){
+    const u=await sb('PATCH','app_settings',{value:val},'?key=eq.portal_invites');
+    if(!Array.isArray(u)||!u.length) throw new Error('保存が反映されませんでした');
+  } else {
+    await sb('POST','app_settings',{key:'portal_invites',value:val});
+  }
+  portalInvites=list;
+}
+const PST_VIA={line:'LINE',mail:'メール',card:'郵送・手渡し',phone:'電話'};
+function pstDate(v){ return v?fmtDT(v):''; }
+function renderPortalSteps(c){
+  const box=document.getElementById('cfSteps'); if(!box) return;
+  const saved=!!(c&&c.id);
+  const st=saved?portalStatusById[c.id]:null;
+  const inv=saved?portalInvites[c.id]:null;
+  const issuedAt=st&&st.temp_issued_at;
+  // 送った記録が、いまの仮パスワードより前なら「送り直しが必要」
+  const sentOk=inv&&inv.sent_at&&(!issuedAt||new Date(inv.sent_at)>=new Date(issuedAt));
+  const loggedIn=st&&st.last_login_at;
+  const row=(no,done,title,status,body)=>`<div class="pst-row${done?' done':''}"><div class="pst-hd"><span class="pst-no">${done?'✓':no}</span>${title}<span class="pst-st">${status}</span></div>${body||''}</div>`;
+  if(!saved){ box.innerHTML='<div class="pst-help">先に「保存」を押してお客様を登録すると、ここから案内を送れます。</div>'; return; }
+  const noKey=!staffKeyGet();
+  box.innerHTML=
+    row(1,!!issuedAt,'案内文を作る',issuedAt?'発行 '+pstDate(issuedAt):(noKey?'スタッフキーを入れると状態が出ます':'まだ'),
+      `<div class="pst-btns">
+        <button type="button" class="btn btn-gold btn-sm" onclick="custStepCopy('line')">LINE用にコピー</button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="custStepCopy('mail')">メール用にコピー</button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="custStepCopy('card')">郵送・同梱用にコピー</button>
+      </div><div class="pst-help">押すと新しい仮パスワードを発行し、注文ページ・ログインID・仮パスワード・「注文のしかた」のURLが入った文面をコピーします（前の仮パスワードは使えなくなります）。</div>`)+
+    row(2,!!sentOk,'お客さんに送ったら押す',
+      sentOk?`${pstDate(inv.sent_at)} ${esc(PST_VIA[inv.via]||inv.via||'')}で送付`:(inv&&inv.sent_at?'前回 '+pstDate(inv.sent_at)+' に送付（その後パスワードを発行し直したので、送り直し）':'まだ'),
+      `<div class="pst-btns">
+        <button type="button" class="btn btn-outline btn-sm" onclick="custStepSent('line')">LINEで送った</button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="custStepSent('mail')">メールで送った</button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="custStepSent('card')">郵送・手渡しした</button>
+      </div>${portalInvitesErr?`<div class="pst-help" style="color:var(--red)">⚠ ${esc(portalInvitesErr)}</div>`:''}`)+
+    row(3,!!loggedIn,'お客さんがログインしたか',loggedIn?'最終ログイン '+pstDate(loggedIn):(noKey?'スタッフキーを入れると状態が出ます':'まだ'),
+      `<div class="pst-help">${loggedIn?'ログインできています。':'送ってから2〜3日たってもログインが無ければ、電話で「届いていますか」と声をかけてください。'}
+        お客さん向けの手順は <a href="${GUIDE_URL}" target="_blank" rel="noopener">📄 注文のしかた</a>（印刷するとA4 1枚）。</div>`);
+}
+async function custStepCopy(ch){
+  const id=document.getElementById('custEditId').value;
+  if(!id){ alert('先に「保存」を押してから案内文を作ってください'); return; }
+  const c=allCustomers.find(x=>x.id===id); if(!c) return;
+  if(!confirm(portalAddressee(c)+' あての案内文を作ります。\n新しい仮パスワードを発行するので、前の仮パスワードは使えなくなります。\n\n続けますか？')) return;
+  if(!await portalIssueCredentials([c])) return;
+  let ok=false;
+  try{
+    const text=buildPortalMsg(c,ch);
+    try{ await navigator.clipboard.writeText(text); ok=true; }
+    catch(e){ const ta=document.createElement('textarea'); ta.value=text; document.body.appendChild(ta); ta.select(); ok=document.execCommand('copy'); ta.remove(); }
+  } finally { wipeIssuedSecrets(false); }
+  await refreshPortalStatuses();
+  renderPortalCard(c); renderCustomers();
+  alert(ok?'案内文をコピーしました。\n'+(ch==='line'?'LINE':ch==='mail'?'メール':'文書')+'に貼り付けて送り、送ったら ②「送った」を押してください。'
+         :'コピーできませんでした。もう一度押してください（仮パスワードは発行済みです）。');
+}
+async function custStepSent(via){
+  const id=document.getElementById('custEditId').value; if(!id) return;
+  const c=allCustomers.find(x=>x.id===id); if(!c) return;
+  const rec={sent_at:new Date().toISOString(),via};
+  try{ await savePortalInvite(id,rec); portalInvitesErr=''; }
+  catch(e){ portalInvitesErr='送った記録を保存できませんでした（'+e.message+'）。もう一度押してください'; renderPortalSteps(c); alert('⚠ '+portalInvitesErr); return; }
+  renderPortalSteps(c);
 }
 
 /* 1件だけ仮パスワードを発行しなおす（発行完了モーダルで表示。alertで6桁は出さない） */
@@ -3477,6 +3580,7 @@ function pwiText(kind){
   if(kind==='line'){
     return [p.name+p.honorific,'','▼ご注文ページ',p.url,'　ログインID：'+p.loginId,'　仮パスワード：'+p.pw,
       '　※はじめのログインで、ご自身のパスワードへの変更をお願いします。','',
+      '▼ご注文のしかた（5つの手順）',GUIDE_URL,'',
       '▼ジビエ料理ギャラリー（お店の料理を紹介しています）',GALLERY_URL].join('\n');
   }
   return [p.name+p.honorific+' 注文サイトのご案内','',
