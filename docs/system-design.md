@@ -168,6 +168,7 @@
 | `buyback.html` | 買取金額通知・振込表 | 1,221 |
 | `capture-report.html` / `yoshiki2.html` | 放射能検査台帳／捕獲個体管理台帳（様式2） | 723 / 413 |
 | `s.html` / `dishes.html` / `manabu.html` | 公開: この肉の物語・料理ギャラリー・獣を知る | 568 / 163 / 912 |
+| `consultant.html` | 経営の打ち手（売れ残り・品切れ・取引先・送料・データの異常から次の行動を出す。目安は画面内の RULE） | 300 |
 | 解析系 | `sales-dashboard`・`catch-analysis`・`mileage-analysis`・`public-analysis`・`lca`・`history` | — |
 
 ---
