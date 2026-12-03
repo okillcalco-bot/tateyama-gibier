@@ -4899,7 +4899,19 @@ async function showDetailModal(item) {
 // 価格マスタ×肉ランクから単価（税込）を引く。部位名の末尾の（全体）等は
 // 価格マスタの基本部位名と揃えるため丸める（請求書作成タブのinvPartBase()と同じ考え方）。
 function directShipPartBase(name) { return (name || '').replace(/\s*（[^（）]*）\s*$/, '').trim(); }
-function directShipPrice(pmList, rank, item) {
+// 空白の有無だけ違う部位名（在庫「骨付き モモ」⇔ 価格マスタ「骨付きモモ」）を同じとみなす
+const directShipPartKey = name => directShipPartBase(name).replace(/[\s　]+/g, '');
+// 取引先ごとの単価（customer_prices）。あればランク別の価格マスタより優先する（2026-12-03 鹿島興産の枝肉1,200円）
+function directShipCustomerPrice(cpList, item) {
+  if (!cpList || !cpList.length) return null;
+  const species = item.species || '';
+  const hit = cpList.find(c => (c.species || '') === species && c.part_name === item.part_name)
+    || cpList.find(c => (c.species || '') === species && directShipPartKey(c.part_name) === directShipPartKey(item.part_name));
+  return hit && hit.unit_price != null ? Number(hit.unit_price) : null;
+}
+function directShipPrice(pmList, rank, item, cpList) {
+  const cp = directShipCustomerPrice(cpList, item);
+  if (cp != null) return cp;
   const species = item.species || '';
   const grade = item.grade || '並';
   const exact = pmList.find(p => p.species === species && p.part_name === item.part_name && (p.grade || '並') === grade);
@@ -4908,7 +4920,9 @@ function directShipPrice(pmList, rank, item) {
   // 価格マスタ側に（）付きの名前（ハツ（心臓）・タン（舌）・マメ（腎臓））があっても、在庫の「ハツ」等と一致させる
   const pm = byBase || pmList.find(p => p.species === species && p.part_name === base)
     || pmList.find(p => p.species === species && directShipPartBase(p.part_name) === base && (p.grade || '並') === grade)
-    || pmList.find(p => p.species === species && directShipPartBase(p.part_name) === base);
+    || pmList.find(p => p.species === species && directShipPartBase(p.part_name) === base)
+    || pmList.find(p => p.species === species && directShipPartKey(p.part_name) === directShipPartKey(base) && (p.grade || '並') === grade)
+    || pmList.find(p => p.species === species && directShipPartKey(p.part_name) === directShipPartKey(base));
   if (!pm) return null;
   return pm['price_' + rank] ?? pm.price_standard ?? null;
 }
@@ -4965,15 +4979,21 @@ async function recordDirectShipment(items, custName, opts) {
   // 2026-11-11: 読めなかったときは全部が単価なしになり、「価格マスタに単価が無く0円のまま」と（原因と違う）知らせだけが出ていた
   try { pmList = await sb('GET', 'price_master', null, '?select=*'); }
   catch(e) { warnSticky('⚠ 価格マスタを読み込めませんでした（通信）。この出荷は単価なし（0円）で記録されます。請求前に単価を入れてください'); }
+  let cpList = [];
+  if (customerId) {
+    try { cpList = await sb('GET', 'customer_prices', null, `?customer_id=eq.${customerId}&select=species,part_name,unit_price`) || []; }
+    catch(e) { warnSticky('⚠ この取引先の専用単価を読み込めませんでした（通信）。価格マスタの単価で記録します。請求前に単価を確認してください'); }
+  }
 
   const now = new Date();
   const orderCode = 'DIR-' + ymdLocal(now).replace(/-/g,'') + '-' + now.toTimeString().slice(0,8).replace(/:/g,'');
 
   const priced = items.map(i => {
     const weight = parseFloat(i.weight) || null;
-    const unitPrice = directShipPrice(pmList, priceRank, i);
+    const unitPrice = directShipPrice(pmList, priceRank, i, cpList);
     const amount = (unitPrice != null && weight) ? Math.round(weight * unitPrice) : null;
-    return { i, weight, unitPrice, amount };
+    const src = unitPrice == null ? null : (directShipCustomerPrice(cpList, i) != null ? 'customer_prices（取引先の専用単価）' : 'price_master');
+    return { i, weight, unitPrice, amount, src };
   });
   const unpriced = priced.filter(p => p.unitPrice == null);
   const totalAmount = priced.reduce((s, p) => s + (p.amount || 0), 0);
@@ -4999,7 +5019,7 @@ async function recordDirectShipment(items, custName, opts) {
   const created = await sb('POST', 'orders', orderBody);
   const orderId = created[0].id;
 
-  await sb('POST', 'order_items', priced.map(({ i, weight, unitPrice, amount }) => ({
+  await sb('POST', 'order_items', priced.map(({ i, weight, unitPrice, amount, src }) => ({
     order_id: orderId,
     inventory_id: i.id,
     part_name: i.part_name || '-',
@@ -5011,7 +5031,7 @@ async function recordDirectShipment(items, custName, opts) {
     amount: amount,
     subtotal: amount,
     price_rank_applied: unitPrice != null ? priceRank : null,
-    price_source: unitPrice != null ? 'price_master' : null,
+    price_source: src,
     pick_method: i._via || null
   })));
 
@@ -5055,10 +5075,10 @@ async function recordFulfillOrders(fulfill, priced, items, custName, customerId,
   // 2) スキャンした現物を注文の明細として追加
   const add = priced.filter(p => !keptInv.has(p.i.id));
   if (add.length) {
-    await sb('POST', 'order_items', add.map(({ i, weight, unitPrice, amount }) => ({
+    await sb('POST', 'order_items', add.map(({ i, weight, unitPrice, amount, src }) => ({
       order_id: orderId, inventory_id: i.id, part_name: i.part_name || '-', species: i.species || null,
       weight, weight_kg: weight, grade_snapshot: i.grade || null, unit_price: unitPrice, amount, subtotal: amount,
-      price_rank_applied: unitPrice != null ? priceRank : null, price_source: unitPrice != null ? 'price_master' : null,
+      price_rank_applied: unitPrice != null ? priceRank : null, price_source: src,
       pick_method: i._via || null
     })));
   }

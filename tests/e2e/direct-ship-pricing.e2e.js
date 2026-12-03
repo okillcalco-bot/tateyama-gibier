@@ -16,6 +16,9 @@
 //     3. 顧客の価格ランク（standard以外）で単価が変わる
 //     4. 注文のtotal_amountが明細の合計になる
 //     5. 価格マスタに無い部位は単価0円のまま気付かず終わらず、警告が出る
+//     8. 取引先ごとの単価（customer_prices）があれば、ランク別の価格マスタより優先する（2026-12-03）
+//     9. 空白だけ違う部位名（在庫「骨付き モモ（全体）」⇔ マスタ「骨付きモモ」）も一致する
+//    10. 専用単価は、その取引先にだけ効く
 const { chromium } = require('/opt/node22/lib/node_modules/playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 
@@ -35,11 +38,17 @@ const http = require('http'); const fs = require('fs'); const path = require('pa
     { id: 'pm1', species: 'イノシシ', part_name: 'モモ', grade: '並', price_standard: 3250, price_local: 2800 },
     { id: 'pm2', species: 'イノシシ', part_name: 'モモ', grade: '極上', price_standard: 3900, price_local: 3500 },
     { id: 'pm3', species: 'イノシシ', part_name: 'カタ', grade: '並', price_standard: 2200, price_local: 2000 },
+    { id: 'pm4', species: 'イノシシ', part_name: '枝肉（全体）', grade: '並', price_standard: 2000, price_local: 1500, price_startmember: 1300 },
+    { id: 'pm5', species: 'イノシシ', part_name: '骨付きモモ', grade: '並', price_standard: 2100 },
   ];
+  // 架空の取引先 cust-k にだけ枝肉の専用単価
+  const CUSTOMER_PRICES = [{ customer_id: 'cust-k', species: 'イノシシ', part_name: '枝肉（全体）', unit_price: 1200 }];
   const CUSTOMERS = {
     'cust-a': { id: 'cust-a', price_rank: 'standard' },
     'cust-b': { id: 'cust-b', price_rank: 'local' },
     'cust-w': { id: 'cust-w', price_rank: 'standard', notes: '請求はトレタテ経由' },
+    'cust-k': { id: 'cust-k', price_rank: 'startmember' },
+    'cust-m': { id: 'cust-m', price_rank: 'startmember' },
   };
   const writes = { orders: [], order_items: [] };
   let lookupCustomerId = null;
@@ -49,6 +58,7 @@ const http = require('http'); const fs = require('fs'); const path = require('pa
     const J = (x, st) => rt.fulfill({ status: st || 200, contentType: 'application/json', body: JSON.stringify(x) });
     if (/\/rpc\/staff_lookup_customer_id/.test(url)) return J(lookupCustomerId);
     if (m === 'GET' && /\/price_master/.test(url)) return J(PRICE_MASTER);
+    if (m === 'GET' && /\/customer_prices/.test(url)) { const cm = url.match(/customer_id=eq\.([^&]+)/); return J(CUSTOMER_PRICES.filter(c => cm && c.customer_id === cm[1])); }
     if (m === 'GET' && /\/customers/.test(url)) {
       const idMatch = url.match(/id=eq\.([^&]+)/);
       const cust = idMatch && CUSTOMERS[idMatch[1]];
@@ -131,6 +141,34 @@ const http = require('http'); const fs = require('fs'); const path = require('pa
     'A店', {}
   ));
   ck('通常の顧客: 注文のmemoはnullのまま', writes.orders[0].memo == null, JSON.stringify(writes.orders[0]));
+
+  // ── ⑧ 取引先の専用単価が価格マスタ（startmember 1300）より優先される ──
+  writes.orders.length = 0; writes.order_items.length = 0;
+  lookupCustomerId = 'cust-k';
+  await p.evaluate(() => recordDirectShipment(
+    [{ id: 'inv-8', part_name: '枝肉（全体）', species: 'イノシシ', grade: '並', weight: 10 }],
+    'K社', {}
+  ));
+  ck('専用単価1200円×10kg=12000円（マスタの1300円ではない）', writes.order_items[0].unit_price === 1200 && writes.order_items[0].amount === 12000, JSON.stringify(writes.order_items[0]));
+  ck('明細の price_source に専用単価と残る', /customer_prices/.test(writes.order_items[0].price_source || ''), writes.order_items[0].price_source);
+
+  // ── ⑩ 同じランクでも専用単価の無い取引先はマスタのまま ──
+  writes.orders.length = 0; writes.order_items.length = 0;
+  lookupCustomerId = 'cust-m';
+  await p.evaluate(() => recordDirectShipment(
+    [{ id: 'inv-9', part_name: '枝肉（全体）', species: 'イノシシ', grade: '並', weight: 10 }],
+    'M社', {}
+  ));
+  ck('専用単価の無い取引先は startmember の1300円', writes.order_items[0].unit_price === 1300 && writes.order_items[0].price_source === 'price_master', JSON.stringify(writes.order_items[0]));
+
+  // ── ⑨ 空白だけ違う部位名 ──
+  writes.orders.length = 0; writes.order_items.length = 0;
+  lookupCustomerId = 'cust-a';
+  await p.evaluate(() => recordDirectShipment(
+    [{ id: 'inv-10', part_name: '骨付き モモ（全体）', species: 'イノシシ', grade: '並', weight: 1 }],
+    'A店', {}
+  ));
+  ck('「骨付き モモ（全体）」がマスタ「骨付きモモ」2100円で引ける', writes.order_items[0].unit_price === 2100, JSON.stringify(writes.order_items[0]));
 
   ck('JSエラーなし', !errs.some(e => /recordDirectShipment|directShipPrice/.test(e)), errs.join(' / '));
   console.log(out.join('\n'));

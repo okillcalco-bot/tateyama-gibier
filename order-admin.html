@@ -1267,7 +1267,7 @@ async function sbRpc(fn,args){
 }
 
 // ── State ──
-let allOrders=[], allCustomers=[], allProducts=[], allPriceMaster=[], currentFilter='all', currentOrderSearch='';
+let allOrders=[], allCustomers=[], allProducts=[], allPriceMaster=[], allCustomerPrices=[], currentFilter='all', currentOrderSearch='';
 let moCart=[], moSpecies='', docOrders=[];
 const custPage={page:0,size:50};
 const RANK_LABEL={standard:'スタンダード',local:'ローカル',startmember:'スタートメンバー'};
@@ -1432,6 +1432,8 @@ async function loadProducts(){
   // バーコード付き＝各部位の代表行（イノシシは上、シカ・中型獣はランク無し）。手動注文の品目候補に使う
   allProducts=await sb('GET','price_master','','?barcode_num=not.is.null&order=species.asc,part_name.asc');
   allPriceMaster=await sb('GET','price_master','','?order=species.asc,part_name.asc,grade.asc');
+  // 取引先ごとの単価（2026-12-03 鹿島興産の枝肉1,200円）。読めなくても画面は止めない
+  try{ allCustomerPrices=await sb('GET','customer_prices','','?select=customer_id,species,part_name,unit_price')||[]; }catch(e){ allCustomerPrices=[]; console.warn('customer_prices',e); }
 }
 
 // ── Tab switching ──
@@ -4840,6 +4842,9 @@ function invFixPrices(i){
   g.orders.forEach(o=>(o.order_items||[]).forEach(it=>{ if(invItemNeedsPrice(it)) rows.push({o,it}); }));
   const pmPrice=it=>{
     const base=invPartBase(it.part_name);
+    const nk=v=>invPartBase(v||'').replace(/[\s　]+/g,'');
+    const cp=(allCustomerPrices||[]).find(c=>c.customer_id===g.cust.id&&(c.species||'')===(it.species||'')&&(c.part_name===it.part_name||nk(c.part_name)===nk(it.part_name)));
+    if(cp&&cp.unit_price!=null) return Number(cp.unit_price);
     const pm=allPriceMaster.find(p=>p.species===it.species&&(p.part_name===it.part_name||p.part_name===base)&&(p.grade||'並')===(it.grade_snapshot||'並'));
     return pm?(pm['price_'+rank]??pm.price_standard):'';
   };
