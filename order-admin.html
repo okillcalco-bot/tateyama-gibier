@@ -5260,10 +5260,16 @@ async function invRenderPdfBlob(html){
   ifr.style.cssText='position:fixed;left:-10000px;top:0;width:794px;height:1123px;border:0;background:#fff';
   document.body.appendChild(ifr);
   try{
-    const d=ifr.contentDocument; d.open(); d.write(html.replace(/<div class="noprint">[\s\S]*?<\/div>\s*<\/body>/,'</body>')); d.close();
+    // 紙面を縮める処理（.sheet の CSS zoom・2026-11-18）は PDF では止める（2026-12-04 沖「文字が被ってて読めない」）。
+    // html2canvas は zoom を扱えず、文字の位置は縮めた配置・文字の大きさは元のままで描くため、明細が多い
+    // 請求書（トレタテ宛 11月分など）で全部の文字が重なった。PDF はこの下で A4 ごとに切り分けるので縮める必要がない。
+    const pdfHtml=html.replace(/<div class="noprint">[\s\S]*?<\/div>\s*<\/body>/,'</body>')
+      .replace('</head>','<style>.sheet{zoom:1!important}</style></head>');
+    const d=ifr.contentDocument; d.open(); d.write(pdfHtml); d.close();
     await new Promise(r=>setTimeout(r,200));
     if(d.fonts&&d.fonts.ready) await d.fonts.ready;
     const sheet=d.querySelector('.sheet')||d.body;
+    sheet.style.zoom='';
     const canvas=await window.html2canvas(sheet,{scale:3,backgroundColor:'#ffffff',useCORS:true,logging:false});
     const pdf=new window.jspdf.jsPDF({unit:'mm',format:'a4',orientation:'portrait'});
     const W=186, M=12, pageH=297-M*2;                      // 印刷画面（.sheet 186mm・余白12mm）と同じ大きさ
