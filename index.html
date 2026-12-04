@@ -4909,9 +4909,26 @@ function directShipCustomerPrice(cpList, item) {
     || cpList.find(c => (c.species || '') === species && directShipPartKey(c.part_name) === directShipPartKey(item.part_name));
   return hit && hit.unit_price != null ? Number(hit.unit_price) : null;
 }
+// 骨付き（骨付きロース・骨付き モモ（全体）・ロース骨付 など）は、元の部位の単価から1kgあたり300円引く（2026-12-04 沖）。
+// 例: スタンダードのロース並 3,800円 → 骨付きロース 3,500円。価格ランク・肉ランクは元の部位と同じに引く
+const BONE_IN_DISCOUNT = 300;
+function directShipBoneBase(name) {
+  const n = String(name || '');
+  if (!/骨付/.test(n)) return null;
+  const base = n.replace(/骨付き?/g, '').replace(/[\s　]+/g, ' ').trim();
+  return base || null;
+}
 function directShipPrice(pmList, rank, item, cpList) {
   const cp = directShipCustomerPrice(cpList, item);
   if (cp != null) return cp;
+  const boneBase = directShipBoneBase(item.part_name);
+  if (boneBase) {
+    const bp = directShipPriceFromMaster(pmList, rank, Object.assign({}, item, { part_name: boneBase }));
+    return bp != null ? Math.max(0, bp - BONE_IN_DISCOUNT) : null;
+  }
+  return directShipPriceFromMaster(pmList, rank, item);
+}
+function directShipPriceFromMaster(pmList, rank, item) {
   const species = item.species || '';
   const grade = item.grade || '並';
   const exact = pmList.find(p => p.species === species && p.part_name === item.part_name && (p.grade || '並') === grade);
@@ -4992,7 +5009,8 @@ async function recordDirectShipment(items, custName, opts) {
     const weight = parseFloat(i.weight) || null;
     const unitPrice = directShipPrice(pmList, priceRank, i, cpList);
     const amount = (unitPrice != null && weight) ? Math.round(weight * unitPrice) : null;
-    const src = unitPrice == null ? null : (directShipCustomerPrice(cpList, i) != null ? 'customer_prices（取引先の専用単価）' : 'price_master');
+    const src = unitPrice == null ? null : (directShipCustomerPrice(cpList, i) != null ? 'customer_prices（取引先の専用単価）'
+      : directShipBoneBase(i.part_name) ? 'price_master（骨付き＝元の部位の単価−300円/kg）' : 'price_master');
     return { i, weight, unitPrice, amount, src };
   });
   const unpriced = priced.filter(p => p.unitPrice == null);
