@@ -4806,8 +4806,7 @@ function invBuildLinesFromOrders(orders,gradeMap,rank,cust){
     const name=`${dLabel}${[g.species||'',g.base||''].filter(Boolean).join(' ')}${gradeLabel}`||'商品';
     // 金額の入っていない古い注文だけは、価格マスタ（顧客の価格ランク）で補う
     if(!g.amt && g.qty>0){
-      const pm=(typeof allPriceMaster!=='undefined'?allPriceMaster:[]).find(p=>p.species===g.species&&p.part_name===g.base&&(p.grade||'並')===(g.grade||'並'));
-      const pmPrice=pm?(pm['price_'+(rank||'standard')]??pm.price_standard):null;
+      const pmPrice=invMasterPrice(g.species,g.base,g.grade,rank||'standard');
       if(pmPrice!=null) g.amt=Math.round(Math.round(g.qty*100)/100*pmPrice);
     }
     // 注文の金額は税込。invCalcLines()は明細を税抜として税率を上乗せするため、ここで税抜相当に変換する
@@ -4939,6 +4938,25 @@ function invFixWarn(ev,i,w){
   if(w==='住所未登録'||w==='送り方'){ openEditCustomer(g.cust.id); return; }
   invFixPrices(i);
 }
+/* 価格マスタの単価（税込・円/kg）。骨付きは元の部位の単価から1kgあたり300円引く（2026-12-04 沖。業務アプリの directShipPrice と同じ決まり） */
+const INV_BONE_IN_DISCOUNT=300;
+function invMasterPrice(species,part,grade,rank){
+  const list=(typeof allPriceMaster!=='undefined'?allPriceMaster:[])||[];
+  const g=grade||'並', r=rank||'standard';
+  const nk=v=>invPartBase(v||'').replace(/[\s　]+/g,'');
+  const find=name=>{
+    const base=invPartBase(name);
+    return list.find(p=>p.species===species&&(p.part_name===name||p.part_name===base)&&(p.grade||'並')===g)
+      ||list.find(p=>p.species===species&&nk(p.part_name)===nk(name)&&(p.grade||'並')===g);
+  };
+  const price=pm=>pm?(pm['price_'+r]??pm.price_standard??null):null;
+  if(/骨付/.test(String(part||''))){
+    const base=String(part).replace(/骨付き?/g,'').replace(/[\s　]+/g,' ').trim();
+    const bp=base?price(find(base)):null;
+    return bp==null?null:Math.max(0,bp-INV_BONE_IN_DISCOUNT);
+  }
+  return price(find(part));
+}
 function invFixPrices(i){
   const g=invBatchGroups[i]; if(!g) return;
   const rank=g.cust.price_rank||'standard';
@@ -4949,8 +4967,8 @@ function invFixPrices(i){
     const nk=v=>invPartBase(v||'').replace(/[\s　]+/g,'');
     const cp=(allCustomerPrices||[]).find(c=>c.customer_id===g.cust.id&&(c.species||'')===(it.species||'')&&(c.part_name===it.part_name||nk(c.part_name)===nk(it.part_name)));
     if(cp&&cp.unit_price!=null) return Number(cp.unit_price);
-    const pm=allPriceMaster.find(p=>p.species===it.species&&(p.part_name===it.part_name||p.part_name===base)&&(p.grade||'並')===(it.grade_snapshot||'並'));
-    return pm?(pm['price_'+rank]??pm.price_standard):'';
+    const v=invMasterPrice(it.species,it.part_name,it.grade_snapshot,rank);
+    return v==null?'':v;
   };
   document.getElementById('invFixTitle').textContent=`単価を入れる — ${g.cust.name}`;
   document.getElementById('invFixContent').innerHTML=`<div style="font-size:.8rem;color:var(--text2);margin-bottom:8px">単価は税込・1kgあたり。価格表に単価がある部位は最初から入れてあります（確認して保存してください）。</div>
