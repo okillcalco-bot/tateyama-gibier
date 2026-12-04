@@ -101,6 +101,7 @@ const http = require('http'); const fs = require('fs'); const path = require('pa
     'B店', {}
   ));
   ck('価格ランクlocalなら単価2800円になる（standardの3250円ではない）', writes.order_items[0].unit_price === 2800 && writes.order_items[0].amount === 5600, JSON.stringify(writes.order_items[0]));
+  ck('注文の価格ランク欄にも local が入る（既定の standard のままにしない）', writes.orders[0].price_rank === 'local', JSON.stringify(writes.orders[0]));
 
   // ── ④ 肉ランク違いでも正しく引ける ──
   writes.orders.length = 0; writes.order_items.length = 0;
