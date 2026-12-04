@@ -5229,15 +5229,43 @@ function invBatchIssuedRender(){
       <span style="flex:1;min-width:0"><strong>${esc(x.p.name||'')}</strong> <span style="color:var(--text2)">${esc(x.number||'')}</span>
         <span class="inv-method-btn m-${x.method||'none'}" style="cursor:default">${INV_BILLING_LABEL[x.method||'']}</span></span>
       <span style="font-weight:700">&yen;${Number(x.total||0).toLocaleString()}</span>
-      <button class="btn btn-gold btn-sm inv-issued-pdf" onclick="invBatchIssuedPdf(${k})">📄 PDF</button>
+      <button class="btn btn-gold btn-sm inv-issued-pdf" onclick="invBatchIssuedPdf(${k},this)" title="この1社の請求書をPDFファイルとして保存">📄 PDF保存</button>
+      <button class="btn btn-outline btn-sm inv-issued-print" onclick="invBatchIssuedPrint(${k})" title="印刷画面で開く">🖨</button>
     </div>`).join('')}
     <div id="invIssuedZipMsg" style="font-size:.75rem;margin-top:6px"></div>
-    <div style="font-size:.72rem;color:var(--text2);margin-top:6px">「📦 全員分を個別PDFで」→ 1社1ファイルのPDF（ファイル名「請求書_発行日_宛名_番号.pdf」）をZIPにまとめてダウンロード。<br>「📄 PDF」→ その1社だけを印刷画面で開く（「印刷 / PDF保存」→ 送信先を「PDFに保存」）。</div>
+    <div style="font-size:.72rem;color:var(--text2);margin-top:6px">「📦 全員分を個別PDFで」→ 1社1ファイルのPDF（ファイル名「請求書_発行日_宛名_番号.pdf」）をZIPにまとめてダウンロード。<br>「📄 PDF保存」→ その1社だけのPDFファイル（同じファイル名）をすぐ保存。「🖨」→ 印刷画面で開く。<br>あとからでも「書類一覧」の各行の「📄」で1枚ずつPDFを保存できます。</div>
   </div>`;
 }
-function invBatchIssuedPdf(k){
+/* 1社ずつPDFファイルとして保存（2026-12-04 沖「個別に保存できないと意味無い。個別にPDFがそもそも始めにできるように」）
+   以前の「📄 PDF」は印刷画面を開くだけで、ファイルにするには印刷ダイアログで「PDFに保存」を選ぶ必要があった。
+   ZIP と同じ作り方（invRenderPdfBlob）で1枚のPDFを作り、そのままダウンロードする。失敗は必ず画面に出す。 */
+function invBatchIssuedPdf(k,btn){
+  const x=invBatchIssued[k]; if(!x) return;
+  return invSavePdf(invPrintHtml(x.p,x.number,{}),btn);
+}
+function invBatchIssuedPrint(k){
   const x=invBatchIssued[k]; if(!x) return;
   invOpenHtml(invPrintHtml(x.p,x.number,{}));
+}
+async function invLoadPdfLibsSingle(){
+  for(const [g,src] of INV_PDF_LIBS){ if(g==='JSZip') continue; if(!window[g]) await invLoadScript(src); }
+  if(!window.html2canvas||!window.jspdf) throw new Error('PDF作成の部品を読み込めませんでした（通信を確認してください）');
+}
+async function invSavePdf(html,btn){
+  const label=btn?btn.textContent:'';
+  if(btn){ btn.disabled=true; btn.textContent='作成中…'; }
+  try{
+    await invLoadPdfLibsSingle();
+    const blob=await invRenderPdfBlob(html);
+    const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+    a.download=invDocFilename(html)+'.pdf'; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+    if(btn) btn.textContent='✅ 保存しました';
+    setTimeout(()=>{ if(btn){ btn.textContent=label; btn.disabled=false; } },2500);
+  }catch(e){
+    if(btn){ btn.textContent=label; btn.disabled=false; }
+    alert('PDFを作れませんでした: '+String(e&&e.message||e));
+  }
 }
 /* 全員分を個別のPDFファイルにしてZIPでダウンロード（2026-10-06）
    ブラウザの印刷機能は1回に1ファイルしか作れないため、請求書の画面を画像として高解像度（3倍）で描き、
@@ -5757,7 +5785,8 @@ function renderInvoiceList(){
       // 次の書類へ変換（見積書→納品書/請求書、納品書→請求書、請求書→領収書）
       const conv=isVoid?'':spec.next.map(n=>
         `<button class="btn btn-outline btn-sm" title="この${invListType}の内容を引き継いで${n}を作ります" onclick="invConvert('${r.id}','${n}')">→${n}</button>`).join('');
-      acts=`<button class="btn btn-outline btn-sm" onclick="invReprint('${r.id}')">🖨</button>
+      acts=`<button class="btn btn-outline btn-sm" onclick="invReprint('${r.id}')" title="印刷画面で開く">🖨</button>
+            <button class="btn btn-outline btn-sm inv-row-pdf" onclick="invSavePdfDoc('${r.id}',this)" title="PDFファイルとして保存">📄</button>
             ${!isVoid&&invListType==='請求書'&&st!=='入金済'?`<button class="btn btn-green btn-sm" onclick="invRecordPayment('${r.id}')">💰 入金</button>`:''}
             ${conv}
             <button class="btn btn-outline btn-sm" onclick="invCopy('${r.id}')" title="内容をコピーして新規作成">複製</button>
@@ -5859,6 +5888,12 @@ function invCopy(id){
   regenInvNumberUI();
   window.scrollTo({top:0,behavior:'smooth'});
   alert('内容をコピーしました。確認して「発行する」で新しい番号で発行されます。');
+}
+function invSavePdfDoc(id,btn){
+  const r=invListRows.find(x=>x.id===id);
+  if(!r) return;
+  if(!r.snapshot){alert('この書類には再印刷用データがありません');return}
+  return invSavePdf(invPrintHtml(r.snapshot,r.doc_number,{voided:r.status==='取消'}),btn);
 }
 function invReprint(id){
   const r=invListRows.find(x=>x.id===id);

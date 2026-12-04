@@ -21,7 +21,7 @@ OFFLINE=1 bash tests/e2e/run-all.sh
 |---|---|
 | PDF の余白・ページ数を測るもの（buyback-print-margins など） | Python の `pymupdf`（`pip install pymupdf`） |
 | QR を実寸で読むもの（menu-voices など） | Python の `zxing-cpp`（`pip install zxing-cpp`） |
-| invoice-batch-month の個別PDF（ZIP） | `html2canvas` `jspdf` `jszip` を入れた node_modules を `INV_PDF_LIBDIR` で指定 |
+| invoice-batch-month の個別PDF（ZIP）・invoice-pdf-text-overlap・invoice-pdf-single-save | `html2canvas` `jspdf` `jszip` を入れた node_modules を `INV_PDF_LIBDIR` で指定 |
 
 道具が無いとそのテストは失敗する（黙って通さない）。
 
