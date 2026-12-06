@@ -127,6 +127,8 @@
 | 仲卸経由（ノブレスオブリージュ51店・トレタテ16店） | お店名義の注文＋備考／顧客備考の仲卸名 → 請求は仲卸あてにまとめる |
 | 通販（さとふる・まいぷれ・AWAWA） | Gmail → Apps Script → `marketplace_orders` → 出荷で加工品の棚を引く |
 | BASE | BASE API から取得 → 出荷 |
+| 未発送まとめ（スタッフ共有） | 出荷タブの「📋 未発送をまとめて集計（BASE・通販）」で BASE と通販を1つの文にする（`allSummaryText`）。用意するものは棚の商品名で合計（BASE は `products.base_item_id`、セットは `marketplace_item_map`。BASE のセットも platform='BASE'・item_code=BASEの商品IDで中身を持てる）。片方が読めなければ文の頭に書く |
+| セットの「出荷のときに選ぶ中身」 | 部位ランダムのブロックなど、入れる棚の商品がその時々で変わるもの。`app_settings.mp_set_choices`＝{list:[{platform,item_code,label,qty,choices:[products.id]}]}。集計では label×数、「出荷した」で番号を選んだ棚の商品を在庫から引く |
 | イベント出店 | `sale_events`・`sale_event_items` |
 
 - 出荷: `shipments`（375・送料あり 318）。送料表 `shipping_rates`・`shipping_areas`

@@ -50,7 +50,7 @@ const PRODS = [{ id: 'p1', name: '架空味付け肉 250g', stock_qty: 10 }, { i
   await page.waitForTimeout(900);
   await page.evaluate(() => document.querySelector('[data-tab="shipping"]').click());
   await page.waitForTimeout(600);
-  await page.click('text=未出荷を集計（スタッフに共有）');
+  await page.evaluate(() => mpSummaryShow());   // 2026-12-06: ボタンは BASE と合わせた「まとめて集計」になった（shipping-all-summary で測る）。通販だけの文の作り方はここで測る
   await page.waitForTimeout(500);
   const txt = await page.inputValue('#mp-summary-text');
   T('1. 件数と時点が先頭に出る', /^【通販 未出荷 3件】\d+\/\d+ \d\d:\d\d 時点/.test(txt), txt.split('\n')[0]);
@@ -68,7 +68,7 @@ const PRODS = [{ id: 'p1', name: '架空味付け肉 250g', stock_qty: 10 }, { i
   const over = await page.evaluate(() => Math.max(0, document.documentElement.scrollWidth - innerWidth));
   T('5. スマホの幅で横にはみ出さない', over === 0, over);
   net.fail = true;
-  await page.click('text=未出荷を集計（スタッフに共有）');
+  await page.evaluate(() => mpSummaryShow());   // 2026-12-06: ボタンは BASE と合わせた「まとめて集計」になった（shipping-all-summary で測る）。通販だけの文の作り方はここで測る
   await page.waitForTimeout(600);
   const t2 = await page.inputValue('#mp-summary-text');
   T('4. 読めなかったら集計できなかったと出す（0件と書かない）', /集計できませんでした/.test(t2) && !/未出荷 0件/.test(t2), t2.slice(0, 80));
