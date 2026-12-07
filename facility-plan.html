@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ジビエ処理施設 事業計画シート</title>
+<meta name="description" content="ジビエ処理施設の立ち上げ・見直し用の事業計画シート。館山ジビエセンターの実績を参考値として並べて、年間の収支と体制の下書きを作ります。入力はサーバーに送りません。">
+<!-- 他施設の立ち上げコンサル・伴走支援用（2026-12-07 沖）
+     ・入力は外へ送らない（Supabase にもつながない）。下書きはこの端末のブラウザにだけ残す
+     ・館山の数字は「参考値」として並べるだけ。相手施設の予測は、相手が入れた前提で計算する
+     ・館山の参考値は 2026-12-07 抽出（令和8年度 4〜11月、イノシシ中心）。取引先・捕獲者などの情報は入れない -->
+<style>
+:root{--bg:#f7f5ef;--card:#fff;--line:#ddd6c6;--text:#222;--text2:#5b564a;--gold:#9a6b1f;--warn:#a33;--ok:#2e7d32}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,-apple-system,"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;background:var(--bg);color:var(--text);line-height:1.6;font-size:15px}
+.wrap{max-width:980px;margin:0 auto;padding:16px}
+header .org{font-size:12px;letter-spacing:.12em;color:var(--gold);font-weight:700}
+header h1{font-size:clamp(20px,5.5vw,28px);margin:2px 0 6px}
+header p{font-size:13.5px;color:var(--text2)}
+.notice{background:#fff8e6;border:1px solid #e8d49a;border-radius:10px;padding:10px 12px;font-size:13px;margin:10px 0}
+section.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:12px 0}
+section.card h2{font-size:16px;margin-bottom:8px}
+section.card h2 small{font-weight:400;color:var(--text2);font-size:12px;margin-left:6px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px 12px}
+label{display:block;font-size:12.5px;color:var(--text2)}
+label input,label select,label textarea{display:block;width:100%;margin-top:2px;padding:7px 8px;border:1px solid #c9c1ae;border-radius:7px;font-size:15px;background:#fff;color:var(--text)}
+label textarea{min-height:56px}
+.ref{font-size:11.5px;color:var(--gold);margin-top:1px}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:5px 7px;vertical-align:top}
+th{background:#f1ece0;text-align:left;font-weight:600}
+td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tbl{overflow-x:auto}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
+.kpi{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#fffdf8}
+.kpi .l{font-size:12px;color:var(--text2)}.kpi .v{font-size:19px;font-weight:700}
+.kpi.bad .v{color:var(--warn)}.kpi.good .v{color:var(--ok)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+button{font-size:14px;padding:9px 14px;border-radius:8px;border:1px solid #b8ab8c;background:#fff;cursor:pointer}
+button.primary{background:var(--gold);color:#fff;border-color:var(--gold)}
+.warnlist{color:var(--warn);font-size:13px;margin-top:6px}
+.small{font-size:12px;color:var(--text2)}
+#printDoc{display:none}
+@media print{
+  @page{size:A4;margin:11mm}
+  body{background:#fff;font-size:9.5pt}
+  .wrap>*:not(#printDoc){display:none!important}
+  #printDoc{display:block}
+  #printDoc h1{font-size:15pt;margin-bottom:2mm}
+  #printDoc h2{font-size:11pt;margin:3mm 0 1mm;border-left:4px solid #555;padding-left:5px;break-after:avoid}
+  #printDoc .sec{break-inside:avoid}
+  #printDoc table{font-size:8.6pt;break-inside:avoid}
+  #printDoc th,#printDoc td{padding:2px 4px}
+  #printDoc .small{font-size:7.8pt}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="org">合同会社アルコ｜館山ジビエセンター</div>
+  <h1>ジビエ処理施設 事業計画シート</h1>
+  <p>受け入れる頭数・販路・単価・体制を入れると、年間の収支と体制の下書きができます。館山ジビエセンターの実績を参考値として横に並べます。</p>
+</header>
+<div class="notice" id="privacyNote">入力した内容は<b>外部に送信しません</b>（この画面の中だけで計算します）。下書きは<b>この端末のブラウザにだけ</b>残ります。共有するときは「印刷・PDF」か「CSVで保存」を使ってください。</div>
+
+<section class="card">
+  <h2>1. 施設の概要</h2>
+  <div class="grid">
+    <label>施設名・事業名<input id="f_name" placeholder="例：○○ジビエ処理施設"></label>
+    <label>所在地（都道府県・市町村）<input id="f_place" placeholder="例：○○県○○町"></label>
+    <label>運営の形<select id="f_form"><option value="">選ぶ</option><option>指定管理（公設民営）</option><option>民設民営</option><option>公設公営</option><option>その他</option></select></label>
+    <label>開始（予定）年月<input id="f_start" type="month"></label>
+    <label>計画を作る人<input id="f_author" placeholder="例：○○（支援：合同会社アルコ）"></label>
+  </div>
+  <label style="margin-top:8px">目的・ねらい（地域の課題、なぜ処理施設をつくるか）<textarea id="f_purpose"></textarea></label>
+</section>
+
+<section class="card">
+  <h2>2. 受け入れ<small>年間の見込み。獣種は分けて入れてください</small></h2>
+  <div class="grid">
+    <label>イノシシ 年間の頭数<input id="boar_heads" type="number" min="0" step="1" inputmode="numeric"><div class="ref">館山：令和7年度 818頭／令和8年度 4〜11月 777頭</div></label>
+    <label>イノシシ 平均の生体重（kg）<input id="boar_w" type="number" min="0" step="0.1"><div class="ref">館山：44.5kg（令和8年度・777頭）</div></label>
+    <label>シカ 年間の頭数<input id="deer_heads" type="number" min="0" step="1" inputmode="numeric"><div class="ref">館山：令和7年度 25頭（ニホンジカ。エゾシカとは体格が違う）</div></label>
+    <label>シカ 平均の生体重（kg）<input id="deer_w" type="number" min="0" step="0.1"><div class="ref">館山：約45kg（令和8年度・23頭）</div></label>
+    <label>いちばん多い月の割合（年間の何％）<input id="peak_pct" type="number" min="0" max="100" step="0.1"><div class="ref">館山：最大 15.4％（令和8年度 7月 120頭／4〜11月 777頭）</div></label>
+  </div>
+</section>
+
+<section class="card">
+  <h2>3. 販路と単価<small>単価は税抜・1kgあたり</small></h2>
+  <div class="grid">
+    <label>枝肉のまま卸す割合（頭数の％）<input id="eda_pct" type="number" min="0" max="100" step="1"><div class="ref">館山：令和8年度 約42％（枝肉のみ272頭／行き先が分かる654頭）</div></label>
+    <label>枝肉の歩留まり（生体重に対する％）<input id="y_eda" type="number" min="0" max="100" step="0.1"><div class="ref">館山：53.5％（イノシシ270頭で照合）</div></label>
+    <label>精肉の歩留まり（％）<input id="y_meat" type="number" min="0" max="100" step="0.1"><div class="ref">館山：イノシシ 23.6％（348頭）・シカ 20.8％（10頭）</div></label>
+    <label>ペットフードの歩留まり（％）<input id="y_pet" type="number" min="0" max="100" step="0.1"><div class="ref">館山：イノシシ 7.8％</div></label>
+    <label>枝肉の単価（円/kg）<input id="p_eda" type="number" min="0" step="1"><div class="ref">館山：実績 1,178〜1,222円（主な卸先の契約 1,111円）</div></label>
+    <label>精肉の単価（円/kg・卸と小売の平均）<input id="p_meat" type="number" min="0" step="1"><div class="ref">館山：精肉卸 2,255円（令和8年度 8月〜）</div></label>
+    <label>ペットフードの単価（円/kg）<input id="p_pet" type="number" min="0" step="1"><div class="ref">館山：696円</div></label>
+    <label>売れる割合（作った量に対する％）<input id="sell_pct" type="number" min="0" max="100" step="1"><div class="ref">在庫・廃棄・試食などで売れない分を引く。館山の値は未集計</div></label>
+  </div>
+</section>
+
+<section class="card">
+  <h2>4. 直接かかる費用</h2>
+  <div class="grid">
+    <label>買取額（1頭あたり平均・円）<input id="c_buy" type="number" min="0" step="1"><div class="ref">館山：イノシシ 平均 約2,400円（令和8年度上期 確定分。体重・肉質・歩留まりで決める）</div></label>
+    <label>包装・資材（精肉1kgあたり・円）<input id="c_pack" type="number" min="0" step="1"><div class="ref">館山：約259円（令和7年度 荷造包装費 ÷ 精肉・ペットフードのパック重量）</div></label>
+    <label>残渣の処理（1kgあたり・円）<input id="c_waste" type="number" min="0" step="1"><div class="ref">館山：約40円（令和5年度 処理費 ÷ 処理量）</div></label>
+    <label>送料の自己負担（年間・円）<input id="c_ship" type="number" min="0" step="1"><div class="ref">館山：送料は原則お客様負担（枝肉の主な卸先は着払い）</div></label>
+    <label>外注・その他の直接費（年間・円）<input id="c_other" type="number" min="0" step="1"></label>
+  </div>
+</section>
+
+<section class="card">
+  <h2>5. 体制と固定費</h2>
+  <div class="grid">
+    <label>1頭あたりの作業時間（受入〜発送・事務まで・時間）<input id="h_per_head" type="number" min="0" step="0.1"><div class="ref">館山：約9時間（令和8年11月 出退勤1,033時間÷受入113頭。工程別は未集計）</div></label>
+    <label>時給（円）<input id="wage" type="number" min="0" step="1"><div class="ref">館山：時給者の基本分の平均 約1,100円（令和8年10月）</div></label>
+    <label>働ける人の延べ時間（月・時間）<input id="staff_hours" type="number" min="0" step="1"><div class="ref">館山：650〜1,033時間（実人数10〜12人・常勤換算4〜6.5人）</div></label>
+    <label>月給の人件費（年間・円）<input id="c_salary" type="number" min="0" step="1"><div class="ref">責任者など時給でない人の分</div></label>
+    <label>固定費（年間・円）<input id="c_fixed" type="number" min="0" step="1"><div class="ref">光熱・保険・機器の保守・車両・通信・家賃・減価償却など</div></label>
+  </div>
+</section>
+
+<section class="card">
+  <h2>6. 商品売上以外の収入<small>指定管理料・補助金などは商品の売上と分けて書きます</small></h2>
+  <div class="grid">
+    <label>指定管理料（年間・円）<input id="i_mgmt" type="number" min="0" step="1"><div class="ref">館山：年125万円</div></label>
+    <label>補助金・助成（年間・円）<input id="i_sub" type="number" min="0" step="1"></label>
+    <label>処理の受託料など（年間・円）<input id="i_other" type="number" min="0" step="1"></label>
+  </div>
+</section>
+
+<div class="btns">
+  <button class="primary" type="button" onclick="fpFillRef()">館山の参考値で空欄を埋める</button>
+  <button type="button" onclick="window.print()">🖨 印刷・PDF（A4）</button>
+  <button type="button" onclick="fpCsv()">⬇ CSVで保存</button>
+  <button type="button" onclick="fpClear()">入力を消す</button>
+</div>
+
+<section class="card" id="result">
+  <h2>7. 計算結果<small>入れた前提での年間の試算です</small></h2>
+  <div class="kpis" id="kpis"></div>
+  <div class="warnlist" id="warns" role="alert"></div>
+  <h3 style="font-size:14px;margin:10px 0 4px">年間の収支</h3>
+  <div class="tbl"><table id="pl"></table></div>
+  <h3 style="font-size:14px;margin:10px 0 4px">1頭あたり（イノシシ）：枝肉で卸す・精肉にして売る</h3>
+  <div class="tbl"><table id="perhead"></table></div>
+  <h3 style="font-size:14px;margin:10px 0 4px">体制（いちばん多い月）</h3>
+  <div class="tbl"><table id="staffing"></table></div>
+  <p class="small" style="margin-top:8px">館山の参考値は、館山ジビエセンターの実績（令和8年度 4〜11月中心、2026-12-07 抽出）です。地域・獣種・販路で大きく変わるので、そのまま当てはめず、自分の地域の数字に置き換えてください。人件費の「作業時間」は工程別に測ったものではありません。</p>
+</section>
+
+<div id="printDoc"></div>
+</div>
+
+<script>
+/* 館山の参考値（2026-12-07 抽出・集計の定義は docs/system-design.md）。相手施設の数字ではない */
+const FP_REF = {
+  boar_heads: 800, boar_w: 44.5, deer_heads: 25, deer_w: 45, peak_pct: 15.4,
+  eda_pct: 42, y_eda: 53.5, y_meat: 23.6, y_pet: 7.8, p_eda: 1189, p_meat: 2255, p_pet: 696, sell_pct: 90,
+  c_buy: 2400, c_pack: 259, c_waste: 40, c_ship: 0, c_other: 0,
+  h_per_head: 9, wage: 1100, staff_hours: 1000, c_salary: 0, c_fixed: 0,
+  i_mgmt: 0, i_sub: 0, i_other: 0
+};
+const FP_TEXT = ['f_name', 'f_place', 'f_form', 'f_start', 'f_author', 'f_purpose'];
+const FP_NUM = Object.keys(FP_REF);
+const FP_STORE = 'tg_facility_plan_v1';
+const $ = id => document.getElementById(id);
+const num = id => { const v = parseFloat($(id).value); return isFinite(v) ? v : null; };
+const yen = v => v == null || !isFinite(v) ? '—' : Math.round(v).toLocaleString('ja-JP') + '円';
+const kg = v => v == null || !isFinite(v) ? '—' : (Math.round(v * 10) / 10).toLocaleString('ja-JP') + 'kg';
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+/* 計算（数字の入っていない前提は 0 として計算し、警告に出す） */
+function fpCalc(v) {
+  const z = k => (v[k] == null ? 0 : v[k]);
+  const missing = FP_NUM.filter(k => v[k] == null && !/^(c_ship|c_other|c_salary|c_fixed|i_)/.test(k));
+  const heads = z('boar_heads') + z('deer_heads');
+  const liveKg = z('boar_heads') * z('boar_w') + z('deer_heads') * z('deer_w');
+  const e = z('eda_pct') / 100, sell = (v.sell_pct == null ? 100 : v.sell_pct) / 100;
+  const edaKg = liveKg * e * z('y_eda') / 100;
+  const meatKg = liveKg * (1 - e) * z('y_meat') / 100;
+  const petKg = liveKg * (1 - e) * z('y_pet') / 100;
+  const salesEda = edaKg * sell * z('p_eda'), salesMeat = meatKg * sell * z('p_meat'), salesPet = petKg * sell * z('p_pet');
+  const sales = salesEda + salesMeat + salesPet;
+  const wasteKg = liveKg - edaKg - meatKg - petKg;
+  const cBuy = heads * z('c_buy'), cPack = (meatKg + petKg) * z('c_pack'), cWaste = Math.max(0, wasteKg) * z('c_waste');
+  const direct = cBuy + cPack + cWaste + z('c_ship') + z('c_other');
+  const hours = heads * z('h_per_head'), labor = hours * z('wage') + z('c_salary');
+  const fixed = z('c_fixed');
+  const op = sales - direct - labor - fixed;
+  const otherIncome = z('i_mgmt') + z('i_sub') + z('i_other');
+  // 1頭あたり（イノシシ・平均体重）
+  const w = z('boar_w');
+  const ph = (route) => {
+    const s = route === 'eda' ? w * z('y_eda') / 100 * sell * z('p_eda') : (w * z('y_meat') / 100 * z('p_meat') + w * z('y_pet') / 100 * z('p_pet')) * sell;
+    const pack = route === 'eda' ? 0 : w * (z('y_meat') + z('y_pet')) / 100 * z('c_pack');
+    const waste = Math.max(0, w * (1 - (route === 'eda' ? z('y_eda') : z('y_meat') + z('y_pet')) / 100)) * z('c_waste');
+    return { sales: s, buy: z('c_buy'), pack, waste, afterDirect: s - z('c_buy') - pack - waste, perLiveKg: w ? s / w : null };
+  };
+  const peakHeads = heads * z('peak_pct') / 100;
+  const peakHours = peakHeads * z('h_per_head');
+  return { heads, liveKg, edaKg, meatKg, petKg, salesEda, salesMeat, salesPet, sales, cBuy, cPack, cWaste, direct, hours, labor, fixed, op, otherIncome,
+    after: op + otherIncome, eda: ph('eda'), meat: ph('meat'), peakHeads, peakHours, staffHours: v.staff_hours, missing };
+}
+function fpValues() { const v = {}; FP_NUM.forEach(k => v[k] = num(k)); FP_TEXT.forEach(k => v[k] = $(k).value); return v; }
+const FP_LABEL = { boar_heads: 'イノシシ頭数', boar_w: 'イノシシ平均体重', deer_heads: 'シカ頭数', deer_w: 'シカ平均体重', peak_pct: '最多月の割合', eda_pct: '枝肉の割合', y_eda: '枝肉歩留まり', y_meat: '精肉歩留まり', y_pet: 'ペットフード歩留まり', p_eda: '枝肉単価', p_meat: '精肉単価', p_pet: 'ペットフード単価', sell_pct: '売れる割合', c_buy: '買取額', c_pack: '包装・資材', c_waste: '残渣処理', h_per_head: '1頭あたり作業時間', wage: '時給', staff_hours: '働ける延べ時間' };
+
+function fpRender() {
+  const v = fpValues(), r = fpCalc(v);
+  const warns = [];
+  if (r.missing.length) warns.push('未入力の前提があります（0として計算）：' + r.missing.map(k => FP_LABEL[k] || k).join('・'));
+  if (v.eda_pct != null && (v.eda_pct < 0 || v.eda_pct > 100)) warns.push('枝肉の割合は0〜100％で入れてください');
+  if ((v.y_meat || 0) + (v.y_pet || 0) > 60) warns.push('精肉＋ペットフードの歩留まりが60％を超えています（館山は約31％）。生体重に対する割合か確かめてください');
+  if (!v.c_fixed) warns.push('固定費が入っていません（光熱・保険・機器の保守・車両・通信・家賃・減価償却など）。損益が実際より良く見えます');
+  if (!v.c_salary) warns.push('月給の人件費（責任者など）が入っていません。時給の人だけで回す計画でなければ入れてください');
+  if (v.staff_hours != null && r.peakHours > v.staff_hours) warns.push(`いちばん多い月は約${Math.round(r.peakHours)}時間の作業が要りますが、働ける時間は${v.staff_hours}時間です（人手が足りません）`);
+  $('warns').innerHTML = warns.map(w => '⚠ ' + esc(w)).join('<br>');
+  const k = (l, val, cls) => `<div class="kpi ${cls || ''}"><div class="l">${l}</div><div class="v">${val}</div></div>`;
+  $('kpis').innerHTML = k('商品の売上（年間）', yen(r.sales)) + k('直接費（買取・包装・残渣など）', yen(r.direct)) + k('人件費＋固定費', yen(r.labor + r.fixed))
+    + k('商品の事業の損益', yen(r.op), r.op < 0 ? 'bad' : 'good') + k('指定管理料・補助金を入れた後', yen(r.after), r.after < 0 ? 'bad' : 'good');
+  const row = (l, val, note) => `<tr><td>${l}</td><td class="num">${val}</td><td class="small">${note || ''}</td></tr>`;
+  $('pl').innerHTML = '<tr><th>項目</th><th>年間</th><th>計算のもと</th></tr>'
+    + row('受入頭数', r.heads.toLocaleString('ja-JP') + '頭', '生体重の合計 ' + kg(r.liveKg))
+    + row('枝肉の売上', yen(r.salesEda), kg(r.edaKg) + ' × 売れる割合 × 単価')
+    + row('精肉の売上', yen(r.salesMeat), kg(r.meatKg) + ' × 売れる割合 × 単価')
+    + row('ペットフードの売上', yen(r.salesPet), kg(r.petKg))
+    + row('<b>商品の売上 計</b>', '<b>' + yen(r.sales) + '</b>', '指定管理料・補助金は含めない')
+    + row('買取', yen(r.cBuy), '頭数 × 1頭あたり')
+    + row('包装・資材', yen(r.cPack), '精肉＋ペットフードkg × 単価')
+    + row('残渣の処理', yen(r.cWaste), '製品にならない重さ × 単価')
+    + row('送料の自己負担・外注など', yen((v.c_ship || 0) + (v.c_other || 0)), '')
+    + row('人件費', yen(r.labor), Math.round(r.hours).toLocaleString('ja-JP') + '時間 × 時給 ＋ 月給の分')
+    + row('固定費', yen(r.fixed), '')
+    + row('<b>商品の事業の損益</b>', '<b>' + yen(r.op) + '</b>', '')
+    + row('指定管理料・補助金・受託料', yen(r.otherIncome), '商品の売上とは別')
+    + row('<b>入れた後</b>', '<b>' + yen(r.after) + '</b>', '');
+  const ph = (l, a, b) => `<tr><td>${l}</td><td class="num">${a}</td><td class="num">${b}</td></tr>`;
+  $('perhead').innerHTML = '<tr><th>平均体重 ' + esc(v.boar_w == null ? '—' : v.boar_w) + 'kg の1頭</th><th>枝肉で卸す</th><th>精肉にして売る</th></tr>'
+    + ph('売上', yen(r.eda.sales), yen(r.meat.sales)) + ph('生体1kgあたりの売上', yen(r.eda.perLiveKg), yen(r.meat.perLiveKg))
+    + ph('買取', yen(r.eda.buy), yen(r.meat.buy)) + ph('包装・資材', yen(r.eda.pack), yen(r.meat.pack)) + ph('残渣の処理', yen(r.eda.waste), yen(r.meat.waste))
+    + ph('<b>直接費を引いた後</b>', '<b>' + yen(r.eda.afterDirect) + '</b>', '<b>' + yen(r.meat.afterDirect) + '</b>')
+    + '<tr><td colspan="3" class="small">人件費は工程別に測った数字がないため、ここでは引いていません（精肉は枝肉より手間がかかります）。館山の実績：枝肉 生体1kgあたり 649円、精肉 約587円（試算）。</td></tr>';
+  $('staffing').innerHTML = '<tr><th>項目</th><th>値</th></tr>'
+    + `<tr><td>いちばん多い月の頭数</td><td class="num">${(Math.round(r.peakHeads * 10) / 10).toLocaleString('ja-JP')}頭</td></tr>`
+    + `<tr><td>その月に要る作業時間</td><td class="num">${Math.round(r.peakHours).toLocaleString('ja-JP')}時間</td></tr>`
+    + `<tr><td>働ける延べ時間</td><td class="num">${v.staff_hours == null ? '—' : v.staff_hours.toLocaleString('ja-JP') + '時間'}</td></tr>`
+    + `<tr><td>常勤換算（160時間＝1人）</td><td class="num">${(Math.round(r.peakHours / 160 * 10) / 10).toLocaleString('ja-JP')}人</td></tr>`;
+  fpRenderPrint(v, r, warns);
+  fpSave();
+  return r;
+}
+function fpRenderPrint(v, r, warns) {
+  const today = new Date(); const d = `${today.getFullYear()}年${today.getMonth() + 1}月${today.getDate()}日`;
+  const inputs = FP_NUM.filter(k => FP_LABEL[k]).map(k => `<tr><td>${FP_LABEL[k]}</td><td class="num">${v[k] == null ? '未入力' : v[k].toLocaleString('ja-JP')}</td><td class="num">${FP_REF[k].toLocaleString('ja-JP')}</td></tr>`).join('');
+  $('printDoc').innerHTML = `<h1>${esc(v.f_name || '（施設名）')} 事業計画（下書き）</h1>
+    <div class="small">${esc(v.f_place || '')}　${esc(v.f_form || '')}　開始 ${esc(v.f_start || '未定')}　作成 ${esc(v.f_author || '')}　${d}</div>
+    ${v.f_purpose ? `<h2>目的</h2><div>${esc(v.f_purpose).replace(/\n/g, '<br>')}</div>` : ''}
+    <div class="sec"><h2>年間の収支（試算）</h2><table>${$('pl').innerHTML}</table></div>
+    <div class="sec"><h2>1頭あたり（イノシシ）</h2><table>${$('perhead').innerHTML}</table></div>
+    <div class="sec"><h2>体制（いちばん多い月）</h2><table>${$('staffing').innerHTML}</table></div>
+    <div class="sec"><h2>前提（入れた値と館山の参考値）</h2><table><tr><th>前提</th><th>この計画</th><th>館山の参考値</th></tr>${inputs}</table></div>
+    ${warns.length ? `<div class="small" style="color:#a33">⚠ ${warns.map(esc).join(' ／ ')}</div>` : ''}
+    <div class="small">館山の参考値は館山ジビエセンターの実績（令和8年度 4〜11月中心）。この計画の数字は入力した前提での試算で、実績や予測ではありません。作成支援：合同会社アルコ</div>`;
+}
+function fpFillRef() { FP_NUM.forEach(k => { if ($(k).value === '') $(k).value = FP_REF[k]; }); fpRender(); }
+function fpSave() { try { const v = {}; FP_NUM.concat(FP_TEXT).forEach(k => v[k] = $(k).value); localStorage.setItem(FP_STORE, JSON.stringify(v)); } catch (e) { /* 保存できない端末でも計算はできる */ } }
+function fpLoad() { try { const v = JSON.parse(localStorage.getItem(FP_STORE) || 'null'); if (v) Object.keys(v).forEach(k => { if ($(k)) $(k).value = v[k]; }); } catch (e) {} }
+function fpClear() { if (!confirm('入力を消しますか？（この端末の下書きも消えます）')) return; FP_NUM.concat(FP_TEXT).forEach(k => $(k).value = ''); try { localStorage.removeItem(FP_STORE); } catch (e) {} fpRender(); }
+function fpCsv() {
+  const v = fpValues(), r = fpCalc(v);
+  const q = s => '"' + String(s == null ? '' : s).replace(/"/g, '""') + '"';
+  const rows = [['区分', '項目', '値', '館山の参考値']];
+  FP_TEXT.forEach(k => rows.push(['概要', k, v[k], '']));
+  FP_NUM.forEach(k => rows.push(['前提', FP_LABEL[k] || k, v[k] == null ? '' : v[k], FP_REF[k]]));
+  [['商品の売上', r.sales], ['枝肉の売上', r.salesEda], ['精肉の売上', r.salesMeat], ['ペットフードの売上', r.salesPet], ['直接費', r.direct], ['人件費', r.labor], ['固定費', r.fixed], ['商品の事業の損益', r.op], ['指定管理料・補助金など', r.otherIncome], ['入れた後', r.after],
+   ['1頭あたり売上（枝肉）', r.eda.sales], ['1頭あたり売上（精肉）', r.meat.sales], ['1頭あたり直接費控除後（枝肉）', r.eda.afterDirect], ['1頭あたり直接費控除後（精肉）', r.meat.afterDirect], ['最多月の作業時間', r.peakHours]]
+    .forEach(([l, x]) => rows.push(['試算', l, Math.round(x), '']));
+  const blob = new Blob(['﻿' + rows.map(r => r.map(q).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = `事業計画_${(v.f_name || '施設').replace(/[\\/:*?"<>|]/g, '_')}_${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+}
+document.addEventListener('input', e => { if (e.target.closest('section.card')) fpRender(); });
+fpLoad(); fpRender();
+</script>
+</body>
+</html>
