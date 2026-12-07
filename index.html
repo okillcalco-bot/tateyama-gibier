@@ -4238,11 +4238,13 @@ async function shipDirectScan() {
         if (inds.length) inv.species = inds[0].species || '';
       } catch(e) {}
     }
+    await invApplyPartFix(inv);
     inv._via = via;
     shipDirectItems.push(inv);
     shipDirectRender();
     playFeedbackSound(true);
-    toast(`追加: ${inv.ident_code}（${inv.part_name || '-'} ${inv.weight || '?'}kg）`);
+    if (inv._labelPart) warnSticky(`⚠ ${inv.ident_code}: ラベルは「${inv._labelPart}」ですが、正しい部位は「${inv.part_name}」です。「${inv.part_name}」として出荷します（単価もこの部位で入ります）。お客さんに渡す前にラベルを貼り替えてください`);
+    else toast(`追加: ${inv.ident_code}（${inv.part_name || '-'} ${inv.weight || '?'}kg）`);
     // 個体ピッカー表示中で同じ個体を足したら、続けて他の部位も選べるよう更新（追加済みは✓）
     const pk = document.getElementById('ship-direct-pick');
     if (window._shipPickIndBase && inv.ident_code.startsWith(window._shipPickIndBase + '-')) shipDirectShowPicker(window._shipPickIndBase);
@@ -5123,7 +5125,8 @@ async function recordDirectShipment(items, custName, opts) {
     const unitPrice = directShipPrice(pmList, priceRank, i, cpList);
     const amount = (unitPrice != null && weight) ? Math.round(weight * unitPrice) : null;
     const src = unitPrice == null ? null : (directShipCustomerPrice(cpList, i) != null ? 'customer_prices（取引先の専用単価）'
-      : directShipBoneBase(i.part_name) ? 'price_master（骨付き＝元の部位の単価−300円/kg）' : 'price_master');
+      : directShipBoneBase(i.part_name) ? 'price_master（骨付き＝元の部位の単価−300円/kg）' : 'price_master')
+      + (i._labelPart ? `（ラベルの部位「${i._labelPart}」は誤り。訂正リストにより「${i.part_name}」で出荷）` : '');
     return { i, weight, unitPrice, amount, src };
   });
   const unpriced = priced.filter(p => p.unitPrice == null);
@@ -5984,6 +5987,7 @@ async function handleShippingScan() {
     }
     if (inv.status !== '在庫') { shipScanFail(`「${code}」はステータス「${inv.status || '-'}」のため割当できません（割当できるのは「在庫」のみ）。`); return; }
 
+    await invApplyPartFix(inv);
     // 在庫の鳥獣種を特定（inventory.species が無い旧データは個体台帳から補完）
     let invSpecies = inv.species || '';
     if (!invSpecies && inv.individual_id) {
@@ -6019,6 +6023,7 @@ async function handleShippingScan() {
     // 数字キーで読んだときも、人が照合できるように識別コードで出す
     const shown = inv.ident_code || code;
     shipScanShowResult(true, `割当完了: <strong>${shown}</strong>（${invPart || '-'} ${w ? w.toFixed(2) + 'kg' : '重量不明'}） → 注文 <strong>${orderLabel}</strong> / 商品行「${target.part_name || '-'}」`
+      + (inv._labelPart ? `<br>⚠ ラベルは「${inv._labelPart}」ですが、正しい部位は「${invPart}」です。お客さんに渡す前にラベルを貼り替えてください` : '')
       + (res.remaining > 0 ? `<br>残り <strong>${res.remaining.toFixed(2)}kg</strong> — 続けて同じ部位のパックを読み取ってください` : ''));
     playFeedbackSound(true);
     toast(`割当完了: ${shown} → 注文 ${orderLabel}「${target.part_name || '-'}」`);
@@ -6393,6 +6398,7 @@ let pmUsedIdents = new Set();
 let pmUsedIdentsFor = null;
 let pmOperatorName = '';
 let pmBoneIn = false;
+let pmBoneUsedPartId = null;   // 骨付き ON で最後に登録した部位（別の部位を選んだら OFF に戻すため）
 let pmGrade = '並';
 let pmRetail = false;
 let pmScaleBuffer = '';
@@ -6641,6 +6647,7 @@ async function pmResumeSession(op) {
 // ── 骨付き・ランクUI更新 ──
 function pmToggleBone() {
   pmBoneIn = !pmBoneIn;
+  pmBoneUsedPartId = null;
   const btn = document.getElementById('pmBoneBtn');
   if (pmBoneIn) { btn.textContent = '🦴 骨付き: ON'; btn.classList.add('bone-on'); }
   else { btn.textContent = '🦴 骨付き: OFF'; btn.classList.remove('bone-on'); }
@@ -6798,6 +6805,32 @@ function normIdent(raw) {
    旧ラベル（識別コードを直接印字したもの）や手入力にも従来どおり対応する。
    ※ 正規化済みの文字列ではなく、読み取ったそのままの値を渡すこと。
       先に normIdent を通すと数字キーが 'TGC-08-10000992' になり引けなくなる。 */
+/* ラベルの部位の訂正（2026-12-07 沖「この日の精肉が『骨付き』が入ったままだった。出荷するときに訂正するようにして」）
+   精肉の画面で「骨付き」を付けたまま次のパックを登録してしまい、ラベルと在庫の部位名に「骨付き」が残った
+   （TGC-08-T478 の骨付きロースのあと 12パック）。在庫の行（元データ）は書き換えず、app_settings の
+   inventory_part_corrections＝{list:[{inventory_id, ident_code, from, to, reason}]} に正しい部位名を持つ。
+   出荷で読み取ったとき（注文なし出荷・注文への割当）に、部位名を正しい名前に置き換える（単価・明細・部位の照合も正しい名前で）。
+   訂正リストを読めないときは黙らず知らせ、ラベルのままにする。 */
+let invPartFixCache = { at: 0, list: [] };
+async function invPartFixes() {
+  if (Date.now() - invPartFixCache.at < 60000) return invPartFixCache.list;
+  const r = await sb('GET', 'app_settings', null, '?key=eq.inventory_part_corrections&select=value');
+  const v = r && r[0] ? r[0].value : null;
+  const o = typeof v === 'string' ? JSON.parse(v) : v;
+  invPartFixCache = { at: Date.now(), list: o && Array.isArray(o.list) ? o.list : [] };
+  return invPartFixCache.list;
+}
+async function invApplyPartFix(inv) {
+  if (!inv || !inv.id) return null;
+  let list;
+  try { list = await invPartFixes(); }
+  catch (e) { toast('部位の訂正リストを読めませんでした。ラベルの部位のまま扱います（' + sbSafeMsg(e) + '）', 'error'); return null; }
+  const f = list.find(x => String(x.inventory_id) === String(inv.id));
+  if (!f || !f.to || (f.from && inv.part_name !== f.from)) return null;
+  inv._labelPart = inv.part_name;
+  inv.part_name = f.to;
+  return f;
+}
 function invScanFilter(raw) {
   const c = identCandidates(raw);
   if (!c.length) return 'ident_code=eq.';
@@ -7071,6 +7104,7 @@ function pmBuildPlan(weight_kg) {
   const baseName = pmSelectedPart.part_name;
   const seq = pmCompletedParts.filter(c => c.part_name.includes(baseName)).length + 1;
   const identCode = pmNextIdent(pmSelectedPart.barcode_num);
+  if (pmBoneIn && pmSelectedPart) pmBoneUsedPartId = pmSelectedPart.id;
   const fullPartName = (pmBoneIn ? '骨付き ' : '') + baseName
     + (pmGrade !== '並' ? ' [' + pmGrade + ']' : '') + (pmRetail ? ' [小売]' : '');
   return {
@@ -7139,6 +7173,16 @@ function pmRenderParts() {
 function pmSelectPart(partId) {
   const part = PM_PARTS.find(p => p.id === partId);
   if (!part) return;
+  // 骨付きで1パック登録したあと別の部位を選んだら「骨付き」は OFF に戻す（2026-12-07 沖。12/4 に骨付きロースのあと
+  // ON のまま12パックを登録し、ラベル・在庫・出荷の単価が「骨付き」になった）。同じ部位を続けて量るとき（骨付きモモを2本など）と、
+  // 部位を選ぶ前に ON にしたとき（まだ骨付きで登録していない）は ON のまま。
+  if (pmBoneIn && pmBoneUsedPartId && pmBoneUsedPartId !== part.id) {
+    pmBoneUsedPartId = null;
+    pmBoneIn = false;
+    const bb = document.getElementById('pmBoneBtn');
+    if (bb) { bb.textContent = '🦴 骨付き: OFF'; bb.classList.remove('bone-on'); }
+    toast('部位を替えたので「骨付き」を OFF に戻しました（骨付きなら押し直してください）');
+  }
   pmSelectedPart = part;
 
   // Retail preset auto-fill
