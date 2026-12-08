@@ -375,13 +375,21 @@ async function saveForm() {
   if (formType === 'ラベル') return labelOnlyPrint();
   const date = document.getElementById('f-date').value;
   const staff = storeMode ? window.__storeStaff : document.getElementById('f-staff').value;
-  const note = document.getElementById('f-note').value.trim() || null;
+  let note = document.getElementById('f-note').value.trim() || null;
   if (!staff) { toast('担当者を選択してください'); return; }
   if (formType === '訂正' && !note) { toast('訂正の理由を入力してください（履歴に残るため必須です）'); return; }
   const rows = [...document.querySelectorAll('.f-qty')].map(el => ({ pid: el.dataset.pid, qty: parseInt(el.value) || 0 }))
     .filter(r => formType === '訂正' ? r.qty !== 0 : r.qty > 0);
   if (!rows.length) { toast('数量を入力してください'); return; }
   const byId = {}; products.forEach(p => byId[p.id] = p);
+  // ペットフード（ジャーキー）を完成で記録するときは、帳簿に要る原材料の重さを聞いてメモに残す（2026-12-08）
+  if (formType === '完成' && rows.some(r => /ジャーキー/.test(byId[r.pid].name)) && !/原料|原材料/.test(note || '')) {
+    const kg = prompt('ジャーキーの原料（イノシシ肉）の重さを入れてください（kg・ペットフードの帳簿に載ります）', '');
+    if (kg === null) return;
+    const v = parseFloat(String(kg).replace(/[^\d.]/g, ''));
+    if (!(v > 0)) { toast('原料の重さ（kg）を数字で入れてください'); return; }
+    note = ['原料 イノシシ肉 ' + v + 'kg', note].filter(Boolean).join(' / ');
+  }
   // 納品: センター在庫が足りないとき、袋をスキャンした分は「実物がある」ので差分を棚卸調整で足してから納品する。
   // スキャンしていない分は従来どおり止める（精肉・加工で在庫に足し忘れた分が、ここで初めて分かることが多い）
   const shortAdds = [];
