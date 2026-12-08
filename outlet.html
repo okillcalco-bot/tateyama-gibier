@@ -549,7 +549,11 @@ function scanBump(pid, label, code, invId) {
 function scanNg(text) { scanLog.push({ ok: false, text }); scanBeep(false); scanRender(); }
 // 1本読んだ（スキャナ・カメラ・手入力の共通口）
 async function scanHandle(raw) {
-  const code = String(raw || '').trim().replace(/\s+/g, '');
+  let code = String(raw || '').trim().replace(/\s+/g, '');
+  // 小売パックのラベルは、バーコード＝商品のJAN、QR＝袋ごとの番号（物語ページのURL ?c=8桁）。
+  // QRが読めるハンディスキャナはURLをそのまま打ち込むので、8桁を取り出して袋として扱う
+  const qr = code.match(/[?&]c=(\d{8})(?:&|$)/i);
+  if (qr) code = qr[1];
   if (!code) return;
   try {
     await productCodesLoad();
