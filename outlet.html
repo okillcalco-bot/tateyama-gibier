@@ -6,6 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="納品">
 <title>道の駅 納品・店頭在庫 | 館山ジビエセンター</title>
+<script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
 <style>
 :root {
   --bg: #f5f6f2; --surface: #ffffff; --surface2: #eff1ea;
@@ -37,6 +38,17 @@ input, select { width: 100%; padding: 11px; border: 1px solid var(--border); bor
 .qtyrow { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px dashed var(--border); }
 .qtyrow span { flex: 1; font-size: 13.5px; }
 .qtyrow small { color: var(--text3); }
+/* スキャンで納品（2026-12-08） */
+#scan-panel { display: none; border: 2px solid var(--gold); border-radius: var(--radius); padding: 10px; margin: 8px 0 4px; background: rgba(200,164,90,.07); }
+#scan-panel .hint { font-size: 12px; color: var(--text2); line-height: 1.7; margin-bottom: 6px; }
+#scan-video { width: 100%; max-height: 240px; background: #000; border-radius: 8px; display: none; margin-top: 8px; }
+#scan-list { margin-top: 8px; font-size: 13px; }
+#scan-list .ok { color: var(--green); }
+#scan-list .ng { color: var(--red); font-weight: 700; }
+#scan-total { font-weight: 700; color: var(--gold); margin-top: 4px; font-size: 14px; }
+.qtyrow.hit { background: rgba(61,122,52,.10); }
+#f-print-row { display: none; font-size: 14px; color: var(--text); font-weight: 600; }
+#f-print-row input { width: auto; margin-right: 6px; transform: scale(1.3); }
 .qtyrow input { width: 78px; text-align: right; font-size: 18px; padding: 8px; }
 #form-area { display: none; }
 .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: #23271c; color: #fff; padding: 12px 20px; border-radius: 10px; font-size: 14px; z-index: 99; max-width: 92vw; }
@@ -76,6 +88,7 @@ input, select { width: 100%; padding: 11px; border: 1px solid var(--border); bor
       <button class="bigbtn b1" id="btn-nohin" onclick="openForm('納品')">🚚 納品を記録</button>
       <button class="bigbtn b1" id="btn-kansei" style="display:none;" onclick="openForm('完成')">🏭 完成を記録</button>
       <button class="bigbtn b2" id="btn-hanbai" onclick="openForm('店頭販売')">🧾 販売報告</button>
+      <button class="bigbtn b2" id="btn-label" style="display:none;" onclick="openForm('ラベル')">🏷 ラベルだけ印刷</button>
     </div>
     <div class="btnrow" id="btnrow2">
       <button class="bigbtn b2" id="btn-kigen" onclick="openForm('期限切れ')" style="color:var(--red);border-color:var(--red);">🗑 期限切れ・廃棄</button>
@@ -86,11 +99,23 @@ input, select { width: 100%; padding: 11px; border: 1px solid var(--border); bor
       <h2 id="form-title"></h2>
       <label>日付</label><input type="date" id="f-date">
       <label>担当者</label><select id="f-staff"><option value="">選択...</option></select>
+      <div id="scan-panel">
+        <div class="hint">📦 <strong>袋のバーコードを読むと、下の数が自動で増えます。</strong><br>
+          ハンディスキャナはこの欄を押してから読む（読み溜めた分は帰ってから接続すると、まとめて入ります）。スマホは「📷 カメラで読む」。</div>
+        <input type="text" id="scan-in" inputmode="numeric" autocomplete="off" placeholder="ここを押してスキャン（手入力＋Enterも可）">
+        <div class="btnrow" style="margin:8px 0 0;">
+          <button type="button" class="bigbtn b2" id="scan-cam-btn" onclick="scanCamToggle()">📷 カメラで読む</button>
+        </div>
+        <video id="scan-video" playsinline muted></video>
+        <div id="scan-list"></div>
+        <div id="scan-total"></div>
+      </div>
       <label id="f-qty-label">数量（商品ごと）</label>
       <div id="f-products"></div>
+      <label id="f-print-row"><input type="checkbox" id="f-print" checked>バーコードラベルも印刷する（袋に貼る・納品のときに読めます）</label>
       <label id="f-note-label">メモ（任意）</label><input type="text" id="f-note" placeholder="例: 週末分">
       <div class="btnrow" style="margin-top:12px;">
-        <button class="bigbtn b2" onclick="document.getElementById('form-area').style.display='none'">キャンセル</button>
+        <button class="bigbtn b2" onclick="closeForm()">キャンセル</button>
         <button class="bigbtn b1" id="f-save" onclick="saveForm()">記録する</button>
       </div>
     </div>
@@ -227,7 +252,7 @@ async function loadSalesSummary() {
 }
 
 async function pick(name) {
-  current = name; document.getElementById('form-area').style.display = 'none';
+  current = name; closeForm();
   document.getElementById('history-card').style.display = 'none';
   // 先に表示すると、店舗リンクでは使えないボタンが読み込み中だけ見えてしまう。描画してから出す
   try { await load(); } catch (e) { toast('読み込みエラー'); return; }
@@ -248,6 +273,7 @@ function renderOutlet() {
   document.getElementById('btn-kansei').style.display = isCenter ? 'block' : 'none';
   document.getElementById('btn-hanbai').style.display = isCenter ? 'none' : 'block';
   document.getElementById('btnrow2').style.display = isCenter ? 'none' : 'flex';
+  document.getElementById('btn-label').style.display = (isCenter && !storeMode) ? 'block' : 'none';
   // 在庫表
   document.getElementById('center-col').style.display = storeMode ? 'none' : '';
   document.getElementById('stock-col-label').textContent = isCenter ? 'センター在庫' : '店頭';
@@ -303,11 +329,13 @@ async function openForm(type) {
     : type === '完成' ? '🏭 完成品をセンター在庫に追加'
     : type === '期限切れ' ? `🗑 ${current} の期限切れ・廃棄`
     : type === '訂正' ? `✏️ ${current} の訂正（間違った報告の修正）`
+    : type === 'ラベル' ? '🏷 バーコードラベルを印刷（在庫の数は変わりません）'
     : `🧾 ${current === '__center__' ? 'センター' : current} の販売報告`;
   document.getElementById('f-qty-label').textContent =
     type === '納品' ? '納品する数量' : type === '完成' ? 'できた数量'
     : type === '期限切れ' ? '廃棄した数量'
     : type === '訂正' ? '増減（＋で在庫を戻す／−でさらに減らす）'
+    : type === 'ラベル' ? '印刷する枚数'
     : '売れた数量';
   // 端末の日付（日本時間）。toISOString() はUTCなので朝9時前だと前日になっていた
   { const d = new Date(); document.getElementById('f-date').value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
@@ -319,6 +347,12 @@ async function openForm(type) {
   document.getElementById('f-note').placeholder = type === '訂正' ? '例: うま辛120g×2 → 250g×2 の入力ミス' : '例: 週末分';
   document.getElementById('f-note').value = '';
   document.getElementById('form-area').style.display = 'block';
+  // スキャン欄は納品のときだけ。ラベル印刷の選択は完成のときだけ
+  scanReset();
+  document.getElementById('scan-panel').style.display = type === '納品' ? 'block' : 'none';
+  document.getElementById('f-print-row').style.display = type === '完成' ? 'block' : 'none';
+  document.getElementById('f-print').checked = true;
+  document.getElementById('f-save').textContent = type === 'ラベル' ? '🖨 印刷する' : '記録する';
   document.getElementById('f-staff').style.display = storeMode ? 'none' : '';
   const staffLabel = [...document.querySelectorAll('#form-area label')].find(l => l.textContent === '担当者');
   if (staffLabel) staffLabel.style.display = storeMode ? 'none' : '';
@@ -330,9 +364,15 @@ async function openForm(type) {
     } catch (e) {}
   }
   document.getElementById('form-area').scrollIntoView({ behavior: 'smooth' });
+  if (type === '納品') { productCodesLoad(); setTimeout(() => { try { document.getElementById('scan-in').focus(); } catch (e) {} }, 300); }
+}
+function closeForm() {
+  scanCamStop();
+  const f = document.getElementById('form-area'); if (f) f.style.display = 'none';
 }
 
 async function saveForm() {
+  if (formType === 'ラベル') return labelOnlyPrint();
   const date = document.getElementById('f-date').value;
   const staff = storeMode ? window.__storeStaff : document.getElementById('f-staff').value;
   const note = document.getElementById('f-note').value.trim() || null;
@@ -342,20 +382,39 @@ async function saveForm() {
     .filter(r => formType === '訂正' ? r.qty !== 0 : r.qty > 0);
   if (!rows.length) { toast('数量を入力してください'); return; }
   const byId = {}; products.forEach(p => byId[p.id] = p);
+  // 納品: センター在庫が足りないとき、袋をスキャンした分は「実物がある」ので差分を棚卸調整で足してから納品する。
+  // スキャンしていない分は従来どおり止める（精肉・加工で在庫に足し忘れた分が、ここで初めて分かることが多い）
+  const shortAdds = [];
   if (formType === '納品') {
-    for (const r of rows) if ((byId[r.pid].stock_qty || 0) < r.qty) { toast(`「${byId[r.pid].name}」のセンター在庫が足りません`); return; }
+    for (const r of rows) {
+      const have = byId[r.pid].stock_qty || 0;
+      if (have >= r.qty) continue;
+      const scanned = scanCountOf(r.pid);
+      if (scanned > 0 && have + scanned >= r.qty) shortAdds.push({ pid: r.pid, add: r.qty - have, have });
+      else { toast(`「${byId[r.pid].name}」のセンター在庫が足りません（記録 ${have}・納品 ${r.qty}）。袋をスキャンすると実物の数で足せます`); return; }
+    }
+    const under = scanPacksUnderCounted(rows);
+    if (under.length && !confirm('スキャンした袋の数より、納品する数が少ない商品があります。\n\n' + under.join('\n') + '\n\nこのまま記録しますか？')) return;
   }
   const typeLabel = MOVE_LABEL[formType] || formType;
   const place = current === '__center__' ? 'センター' : current;
   const fmtQty = q => (formType === '訂正' && q > 0 ? '+' : '') + q;
-  if (!confirm(`${place} / ${date}\n` + rows.map(r => `・${byId[r.pid].name} × ${fmtQty(r.qty)}`).join('\n') + `${note ? '\n理由・メモ: ' + note : ''}\n\nこの内容で${typeLabel}を記録しますか？`)) return;
+  const shortMsg = shortAdds.length ? '\n\n⚠ センター在庫の記録が実物より少ないので、スキャンした分を先に足します:\n' + shortAdds.map(a => `・${byId[a.pid].name} 記録 ${a.have} → +${a.add}`).join('\n') : '';
+  const packMsg = scanPacks.length ? `\n（スキャンした袋 ${scanPacks.length}袋は在庫表でも出荷済にします）` : '';
+  if (!confirm(`${place} / ${date}\n` + rows.map(r => `・${byId[r.pid].name} × ${fmtQty(r.qty)}`).join('\n') + `${note ? '\n理由・メモ: ' + note : ''}${shortMsg}${packMsg}\n\nこの内容で${typeLabel}を記録しますか？`)) return;
   const btn = document.getElementById('f-save'); btn.disabled = true;
   const baseFails = [];   // BASE（ネットショップ）の在庫数を合わせられなかった商品
   try {
+    for (const a of shortAdds) {
+      await sb('POST', 'product_movements', { product_id: a.pid, product_name: byId[a.pid].name, movement_type: '棚卸調整', qty: a.add,
+        staff_name: staff, note: `スキャン納品で実物を確認（センター在庫の記録 ${a.have} が不足・完成の記録漏れ）`, created_at: date + 'T11:59:00+09:00' });
+      byId[a.pid].stock_qty = (byId[a.pid].stock_qty || 0) + a.add;
+    }
+    const scanNote = pid => { const c = scanPacks.filter(x => x.pid === pid).map(x => x.code); return c.length ? 'スキャン: ' + c.join(',') : null; };
     await sb('POST', 'product_movements', rows.map(r => ({
       product_id: r.pid, product_name: byId[r.pid].name, movement_type: formType, qty: r.qty,
       staff_name: staff, destination: (formType === '完成' || current === '__center__') ? null : current,
-      note: note, created_at: date + 'T12:00:00+09:00'
+      note: [note, formType === '納品' ? scanNote(r.pid) : null].filter(Boolean).join(' / ') || null, created_at: date + 'T12:00:00+09:00'
     })));
     if (formType === '納品' || formType === '完成') {
       for (const r of rows) {
@@ -369,11 +428,260 @@ async function saveForm() {
       }
     }
     if (baseFails.length) baseFailShow(baseFails);
+    // スキャンした袋（在庫表の行）を出荷済にする。失敗は黙らない
+    if (formType === '納品') {
+      const invIds = scanPacks.filter(x => x.invId).map(x => x.invId);
+      if (invIds.length) {
+        try {
+          await sb('PATCH', 'inventory', { status: '出荷済', updated_at: new Date().toISOString() }, `?id=in.(${invIds.join(',')})&status=eq.在庫`);
+        } catch (e) { alert('納品は記録しましたが、在庫表の袋（' + invIds.length + '袋）を出荷済にできませんでした。管理者に連絡してください。\n' + String(e.message || e).slice(0, 120)); }
+      }
+    }
+    if (formType === '完成' && document.getElementById('f-print').checked) {
+      try { await skuLabelsPrint(rows.map(r => ({ product: byId[r.pid], n: r.qty }))); }
+      catch (e) { alert('完成は記録しましたが、ラベルを印刷できませんでした: ' + (e.message || e)); }
+    }
     toast(`${typeLabel} ${rows.length}品目を記録しました`);
-    document.getElementById('form-area').style.display = 'none';
+    closeForm();
     load();
   } catch (e) { toast('記録に失敗しました'); }
   btn.disabled = false;
+}
+
+/* ══ スキャンで納品・商品バーコード（2026-12-08 沖「納品の記録がしづらいから忘れがち・機械に頼りたい」） ══
+   読めるバーコードは2種類:
+   ① 加工処理で作った袋のラベル（8桁 1000xxxx = 在庫表 inventory.scan_code）。部位名と重さから小売の商品に対応付け、
+      その袋は在庫表でも出荷済にする（以前は道の駅へ持って行っても在庫表では「在庫」のまま残っていた）。
+   ② 商品ごとのバーコード（8桁 9000xxxx）。味付け肉・味付けミンチ・ジャーキーなど袋ごとの番号が無いもの用。
+      番号は app_settings の product_barcodes＝{map:{products.id: '9000xxxx'}} に持つ（DBの列は増やさない）。
+      「🏭 完成を記録」でラベルも印刷できる。
+   ハンディスキャナはキーボードとして入力されるので、入力欄にEnter区切りで入れば読み溜め（帰社後の一括送信）でも同じに動く。 */
+const SKU_CODE_BASE = 90000000;
+let productCodes = null;          // { products.id: '9000xxxx' }
+let scanMapCache = null;          // { '部位名|グラム': products.id }（自動で決められなかった組合せの覚え書き）
+let scanPacks = [];               // [{ code, pid, invId, label }]
+let scanLog = [];                 // 表示用 [{ ok, text }]
+async function settingGet(key) {
+  const r = await sb('GET', 'app_settings', null, `?key=eq.${key}&select=value`);
+  return r.length ? (r[0].value || {}) : null;
+}
+async function settingPut(key, value) {
+  const upd = await sb('PATCH', 'app_settings', { value, updated_at: new Date().toISOString() }, `?key=eq.${key}`);
+  if (!upd.length) await sb('POST', 'app_settings', { key, value });
+}
+async function productCodesLoad(force) {
+  if (productCodes && !force) return productCodes;
+  const v = await settingGet('product_barcodes');
+  productCodes = (v && v.map) || {};
+  return productCodes;
+}
+// 番号の無い商品に、空いている次の番号を付けて保存する（ラベル印刷の前に呼ぶ）
+async function productCodeEnsure(list) {
+  await productCodesLoad(true);
+  const missing = list.filter(p => !productCodes[p.id]);
+  if (!missing.length) return;
+  let max = Math.max(SKU_CODE_BASE, ...Object.values(productCodes).map(Number).filter(n => n >= SKU_CODE_BASE));
+  missing.forEach(p => { productCodes[p.id] = String(++max); });
+  await settingPut('product_barcodes', { map: productCodes });
+}
+function productByCode(code) {
+  if (!productCodes) return null;
+  const id = Object.keys(productCodes).find(k => productCodes[k] === code);
+  return id ? products.find(p => String(p.id) === String(id)) || null : null;
+}
+// 袋（在庫表の行）→ 小売の商品。厚み（2mm等）とグラムが商品名に入っているものを探す
+function packToProductAuto(inv) {
+  const name = String(inv.process_type || inv.part_name || '');
+  const g = Math.round((parseFloat(inv.weight_kg != null ? inv.weight_kg : inv.weight) || 0) * 1000);
+  if (!g) return null;
+  const mm = (name.match(/(\d+(?:\.\d+)?)\s*mm/) || [])[1];
+  const cands = products.filter(p => p.name.includes(g + 'g'));
+  let hit = [];
+  if (mm) hit = cands.filter(p => p.name.includes(mm + 'mm'));
+  else if (/ミンチ/.test(name)) hit = cands.filter(p => /ミンチ/.test(p.name) && !/味付け/.test(p.name));
+  return hit.length === 1 ? hit[0] : null;
+}
+function scanCountOf(pid) { return scanPacks.filter(x => String(x.pid) === String(pid)).length; }
+function scanPacksUnderCounted(rows) {
+  const out = [];
+  const pids = [...new Set(scanPacks.map(x => String(x.pid)))];
+  pids.forEach(pid => {
+    const r = rows.find(x => String(x.pid) === pid);
+    const n = scanCountOf(pid);
+    if (!r || r.qty < n) out.push(`・${(products.find(p => String(p.id) === pid) || {}).name || '?'}: スキャン ${n}袋 / 納品 ${r ? r.qty : 0}`);
+  });
+  return out;
+}
+function scanReset() {
+  scanPacks = []; scanLog = [];
+  const i = document.getElementById('scan-in'); if (i) i.value = '';
+  scanRender();
+}
+function scanRender() {
+  const el = document.getElementById('scan-list'); if (!el) return;
+  el.innerHTML = scanLog.slice(-8).reverse().map(l => `<div class="${l.ok ? 'ok' : 'ng'}">${l.ok ? '✓' : '⚠'} ${esc(l.text)}</div>`).join('');
+  const t = document.getElementById('scan-total');
+  if (t) t.textContent = scanPacks.length ? `読んだ袋: ${scanPacks.length}袋` : '';
+}
+function scanBeep(ok) {
+  try {
+    const ac = scanBeep.ac || (scanBeep.ac = new (window.AudioContext || window.webkitAudioContext)());
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.frequency.value = ok ? 1320 : 260; g.gain.value = 0.15;
+    o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + (ok ? 0.08 : 0.35));
+  } catch (e) {}
+  try { if (navigator.vibrate) navigator.vibrate(ok ? 40 : [80, 60, 80]); } catch (e) {}
+}
+function scanBump(pid, label, code, invId) {
+  const input = document.querySelector(`.f-qty[data-pid="${pid}"]`);
+  if (!input) { scanLog.push({ ok: false, text: `${code}: この商品は納品の一覧にありません` }); scanBeep(false); scanRender(); return; }
+  input.value = (parseInt(input.value) || 0) + 1;
+  const row = input.closest('.qtyrow'); if (row) { row.classList.add('hit'); }
+  scanPacks.push({ code, pid, invId: invId || null, label });
+  scanLog.push({ ok: true, text: `${label}（${code}）→ ${input.value}` });
+  scanBeep(true); scanRender();
+}
+function scanNg(text) { scanLog.push({ ok: false, text }); scanBeep(false); scanRender(); }
+// 1本読んだ（スキャナ・カメラ・手入力の共通口）
+async function scanHandle(raw) {
+  const code = String(raw || '').trim().replace(/\s+/g, '');
+  if (!code) return;
+  if (!/^9\d{7}$/.test(code) && scanPacks.some(x => x.code === code)) { scanNg(`${code}: この袋はもう読みました（二重読み）`); return; }
+  try {
+    await productCodesLoad();
+    const sku = productByCode(code);
+    if (sku) { scanBump(sku.id, sku.name, code, null); return; }
+    if (/^9\d{7}$/.test(code)) { scanNg(`${code}: 商品バーコードの番号が見つかりません（ラベルを刷り直してください）`); return; }
+    const rows = await sb('GET', 'inventory', null, `?scan_code=eq.${encodeURIComponent(code)}&deleted_at=is.null&select=id,ident_code,scan_code,status,part_name,process_type,weight,weight_kg,tier`);
+    if (!rows.length) { scanNg(`${code}: 在庫表にない番号です`); return; }
+    const inv = rows[0];
+    const desc = `${inv.process_type || inv.part_name || ''} ${(parseFloat(inv.weight_kg != null ? inv.weight_kg : inv.weight) || 0).toFixed(3)}kg`;
+    if (inv.status !== '在庫') {
+      if (!confirm(`${code}（${desc}）は在庫表で「${inv.status}」になっています。\n実物が手元にあるなら、今回の納品に含めますか？`)) { scanNg(`${code}: 「${inv.status}」の袋なので数えませんでした`); return; }
+    }
+    let p = packToProductAuto(inv);
+    if (!p) {
+      if (!scanMapCache) { const v = await settingGet('outlet_scan_map'); scanMapCache = (v && v.map) || {}; }
+      const key = `${inv.process_type || inv.part_name}|${Math.round((parseFloat(inv.weight_kg != null ? inv.weight_kg : inv.weight) || 0) * 1000)}`;
+      p = products.find(x => String(x.id) === String(scanMapCache[key])) || null;
+      if (!p) {
+        const menu = products.map((x, i) => `${i + 1}. ${x.name}`).join('\n');
+        const ans = prompt(`${desc}（${code}）はどの商品として納品しますか？番号を入れてください（次からは自動で決まります）。\n道の駅用でない袋なら空欄でキャンセル。\n\n${menu}`);
+        const idx = parseInt(ans) - 1;
+        if (!(idx >= 0 && products[idx])) { scanNg(`${code}（${desc}）: 商品を選ばなかったので数えませんでした`); return; }
+        p = products[idx];
+        scanMapCache[key] = p.id;
+        try { await settingPut('outlet_scan_map', { map: scanMapCache }); }
+        catch (e) { toast('対応の覚え書きを保存できませんでした（今回の納品はそのまま続けられます）'); }
+      }
+    }
+    if (inv.status !== '在庫') { scanPacks.push({ code, pid: p.id, invId: null, label: desc }); const input = document.querySelector(`.f-qty[data-pid="${p.id}"]`); if (input) input.value = (parseInt(input.value) || 0) + 1; scanLog.push({ ok: true, text: `${desc}（${code}）→ ${p.name}（在庫表は変えません）` }); scanBeep(true); scanRender(); return; }
+    scanBump(p.id, `${desc} → ${p.name}`, code, inv.id);
+  } catch (e) { scanNg(`${code}: 読み込みエラー（通信を確かめてください）`); }
+}
+// 入力欄: ハンディスキャナは数字＋Enterで入る。読み溜めの一括送信や貼り付けは改行・空白区切りで何本でも
+let scanQueue = Promise.resolve();
+function scanQueuePush(list) { list.forEach(c => { scanQueue = scanQueue.then(() => scanHandle(c)); }); }
+document.addEventListener('DOMContentLoaded', () => {
+  const inp = document.getElementById('scan-in');
+  if (!inp) return;
+  inp.addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); const v = inp.value; inp.value = ''; scanQueuePush(v.split(/[\s,]+/).filter(Boolean)); }
+  });
+  inp.addEventListener('paste', e => {
+    const t = (e.clipboardData || window.clipboardData).getData('text');
+    if (/[\s,]/.test(t.trim())) { e.preventDefault(); scanQueuePush(t.split(/[\s,]+/).filter(Boolean)); }
+  });
+});
+// カメラ読み取り（iPhoneでも動くように ZXing を使う。必要になったときだけ読み込む）
+let scanCam = null, scanCamLast = { code: '', at: 0 };
+function scanLoadZxing() {
+  if (window.ZXing) return Promise.resolve();
+  return new Promise((ok, ng) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';
+    s.onload = ok; s.onerror = () => ng(new Error('読み取り部品を読み込めませんでした'));
+    document.head.appendChild(s);
+  });
+}
+async function scanCamToggle() {
+  if (scanCam) { scanCamStop(); return; }
+  const btn = document.getElementById('scan-cam-btn'), v = document.getElementById('scan-video');
+  try {
+    btn.disabled = true; btn.textContent = '準備中...';
+    await scanLoadZxing();
+    const hints = new Map();
+    hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [ZXing.BarcodeFormat.CODE_128, ZXing.BarcodeFormat.EAN_13, ZXing.BarcodeFormat.QR_CODE]);
+    scanCam = new ZXing.BrowserMultiFormatReader(hints, 200);
+    v.style.display = 'block';
+    await scanCam.decodeFromConstraints({ video: { facingMode: 'environment' } }, v, (res) => {
+      if (!res) return;
+      let code = res.getText();
+      const m = code.match(/[?&/](?:s|c|code)=?(\d{8})\b/) || code.match(/\b(\d{8})\b/);   // ラベルのQR（物語ページのURL）でも番号を拾う
+      if (m && !/^\d{8}$/.test(code)) code = m[1];
+      const now = Date.now();
+      if (code === scanCamLast.code && now - scanCamLast.at < 2500) return;   // 同じ袋を写し続けても1回だけ
+      scanCamLast = { code, at: now };
+      scanQueuePush([code]);
+    });
+    btn.textContent = '⏹ カメラを止める';
+  } catch (e) {
+    scanCamStop();
+    alert('カメラを使えませんでした。' + (e && e.name === 'NotAllowedError' ? '\nブラウザの設定でカメラを許可してください。' : '\n' + (e.message || e)) + '\n番号を手で入れても納品できます。');
+  } finally { btn.disabled = false; }
+}
+function scanCamStop() {
+  try { if (scanCam) scanCam.reset(); } catch (e) {}
+  scanCam = null;
+  const v = document.getElementById('scan-video'); if (v) v.style.display = 'none';
+  const b = document.getElementById('scan-cam-btn'); if (b) b.textContent = '📷 カメラで読む';
+}
+// ── 商品バーコードのラベル（40×60mm・精肉ラベルと同じ用紙）──
+function skuLabelHtml(list) {
+  const body = list.map(({ product, n }) => {
+    const code = productCodes[product.id];
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    JsBarcode(svg, code, { format: 'CODE128', width: 2, height: 60, displayValue: false, margin: 0 });
+    const m = String(product.name).match(/^(.*?)\s*(\d+\s*g)$/);
+    const nm = m ? m[1] : product.name, amt = m ? m[2] : '';
+    const one = `<div class="lb"><div class="o">館山産　ジビエ</div><div class="p">${esc(nm)}</div>${amt ? `<div class="w">${esc(amt)}</div>` : ''}
+      <div class="sp"></div><div class="bc">${svg.outerHTML}</div><div class="bct">${esc(code)}</div><div class="mk">館山ジビエセンター</div></div>`;
+    return one.repeat(Math.max(0, n));
+  }).join('');
+  const css = `@page { size: 40mm 60mm; margin: 0; } * { box-sizing:border-box; margin:0; padding:0; }
+    .lb { width:40mm; height:60mm; font-family:'Meiryo','Yu Gothic',sans-serif; padding:3mm .5mm 3mm 4.5mm; display:flex; flex-direction:column; overflow:hidden; page-break-after:always; }
+    .o { font-size:8.5pt; font-weight:bold; border-bottom:.5pt solid #000; padding-bottom:.4mm; white-space:nowrap; }
+    .p { font-size:12pt; font-weight:bold; margin-top:1mm; line-height:1.25; }
+    .w { font-size:15pt; font-weight:bold; margin-top:.5mm; }
+    .sp { flex:1 1 auto; }
+    .bc { flex:0 0 14mm; display:flex; align-items:center; justify-content:center; }
+    .bc svg { display:block; width:34mm !important; height:13mm !important; shape-rendering:crispEdges; }
+    .bct { font-size:8pt; font-weight:bold; text-align:center; font-family:monospace; letter-spacing:.5px; }
+    .mk { font-size:5pt; color:#444; text-align:center; margin-top:.5mm; }`;
+  return `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>商品バーコード</title><style>${css}</style></head><body>${body}</body></html>`;
+}
+async function skuLabelsPrint(list) {
+  list = list.filter(x => x.product && x.n > 0);
+  if (!list.length) return;
+  if (typeof JsBarcode !== 'function') throw new Error('バーコードの部品を読み込めませんでした（通信を確かめてください）');
+  await productCodeEnsure(list.map(x => x.product));
+  const html = skuLabelHtml(list);
+  const iframe = document.createElement('iframe');
+  iframe.id = 'sku-label-frame';
+  iframe.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;border:none;opacity:0;';
+  document.body.appendChild(iframe);
+  const doc = iframe.contentDocument || iframe.contentWindow.document;
+  doc.open(); doc.write(html); doc.close();
+  iframe.contentWindow.focus();
+  iframe.contentWindow.print();
+  setTimeout(() => { try { iframe.remove(); } catch (_) {} }, 8000);
+}
+async function labelOnlyPrint() {
+  const byId = {}; products.forEach(p => byId[p.id] = p);
+  const list = [...document.querySelectorAll('.f-qty')].map(el => ({ product: byId[el.dataset.pid], n: parseInt(el.value) || 0 })).filter(x => x.n > 0);
+  if (!list.length) { toast('印刷する枚数を入れてください'); return; }
+  try { await skuLabelsPrint(list); toast(`ラベル ${list.reduce((a, x) => a + x.n, 0)}枚を印刷に送りました`); }
+  catch (e) { alert('ラベルを印刷できませんでした: ' + (e.message || e)); }
 }
 
 // ── 履歴（納品・販売・期限切れ・訂正を時系列で見る） ──
