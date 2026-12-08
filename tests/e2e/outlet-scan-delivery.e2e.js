@@ -198,7 +198,7 @@ const ZXJS = process.env.ZXING_JS || path.join(path.dirname(path.dirname(path.di
 
   // 10) 刷ったラベルのバーコードを、カメラ読み取りと同じ ZXing で読み戻す（2倍の解像度で撮って読む）
   if (fs.existsSync(ZXJS)) {
-    const zp = await ctx.newPage({ deviceScaleFactor: 2 });
+    const zctx = await browser.newContext({ deviceScaleFactor: 2 }); const zp = await zctx.newPage();   // 2倍≒ラベルプリンタ203dpi（newPage に渡しても効かないので context で指定）
     await zp.setContent(html.replace(/<html[^>]*>/, '<html>'));
     await zp.addScriptTag({ content: fs.readFileSync(ZXJS, 'utf8') });
     const shot = await zp.locator('.lb').nth(0).locator('.bc').screenshot();
