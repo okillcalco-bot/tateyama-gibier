@@ -646,7 +646,8 @@ function scanCamStop() {
 // ── 商品ラベル（40×60mm・精肉ラベルと同じ用紙）──
 // 表示の内容が登録されている商品（app_settings.product_labels）は、食品表示一式＋JANの1枚を刷る（2026-12-08）。
 // 登録が無い商品は、これまでどおり商品名とバーコードだけのラベル。
-//   product_labels = { maker:{name,addr,tel}, factory:{name,addr}, items:{ products.id: {title,kind,raw,amount?,months?|days?} } }
+//   product_labels = { maker:{name,addr,tel}, factory:{name,addr}, items:{ products.id: {title,kind,raw,amount?,months?|days?,storage?,note?,extra?:[[見出し,内容]]} } }
+//   extra はジャーキー（ペットフード）の「原産国」など、商品によって足す行
 //   本文は食品表示基準の最小の5.5pt（表示面積150cm²以下）。入りきらないときは刷らずに理由を出す（黙って欠けさせない）
 let productLabels = null;
 async function productLabelsLoad() {
@@ -689,6 +690,7 @@ function skuLabelHtml(list, labels, today) {
       one = `<div class="lb full" data-pid="${esc(product.id)}"><div class="t">${esc(it.title || nm)}</div><div class="tb">
         <div class="r"><b>名称</b> ${esc(it.kind || '')}</div>
         <div class="r"><b>原材料名</b> ${esc(it.raw || '')}</div>
+        ${(it.extra || []).map(([k, v]) => `<div class="r"><b>${esc(k)}</b> ${esc(v)}</div>`).join('')}
         <div class="r"><b>内容量</b> <span class="big">${esc(it.amount || amt)}</span>　<b class="nw">保存方法</b> <span class="nw">${esc(it.storage || '−18℃以下')}</span></div>
         <div class="r"><b>賞味期限</b> <span class="big">${labelExpiry(it, today)}</span></div>
         <div class="r"><b>製造者</b> ${esc([mk.name, mk.addr, mk.tel ? 'TEL' + mk.tel : ''].filter(Boolean).join(' '))}</div>

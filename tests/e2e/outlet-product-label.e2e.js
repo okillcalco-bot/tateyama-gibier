@@ -6,6 +6,7 @@
 //     3. 実寸40×60mmで描き、用紙からはみ出さず、文字・マーク・バーコードが重ならない。本文は5.5pt以上
 //     4. 刷ったJANを読み戻すと同じ13桁（EAN-13）
 //     5. 表示が登録されていない商品は、これまでどおり商品名＋バーコードのラベル
+//     7. 商品ごとに足す行（ジャーキーの「原産国」「成分」など）が刷られる
 //     6. 文字が多すぎて入りきらない商品は刷らずに、商品名つきで理由を出す
 const { chromium } = require('/opt/node22/lib/node_modules/playwright');
 const path = require('path');
@@ -29,7 +30,7 @@ const RAW = '猪肉（テスト県産）、玉ねぎ、まいたけ、しょう�
     product_barcodes: { map: { pa: J('901'), pb: J('902'), pd: J('903') } },
     product_labels: { maker: { name: 'テスト合同会社', addr: 'テスト県テスト市本町1-1', tel: '000-0000-0000' },
       factory: { name: 'テスト工房', addr: 'テスト県テスト市二丁目2-2' },
-      items: { pa: { title: 'テスト味付け肉（甘辛味）', kind: 'テスト味付け肉', raw: RAW, months: 6 },
+      items: { pa: { title: 'テスト味付け肉（甘辛味）', kind: 'テスト味付け肉', raw: RAW, months: 6, extra: [['原産国', 'テスト国']] },
                pd: { title: 'テスト長い表示', kind: 'テスト', raw: RAW.repeat(3), months: 6 } } } };
   await page.route('https://cdn.jsdelivr.net/**', rt => /jsbarcode/.test(rt.request().url()) && fs.existsSync(JSB)
     ? rt.fulfill({ contentType: 'application/javascript', body: fs.readFileSync(JSB, 'utf8') }) : rt.fulfill({ status: 404, body: '' }));
@@ -58,7 +59,7 @@ const RAW = '猪肉（テスト県産）、玉ねぎ、まいたけ、しょう�
   const html = (await page.evaluate(() => window.__printed))[0] || '';
   const fulls = (html.match(/class="lb full"/g) || []).length, simples = (html.match(/class="lb"/g) || []).length;
   ck('2) 表示つき1枚＋バーコードだけ1枚', fulls === 1 && simples === 1, `${fulls}/${simples}`);
-  ck('2) 名称・原材料・製造者・製造所・期限・JAN・識別マークが入る', ['テスト味付け肉（甘辛味）', '名称', '原材料名', 'りんごを含む', '製造者', 'テスト合同会社 テスト県テスト市本町1-1 TEL000-0000-0000', '製造所', 'テスト工房', '賞味期限', J('901'), 'プラ'].every(t => html.includes(t)), '');
+  ck('2) 名称・原材料・追加の行（原産国）・製造者・製造所・期限・JAN・識別マークが入る', ['テスト味付け肉（甘辛味）', '名称', '原材料名', 'りんごを含む', '製造者', 'テスト合同会社 テスト県テスト市本町1-1 TEL000-0000-0000', '製造所', 'テスト工房', '賞味期限', J('901'), 'プラ', '<b>原産国</b> テスト国'].every(t => html.includes(t)), '');
   ck('5) 表示の無い商品はバーコードだけのラベル', html.includes('テストスライス') && html.includes(J('902')), '');
   // 3) 実寸で測る・4) 読み戻し
   const zctx = await browser.newContext({ deviceScaleFactor: 2 }); const zp = await zctx.newPage();
