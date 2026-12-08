@@ -643,22 +643,62 @@ function scanCamStop() {
   const v = document.getElementById('scan-video'); if (v) v.style.display = 'none';
   const b = document.getElementById('scan-cam-btn'); if (b) b.textContent = '📷 カメラで読む';
 }
-// ── 商品バーコードのラベル（40×60mm・精肉ラベルと同じ用紙）──
-function skuLabelHtml(list) {
+// ── 商品ラベル（40×60mm・精肉ラベルと同じ用紙）──
+// 表示の内容が登録されている商品（app_settings.product_labels）は、食品表示一式＋JANの1枚を刷る（2026-12-08）。
+// 登録が無い商品は、これまでどおり商品名とバーコードだけのラベル。
+//   product_labels = { maker:{name,addr,tel}, factory:{name,addr}, items:{ products.id: {title,kind,raw,amount?,months?|days?} } }
+//   本文は食品表示基準の最小の5.5pt（表示面積150cm²以下）。入りきらないときは刷らずに理由を出す（黙って欠けさせない）
+let productLabels = null;
+async function productLabelsLoad() {
+  if (productLabels) return productLabels;
+  productLabels = (await settingGet('product_labels')) || {};
+  return productLabels;
+}
+function labelExpiry(item, base) {
+  const d = new Date(base || Date.now());
+  if (item.days) d.setDate(d.getDate() + item.days);
+  else {
+    const day = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + (item.months || 0));
+    d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));   // 8/31+6か月→2/28
+  }
+  return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`;
+}
+// プラスチック製容器包装の識別マーク（簡略。正式な版下が届いたら差し替える）
+const PLA_MARK_SVG = '<svg viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg"><g fill="none" stroke="#000" stroke-width="6"><path d="M12 22 V14 Q12 8 18 8 H44"/><path d="M48 38 V46 Q48 52 42 52 H16"/></g><path d="M40 1 L54 8 L40 15 Z"/><path d="M20 45 L6 52 L20 59 Z"/><text x="30" y="38" font-size="20" font-weight="bold" text-anchor="middle" font-family="sans-serif">プラ</text></svg>';
+function barcodeSvg(code, h) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  // 13桁はJAN（EAN-13）で刷る。道の駅のレジでも読める。8桁（自前の番号）はCODE128のまま
+  const isJan = /^\d{13}$/.test(code);
+  JsBarcode(svg, code, isJan ? { format: 'EAN13', width: 2, height: h || 70, displayValue: false, margin: 0, marginLeft: 24, marginRight: 16, flat: true }
+                             : { format: 'CODE128', width: 2, height: 60, displayValue: false, margin: 0 });
+  // JsBarcode のSVGには viewBox が無く、CSSで縮めると端が切れていた。viewBox を付けて全体を縮める
+  svg.setAttribute('viewBox', `0 0 ${parseFloat(svg.getAttribute('width'))} ${parseFloat(svg.getAttribute('height'))}`);
+  svg.setAttribute('preserveAspectRatio', 'none');
+  return svg.outerHTML;
+}
+function skuLabelHtml(list, labels, today) {
+  labels = labels || {};
+  const items = labels.items || {}, mk = labels.maker || {}, fc = labels.factory || {};
   const body = list.map(({ product, n }) => {
     const code = productCodes[product.id];
-    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    // 13桁はJAN（EAN-13）で刷る。道の駅のレジでも読める。8桁（自前の番号）はCODE128のまま
-    const isJan = /^\d{13}$/.test(code);
-    JsBarcode(svg, code, isJan ? { format: 'EAN13', width: 2, height: 70, displayValue: false, margin: 0, marginLeft: 24, marginRight: 16, flat: true }
-                               : { format: 'CODE128', width: 2, height: 60, displayValue: false, margin: 0 });
-    // JsBarcode のSVGには viewBox が無く、CSSで34mmに縮めると端が切れていた。viewBox を付けて全体を縮める
-    svg.setAttribute('viewBox', `0 0 ${parseFloat(svg.getAttribute('width'))} ${parseFloat(svg.getAttribute('height'))}`);
-    svg.setAttribute('preserveAspectRatio', 'none');
+    const it = items[product.id];
     const m = String(product.name).match(/^(.*?)\s*(\d+\s*g)$/);
     const nm = m ? m[1] : product.name, amt = m ? m[2] : '';
-    const one = `<div class="lb"><div class="o">館山産　ジビエ</div><div class="p">${esc(nm)}</div>${amt ? `<div class="w">${esc(amt)}</div>` : ''}
-      <div class="sp"></div><div class="bc">${svg.outerHTML}</div><div class="bct">${esc(code)}</div><div class="mk">館山ジビエセンター</div></div>`;
+    let one;
+    if (it) {
+      one = `<div class="lb full" data-pid="${esc(product.id)}"><div class="t">${esc(it.title || nm)}</div><div class="tb">
+        <div class="r"><b>名称</b> ${esc(it.kind || '')}</div>
+        <div class="r"><b>原材料名</b> ${esc(it.raw || '')}</div>
+        <div class="r"><b>内容量</b> <span class="big">${esc(it.amount || amt)}</span>　<b class="nw">保存方法</b> <span class="nw">${esc(it.storage || '−18℃以下')}</span></div>
+        <div class="r"><b>賞味期限</b> <span class="big">${labelExpiry(it, today)}</span></div>
+        <div class="r"><b>製造者</b> ${esc([mk.name, mk.addr, mk.tel ? 'TEL' + mk.tel : ''].filter(Boolean).join(' '))}</div>
+        ${fc.name || fc.addr ? `<div class="r"><b>製造所</b> ${esc([fc.name, fc.addr].filter(Boolean).join(' '))}</div>` : ''}</div>
+        <div class="note"><span>${esc(it.note || '中心まで十分加熱してください')}</span></div>
+        <div class="sp"></div><div class="foot"><div class="fb"><div class="bc">${barcodeSvg(code, 60)}</div><div class="bct">${esc(code)}</div></div><div class="pm">${PLA_MARK_SVG}</div></div></div>`;
+    } else {
+      one = `<div class="lb"><div class="o">館山産　ジビエ</div><div class="p">${esc(nm)}</div>${amt ? `<div class="w">${esc(amt)}</div>` : ''}
+        <div class="sp"></div><div class="bc">${barcodeSvg(code)}</div><div class="bct">${esc(code)}</div><div class="mk">館山ジビエセンター</div></div>`;
+    }
     return one.repeat(Math.max(0, n));
   }).join('');
   const css = `@page { size: 40mm 60mm; margin: 0; } * { box-sizing:border-box; margin:0; padding:0; }
@@ -670,21 +710,40 @@ function skuLabelHtml(list) {
     .bc { flex:0 0 17mm; display:flex; align-items:center; justify-content:center; }
     .bc svg { display:block; width:34mm !important; height:16mm !important; }
     .bct { font-size:8pt; font-weight:bold; text-align:center; font-family:monospace; letter-spacing:.5px; }
-    .mk { font-size:5pt; color:#444; text-align:center; margin-top:.5mm; }`;
-  return `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>商品バーコード</title><style>${css}</style></head><body>${body}</body></html>`;
+    .mk { font-size:5pt; color:#444; text-align:center; margin-top:.5mm; }
+    .lb.full { padding:1mm .5mm 1mm 4.5mm; }
+    .full .t { font-size:8pt; font-weight:bold; line-height:1.1; border-bottom:.5pt solid #000; padding-bottom:.4mm; }
+    .full .tb { margin-top:.5mm; border:.4pt solid #000; padding:.4mm .6mm; }
+    .full .r { font-size:5.5pt; line-height:1.22; }
+    .full .big { font-size:6.5pt; font-weight:bold; }
+    .full .nw { white-space:nowrap; }
+    .full .note { font-size:5.5pt; line-height:1.2; margin-top:.4mm; }
+    .full .foot { display:flex; align-items:flex-end; justify-content:space-between; gap:.6mm; }
+    .full .fb { flex:0 0 29mm; }
+    .full .pm svg { display:block; width:5.5mm; height:5.5mm; }
+    .full .bc { flex:none; height:8mm; }
+    .full .bc svg { width:29mm !important; height:8mm !important; }
+    .full .bct { font-size:6pt; }`;
+  return `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>商品ラベル</title><style>${css}</style></head><body>${body}</body></html>`;
 }
 async function skuLabelsPrint(list) {
   list = list.filter(x => x.product && x.n > 0);
   if (!list.length) return;
   if (typeof JsBarcode !== 'function') throw new Error('バーコードの部品を読み込めませんでした（通信を確かめてください）');
   await productCodeEnsure(list.map(x => x.product));
-  const html = skuLabelHtml(list);
+  let labels = {};
+  try { labels = await productLabelsLoad(); } catch (e) { throw new Error('商品の表示内容を読み込めませんでした（通信を確かめてください）'); }
+  const html = skuLabelHtml(list, labels);
   const iframe = document.createElement('iframe');
   iframe.id = 'sku-label-frame';
   iframe.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;border:none;opacity:0;';
   document.body.appendChild(iframe);
   const doc = iframe.contentDocument || iframe.contentWindow.document;
   doc.open(); doc.write(html); doc.close();
+  // 表示が40×60mmに入りきらない商品があれば刷らない（表示の欠けたラベルを出さない）
+  const over = [...new Set([...doc.querySelectorAll('.lb.full')].filter(l => l.scrollHeight > l.clientHeight + 1)
+    .map(l => (products.find(p => String(p.id) === l.dataset.pid) || {}).name || l.dataset.pid))];
+  if (over.length) { try { iframe.remove(); } catch (_) {} throw new Error('表示が40×60mmに入りきりません: ' + over.join('、') + '。原材料などの文字数を見直してください'); }
   iframe.contentWindow.focus();
   iframe.contentWindow.print();
   setTimeout(() => { try { iframe.remove(); } catch (_) {} }, 8000);
