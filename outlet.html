@@ -480,6 +480,11 @@ async function productCodeEnsure(list) {
   await productCodesLoad(true);
   const missing = list.filter(p => !productCodes[p.id]);
   if (!missing.length) return;
+  // JAN（GS1事業者コード 457020341 の13桁）を使い始めたら、自前の 9000xxxx は付けない。
+  // JANは勝手に採番しないので、一覧に無い商品はラベルを刷らずに止める（2026-12-08）
+  if (Object.values(productCodes).some(c => /^\d{13}$/.test(c))) {
+    throw new Error('JANコードが決まっていない商品があります: ' + missing.map(p => p.name).join('、') + '。JANコード一覧に追加してから刷ってください');
+  }
   let max = Math.max(SKU_CODE_BASE, ...Object.values(productCodes).map(Number).filter(n => n >= SKU_CODE_BASE));
   missing.forEach(p => { productCodes[p.id] = String(++max); });
   await settingPut('product_barcodes', { map: productCodes });
@@ -546,12 +551,14 @@ function scanNg(text) { scanLog.push({ ok: false, text }); scanBeep(false); scan
 async function scanHandle(raw) {
   const code = String(raw || '').trim().replace(/\s+/g, '');
   if (!code) return;
-  if (!/^9\d{7}$/.test(code) && scanPacks.some(x => x.code === code)) { scanNg(`${code}: この袋はもう読みました（二重読み）`); return; }
   try {
     await productCodesLoad();
+    // 商品バーコード（JAN・9000xxxx）は同じ番号を何回でも数える。二重読みを止めるのは袋ごとの番号だけ
     const sku = productByCode(code);
     if (sku) { scanBump(sku.id, sku.name, code, null); return; }
+    if (scanPacks.some(x => x.code === code)) { scanNg(`${code}: この袋はもう読みました（二重読み）`); return; }
     if (/^9\d{7}$/.test(code)) { scanNg(`${code}: 商品バーコードの番号が見つかりません（ラベルを刷り直してください）`); return; }
+    if (/^457020341\d{4}$/.test(code)) { scanNg(`${code}: 当センターのJANですが、どの商品か登録されていません（JANコード一覧を確かめてください）`); return; }
     const rows = await sb('GET', 'inventory', null, `?scan_code=eq.${encodeURIComponent(code)}&deleted_at=is.null&select=id,ident_code,scan_code,status,part_name,process_type,weight,weight_kg,tier`);
     if (!rows.length) { scanNg(`${code}: 在庫表にない番号です`); return; }
     const inv = rows[0];
@@ -641,7 +648,13 @@ function skuLabelHtml(list) {
   const body = list.map(({ product, n }) => {
     const code = productCodes[product.id];
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    JsBarcode(svg, code, { format: 'CODE128', width: 2, height: 60, displayValue: false, margin: 0 });
+    // 13桁はJAN（EAN-13）で刷る。道の駅のレジでも読める。8桁（自前の番号）はCODE128のまま
+    const isJan = /^\d{13}$/.test(code);
+    JsBarcode(svg, code, isJan ? { format: 'EAN13', width: 2, height: 70, displayValue: false, margin: 0, marginLeft: 24, marginRight: 16, flat: true }
+                               : { format: 'CODE128', width: 2, height: 60, displayValue: false, margin: 0 });
+    // JsBarcode のSVGには viewBox が無く、CSSで34mmに縮めると端が切れていた。viewBox を付けて全体を縮める
+    svg.setAttribute('viewBox', `0 0 ${parseFloat(svg.getAttribute('width'))} ${parseFloat(svg.getAttribute('height'))}`);
+    svg.setAttribute('preserveAspectRatio', 'none');
     const m = String(product.name).match(/^(.*?)\s*(\d+\s*g)$/);
     const nm = m ? m[1] : product.name, amt = m ? m[2] : '';
     const one = `<div class="lb"><div class="o">館山産　ジビエ</div><div class="p">${esc(nm)}</div>${amt ? `<div class="w">${esc(amt)}</div>` : ''}
@@ -654,8 +667,8 @@ function skuLabelHtml(list) {
     .p { font-size:12pt; font-weight:bold; margin-top:1mm; line-height:1.25; }
     .w { font-size:15pt; font-weight:bold; margin-top:.5mm; }
     .sp { flex:1 1 auto; }
-    .bc { flex:0 0 14mm; display:flex; align-items:center; justify-content:center; }
-    .bc svg { display:block; width:34mm !important; height:13mm !important; shape-rendering:crispEdges; }
+    .bc { flex:0 0 17mm; display:flex; align-items:center; justify-content:center; }
+    .bc svg { display:block; width:34mm !important; height:16mm !important; }
     .bct { font-size:8pt; font-weight:bold; text-align:center; font-family:monospace; letter-spacing:.5px; }
     .mk { font-size:5pt; color:#444; text-align:center; margin-top:.5mm; }`;
   return `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>商品バーコード</title><style>${css}</style></head><body>${body}</body></html>`;
