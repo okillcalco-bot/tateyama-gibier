@@ -4210,6 +4210,7 @@ async function shipDirectScan() {
   input.value = '';
   input.focus();
   if (!code) return;
+  if (janScanBlocked(raw)) return;
   try {
     const invs = await sb('GET', 'inventory', null, `?${invScanFilter(raw)}&deleted_at=is.null&select=id,ident_code,part_name,weight,species,individual_id,status,grade`);
     if (!invs.length) {
@@ -5936,6 +5937,7 @@ async function handleShippingScan() {
     maintainShippingScannerFocus();
     return;
   }
+  if (janScanBlocked(raw)) { input.value = ''; maintainShippingScannerFocus(); return; }
   if (!shipSelectedOrderId || !shipOrdersCache[shipSelectedOrderId]) {
     shipScanFail(`出庫先の注文が未選択です。注文一覧の「📌 この注文に割当」を押してから「${code}」を再スキャンしてください。`);
     input.value = '';
@@ -8045,6 +8047,63 @@ function pmUndoLast() {
 }
 
 // ── CODE128-B バーコードSVG生成（外部ライブラリ不要）──
+/* JAN（EAN-13）のバーコードSVG（2026-12-08）。小売パック（スライス・ミンチ・ブロック等）の加工ラベルは、
+   道の駅のレジで読めるよう商品のJANを刷る。袋ごとの番号はラベルのQR（物語ページURLの ?c=8桁）で持つ。
+   静穏帯は左11・右7モジュールをSVGの中に持たせる（CODE128と同じく、CSSで縮めても白が残るように）。 */
+function makeEan13SVG(code, barH) {
+  code = String(code || '');
+  if (!/^\d{13}$/.test(code)) return '';
+  barH = barH || 60;
+  const L = ['0001101','0011001','0010011','0111101','0100011','0110001','0101111','0111011','0110111','0001011'];
+  const G = ['0100111','0110011','0011011','0100001','0011101','0111001','0000101','0010001','0001001','0010111'];
+  const R = ['1110010','1100110','1101100','1000010','1011100','1001110','1010000','1000100','1001000','1110100'];
+  const PAR = ['LLLLLL','LLGLGG','LLGGLG','LLGGGL','LGLLGG','LGGLLG','LGGGLL','LGLGLG','LGLGGL','LGGLGL'];
+  const d = code.split('').map(Number), par = PAR[d[0]];
+  let bits = '101';
+  for (let i = 1; i <= 6; i++) bits += (par[i - 1] === 'L' ? L : G)[d[i]];
+  bits += '01010';
+  for (let i = 7; i <= 12; i++) bits += R[d[i]];
+  bits += '101';
+  const QL = 11, QR = 7, TW = bits.length + QL + QR;
+  let rects = '';
+  for (let i = 0; i < bits.length; ) {
+    if (bits[i] === '1') { let j = i + 1; while (j < bits.length && bits[j] === '1') j++;
+      rects += '<rect x="' + (QL + i) + '" y="0" width="' + (j - i) + '" height="' + barH + '" fill="#000"/>'; i = j; }
+    else i++;
+  }
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + TW + ' ' + barH + '" preserveAspectRatio="none">' +
+    '<rect width="' + TW + '" height="' + barH + '" fill="#fff"/>' + rects + '</svg>';
+}
+// 小売パックのJANを探す: 加工処理で選んだ店頭在庫の商品 → 無ければ部位名の厚み（2mm等）とグラムで小売商品に対応付け。
+// 見つからなければ null（従来どおり袋ごとの8桁のバーコードで刷る）。JANの一覧は app_settings.product_barcodes
+let kkJanMap = null;
+async function kkJanFor(prodName, weight, skuProd) {
+  try {
+    if (!kkJanMap) {
+      const r = await sb('GET', 'app_settings', null, '?key=eq.product_barcodes&select=value');
+      kkJanMap = (r && r[0] && r[0].value && r[0].value.map) || {};
+    }
+    if (!kkSkuProducts.length) kkSkuProducts = await sb('GET', 'products', null, "?deleted_at=is.null&category=eq.小売&select=id,name,unit,stock_qty&order=name.asc") || [];
+  } catch (e) { toast('JANの一覧を読めませんでした。袋ごとの番号のバーコードで刷ります（' + sbSafeMsg(e) + '）', 'error'); return null; }
+  let p = skuProd || null;
+  if (!p) {
+    const name = String(prodName || ''), g = Math.round((parseFloat(weight) || 0) * 1000);
+    const mm = (name.match(/(\d+(?:\.\d+)?)\s*mm/) || [])[1];
+    const cands = g ? kkSkuProducts.filter(x => String(x.name).includes(g + 'g')) : [];
+    const hit = mm ? cands.filter(x => x.name.includes(mm + 'mm')) : (/ミンチ/.test(name) ? cands.filter(x => /ミンチ/.test(x.name) && !/味付け/.test(x.name)) : []);
+    if (hit.length === 1) p = hit[0];
+  }
+  const j = p ? kkJanMap[p.id] : null;
+  return /^\d{13}$/.test(j || '') ? j : null;
+}
+// 出荷の読み取りで商品のJAN（13桁）を読んだときは、どの袋か分からないので止めて読み直してもらう
+function janScanBlocked(raw) {
+  const s = String(raw == null ? '' : raw).trim();
+  if (!/^\d{13}$/.test(s)) return false;
+  toast(`「${s}」は商品のJAN（同じ商品ならどの袋も同じ番号）です。袋ごとの番号はラベルのQRコードを読むか、識別番号を入力してください`, 'error');
+  try { playFeedbackSound(false); } catch (e) {}
+  return true;
+}
 function makeCode128SVG(text, barH) {
   const T=['11011001100','11001101100','11001100110','10010011000','10010001100',
     '10001001100','10011001000','10011000100','10001100100','11001001000',
@@ -13742,7 +13801,7 @@ async function kkSubmit() {
     }
 
     // 5. ラベル印刷
-    kkPrintLabels(packs, prodName, species, origin, kkMaterials);
+    kkPrintLabels(packs, prodName, species, origin, kkMaterials, skuProd);
 
     playFeedbackSound(true);
     toast(`加工処理を記録しました（${prodName} ${packN}パック / 原料${kkMaterials.length}点を加工済に）`);
@@ -14176,7 +14235,7 @@ function kkLabelBody(p, c) {
     <div class="ex">消費期限　${c.expiryStr}</div>
     <div class="tmp">保存温度　-18℃以下</div>
     ${c.rawLine ? `<div class="rw">${kkRawHtml(c.rawLine)}</div>` : ''}
-    <div class="bc">${makeCode128SVG(p.scan_code || shortIdent(p.ident_code))}</div>
+    <div class="bc">${p.jan ? makeEan13SVG(p.jan) : makeCode128SVG(p.scan_code || shortIdent(p.ident_code))}</div>
     <div class="bct">${esc2(p.ident_code)}</div>
     <div class="ft">
       ${p.scan_code ? `<div class="qr">${makeQRSVG(storyUrl(p.scan_code), 13)}</div>` : ''}
@@ -14193,7 +14252,14 @@ function kkLabelHtml(p, c) {
   return `<!DOCTYPE html><html><head><meta charset="UTF-8"><style>${kkLabelCss()}</style></head><body>${kkLabelBody(p, c)}${LABEL_FIT_SCRIPT}</body></html>`;
 }
 
-function kkPrintLabels(packs, prodName, species, origin, materials) {
+async function kkPrintLabels(packs, prodName, species, origin, materials, skuProd) {
+  // 小売パックは商品のJANを刷る（袋ごとの番号はQRに入っている）。重さが違う袋が混じるバッチもあるので袋ごとに引く
+  const janByW = {};
+  for (const p of packs) {
+    const k = String(p.weight);
+    if (!(k in janByW)) janByW[k] = await kkJanFor(prodName, p.weight, skuProd);
+    p.jan = janByW[k];
+  }
   const speciesName = (species || '').includes('イノシシ') ? 'イノシシ肉' :
     ((species || '').includes('鹿') || (species || '').includes('シカ')) ? '鹿肉' : (species || '');
   const expiry = new Date(); expiry.setFullYear(expiry.getFullYear() + 1);
