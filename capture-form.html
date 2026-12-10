@@ -843,7 +843,9 @@ textarea { min-height: 80px; resize: vertical; }
       </div>
       <div class="form-row" id="intakeStaffRow" style="display:none;">
         <label class="form-label">引き取り者（引取・出張の担当）<span class="req-badge">必須</span></label>
-        <input type="text" class="input" id="intakeStaff" placeholder="例: 沖 / 今泉" list="hunterList" autocomplete="off">
+        <div class="intake-staff-picks" id="intakeStaffPicks" role="group" aria-label="引き取り者を選ぶ" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:8px;"></div>
+        <input type="text" class="input" id="intakeStaff" placeholder="上から選ぶか、ほかの人は名前を入力" list="hunterList" autocomplete="off" oninput="syncIntakeStaffPicks()">
+        <div style="font-size:12px;color:var(--text2,#888);margin-top:4px;">選んだ回数は、その人の勤怠の「止めさし・引取回数」に自動で入ります。</div>
       </div>
       <div class="form-row" style="display:flex;flex-wrap:wrap;gap:12px 28px;align-items:flex-start;">
         <div style="flex:1 1 150px;min-width:0;">
@@ -2728,7 +2730,7 @@ function loadForEdit(rec) {
   const _isr = document.getElementById('intakeStaffRow');
   if (_isr) _isr.style.display = (rec.intake_method && rec.intake_method !== '持込') ? '' : 'none';
   const _is = document.getElementById('intakeStaff');
-  if (_is && rec.intake_staff) _is.value = rec.intake_staff;
+  if (_is && rec.intake_staff) _is.value = rec.intake_staff; if (typeof syncIntakeStaffPicks === 'function') syncIntakeStaffPicks();
   const sel = document.getElementById('recorder');
   if (sel && rec.recorder) sel.value = rec.recorder;
   checkBleedingToIntakeTime();
@@ -3631,7 +3633,7 @@ function resetForm() {
   document.querySelectorAll('[data-field="quality"] [data-val="良"]').forEach(b => b.classList.add('active'));
   document.querySelectorAll('[data-field="intake_method"] [data-val="持込"]').forEach(b => b.classList.add('active'));
   const _isr = document.getElementById('intakeStaffRow'); if (_isr) _isr.style.display = 'none';
-  const _is = document.getElementById('intakeStaff'); if (_is) _is.value = '';
+  const _is = document.getElementById('intakeStaff'); if (_is) _is.value = ''; if (typeof syncIntakeStaffPicks === 'function') syncIntakeStaffPicks();
   const _pn = document.getElementById('pickupNotice'); if (_pn) _pn.classList.remove('show');
   // 「搬入待ちで登録」は既定OFFに戻し、通常票では選択肢を表示
   const _pchk = document.getElementById('pendingIntakeChk'); if (_pchk) _pchk.checked = false;
@@ -3892,6 +3894,30 @@ function updatePickupNotice(gps) {
   _pickupNeedsWhiteboard = byArea || byGps;
   refreshIntakeStaffRow();
 }
+// 引き取り者の候補（基本はこの4人から選ぶ。ほかの人は手入力も可）
+const INTAKE_STAFF_PICKS = ['今泉貴雄', '大和田薫', '沖浩志', '白石秀一'];
+function renderIntakeStaffPicks() {
+  const box = document.getElementById('intakeStaffPicks');
+  if (!box) return;
+  box.innerHTML = INTAKE_STAFF_PICKS.map(n =>
+    `<button type="button" class="toggle-btn" data-intake-pick="${n}" aria-pressed="false" style="min-height:48px;font-size:16px;" onclick="pickIntakeStaff('${n}')">${n}</button>`).join('');
+  syncIntakeStaffPicks();
+}
+function pickIntakeStaff(name) {
+  const el = document.getElementById('intakeStaff');
+  if (!el) return;
+  el.value = (el.value.trim() === name) ? '' : name;
+  syncIntakeStaffPicks();
+}
+function syncIntakeStaffPicks() {
+  const v = (document.getElementById('intakeStaff')?.value || '').trim();
+  document.querySelectorAll('[data-intake-pick]').forEach(b => {
+    const on = b.dataset.intakePick === v;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+}
+document.addEventListener('DOMContentLoaded', renderIntakeStaffPicks);
 // 引き取り者欄の表示制御: 引取/出張、または引き取り撮影が必要な地区のとき表示
 let _pickupNeedsWhiteboard = false;
 function refreshIntakeStaffRow() {
@@ -4677,7 +4703,7 @@ function wtKey(k) {
     state.intake_method = '引取';
     document.querySelectorAll('[data-field="intake_method"] .toggle-btn').forEach(b => b.classList.toggle('active', b.dataset.val === '引取'));
     const isr = document.getElementById('intakeStaffRow'); if (isr) isr.style.display = '';
-    const is = document.getElementById('intakeStaff'); if (is && !is.value) is.value = staffName;
+    const is = document.getElementById('intakeStaff'); if (is && !is.value) is.value = staffName; if (typeof syncIntakeStaffPicks === 'function') syncIntakeStaffPicks();
     // センター側で入力する項目は隠す（個体番号・受入/処理時刻・品質・胎児・記録者・搬入待ちトグル）。
     // ＝現地で「引き取り者」として登録し、番号や受入・検査はセンター受入時に行う（搬入待ち保存）。
     const hideS = el => { if (el) el.style.display = 'none'; };

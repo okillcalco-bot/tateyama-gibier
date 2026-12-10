@@ -208,7 +208,8 @@ h1 { text-align: center; font-size: 16px; color: var(--text2); font-weight: 600;
       <div style="margin-top:14px;">
         <label style="font-size:13px;color:var(--text2);display:block;margin-bottom:6px;">🔪🚚 止めさし・搬入（引き取り）を行った回数（該当者のみ・任意）</label>
         <div class="hint" style="margin-top:-2px;margin-bottom:6px;">止めさし手当は搬入（引き取り）だけの日も対象です。今日どちらかをやったら回数を入れてください。</div>
-        <input type="number" id="stopkill-count" min="0" step="1" placeholder="回数" style="width:110px;font-size:18px;padding:10px;border:1px solid var(--border);border-radius:10px;font-family:inherit;">
+        <input type="number" id="stopkill-count" min="0" step="1" placeholder="回数" oninput="stopkillAuto=false" style="width:110px;font-size:18px;padding:10px;border:1px solid var(--border);border-radius:10px;font-family:inherit;">
+        <div class="hint" id="stopkill-auto" role="status" style="display:none;margin-top:6px;"></div>
       </div>
 
       <h3 style="margin-top:16px;">🧹 清掃（できていない所だけチェックを外す）</h3>
@@ -492,6 +493,8 @@ function resetReport() {
   roomTemp = (ROOMS.find(r => r.temp) || {}).tempDefault || '';
   const n = document.getElementById('report-note'); if (n) n.value = '';
   const sk = document.getElementById('stopkill-count'); if (sk) sk.value = '';
+  stopkillAuto = false;
+  const ska = document.getElementById('stopkill-auto'); if (ska) { ska.style.display = 'none'; ska.textContent = ''; }
   fcReset();
   renderWorkChips(); renderRooms(); renderFacilityChecks();
 }
@@ -672,7 +675,53 @@ async function select(id) {
   loading = true; todayRec = null;
   renderState();
   await refreshRecord();
+  fillStopkillFromIntake();
   loadFixDays();
+}
+
+/* ── 止めさし・引取回数を、捕獲票の「引き取り者」から自動で入れる ──
+   その日（workDate）に捕獲された個体のうち、搬入方法が持込以外で
+   引き取り者がこの人の個体を数える。名前は「沖」「沖浩志」のような姓だけ／フルネームの両方を同じ人とみなす。
+   すでに勤怠に回数が保存されている日、または本人が手で入れた後は上書きしない。 */
+let stopkillAuto = false;
+function sameStaffName(a, b) {
+  const x = String(a || '').replace(/[\s　]/g, ''), y = String(b || '').replace(/[\s　]/g, '');
+  if (!x || !y) return false;
+  return x === y || x.startsWith(y) || y.startsWith(x);
+}
+async function fillStopkillFromIntake() {
+  const el = document.getElementById('stopkill-count');
+  const hint = document.getElementById('stopkill-auto');
+  if (!el || !hint || !selected) return;
+  const who = selected;
+  let rows;
+  try {
+    rows = await sb('GET', 'individuals', null,
+      `?capture_date=eq.${workDate}&deleted_at=is.null&intake_staff=not.is.null&select=label_id,intake_staff,intake_method`);
+  } catch (e) {
+    if (selected !== who) return;
+    hint.style.display = 'block'; hint.style.color = '#b93d3d';
+    hint.textContent = '引き取り記録を読み込めませんでした。回数は手で入れてください。';
+    return;
+  }
+  if (selected !== who) return;
+  const mine = (rows || []).filter(r => r.intake_method !== '持込' && sameStaffName(r.intake_staff, who.name));
+  const saved = todayRec && todayRec.stopkill_count != null;
+  hint.style.color = '';
+  if (saved) {
+    el.value = todayRec.stopkill_count;
+    hint.style.display = 'block';
+    hint.textContent = `保存済み: ${todayRec.stopkill_count}回` + (mine.length !== todayRec.stopkill_count ? `（捕獲票の引き取りは ${mine.length}件）` : '');
+    return;
+  }
+  if (!mine.length) { hint.style.display = 'none'; return; }
+  if (el.value.trim() === '' || stopkillAuto) {
+    el.value = mine.length;
+    stopkillAuto = true;
+  }
+  const ids = mine.map(r => r.label_id ? String(r.label_id).replace(/^TGC-\d+-/, '') : '番号未定');
+  hint.style.display = 'block';
+  hint.textContent = `捕獲票の引き取りから自動: ${mine.length}回（${ids.join('・')}）。違うときは直してください。`;
 }
 
 async function refreshRecord() {
@@ -1130,7 +1179,11 @@ function onAdminDateChange() {
   const v = document.getElementById('admin-date').value;
   if (!v) return;
   workDate = v;
-  if (selected) refreshRecord(); else renderState();
+  if (selected) {
+    const sk = document.getElementById('stopkill-count');
+    if (sk && stopkillAuto) { sk.value = ''; stopkillAuto = false; }
+    refreshRecord().then(fillStopkillFromIntake);
+  } else renderState();
   showToast(`${workDate} の記録を入力します`);
 }
 
