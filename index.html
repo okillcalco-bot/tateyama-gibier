@@ -2905,6 +2905,7 @@ select.form-input{appearance:none;background-image:url("data:image/svg+xml,%3Csv
             </div>
           </div>
         </div>
+        <div id="pmBalance" role="status" style="display:none;margin-top:8px;padding:8px 12px;border-radius:var(--radius);font-size:13px;line-height:1.6;"></div>
         <div id="pmLastActionCard" style="display:none;margin-top:8px;padding:10px 12px;border-radius:var(--radius);border:1px solid var(--gold2);background:var(--surface2);">
           <div style="font-size:11px;color:var(--gold);font-weight:600;letter-spacing:.05em;">✅ 直前登録</div>
           <div id="pmLastActionBody" style="font-size:13px;line-height:1.6;margin-top:2px;"></div>
@@ -7172,6 +7173,7 @@ async function pmSelectIndividual(labelId) {
     pmInitRankUI();
     pmResetWeight();
     refocusScaleInput();
+    pmBalanceCheck(false);
   } catch(e) {
     toast('個体データ取得エラー: ' + e.message, 'error');
   }
@@ -7313,6 +7315,53 @@ let pmLastLabelPrinted = false; // 直近の登録でラベル印刷が実行さ
 let pmLastAction = null; // 直前登録カードの内容 { part, weight, ident, printed }
 
 // 直前登録カードの描画
+/* ── 体重との釣り合いチェック（2026-12-10 沖「精肉するものでバランス見てチェック」） ──
+   12/8 に別の個体の肉を T498 の番号で登録していた（枝肉2つ 23.3kg を出したあとに 13.4kg）。
+   その個体の在庫パック（枝肉・精肉・ペットフード用など、削除を除く全部）の重さの合計を捕獲時の体重と比べ、
+   目安（体重の PM_BAL_WARN）を超えたら赤で知らせる。止めはしない（骨付き・皮付きなどで多めになることはある）。 */
+const PM_BAL_WARN = 0.65;   // 枝肉は体重の55〜65%が上限の目安。精肉の合計はそれより少なくなる
+function pmBalanceJudge(total, live) {
+  if (!(live > 0)) return { level: 'unknown', ratio: null };
+  const ratio = total / live;
+  return { level: ratio > PM_BAL_WARN ? 'over' : 'ok', ratio };
+}
+async function pmBalanceCheck(afterSave) {
+  const box = document.getElementById('pmBalance');
+  if (!box || !pmIndividual) return;
+  const live = parseFloat(pmIndividual.weight_total);
+  let rows;
+  try {
+    rows = await sb('GET', 'inventory', null, `?individual_id=eq.${encodeURIComponent(pmIndividual.label_id)}&deleted_at=is.null&select=part_name,weight,status`);
+  } catch (e) {
+    box.style.display = 'block'; box.style.background = 'var(--surface2)'; box.style.border = '1px solid var(--border)';
+    box.textContent = '体重との釣り合いを読み込めませんでした（' + sbSafeMsg(e) + '）';
+    return;
+  }
+  const total = rows.reduce((a, r) => a + (parseFloat(r.weight) || 0), 0);
+  const carcass = rows.filter(r => /枝肉/.test(r.part_name || '')).reduce((a, r) => a + (parseFloat(r.weight) || 0), 0);
+  const j = pmBalanceJudge(total, live);
+  if (!rows.length && !afterSave) { box.style.display = 'none'; return; }
+  box.style.display = 'block';
+  const pct = j.ratio == null ? '' : `（体重の ${Math.round(j.ratio * 100)}%）`;
+  const head = `${esc2(pmIndividual.label_id)} の登録合計 <b>${total.toFixed(2)}kg</b>${live > 0 ? ` ／ 捕獲時の体重 ${live}kg` : ''}${pct}`
+    + (carcass > 0 ? `<br>うち枝肉 ${carcass.toFixed(1)}kg（すでに枝肉で出した分も含む）` : '');
+  if (j.level === 'over') {
+    box.style.background = 'rgba(185,61,61,.10)'; box.style.border = '1px solid var(--red)'; box.style.color = 'var(--text)';
+    box.dataset.level = 'over';
+    box.innerHTML = `⚠ ${head}<br><b style="color:var(--red);">体重の ${Math.round(PM_BAL_WARN * 100)}% を超えています。</b>個体番号の付け間違い（別の個体の肉）でないか確かめてください。`;
+    if (afterSave && !pmBalanceWarned[pmIndividual.label_id]) {
+      pmBalanceWarned[pmIndividual.label_id] = true;
+      playFeedbackSound(false);
+      toast(`⚠ ${pmIndividual.label_id} の登録合計が体重の ${Math.round(j.ratio * 100)}% です。個体番号を確かめてください`, 'error');
+    }
+  } else {
+    box.style.background = 'var(--surface2)'; box.style.border = '1px solid var(--border)'; box.style.color = 'var(--text2)';
+    box.dataset.level = j.level;
+    box.innerHTML = head + (j.level === 'unknown' ? '<br>体重が入っていないので釣り合いは見られません' : '');
+  }
+}
+const pmBalanceWarned = {};
+
 function pmShowLastAction(action) {
   pmLastAction = action;
   const card = document.getElementById('pmLastActionCard');
@@ -7860,6 +7909,7 @@ async function pmOnWeightReceivedInner(weight_kg, plan) {
     pmLastLabelPrinted = false;
     toast(`${fullPartName} ${weight_kg.toFixed(3)}kg → 在庫 ${identCode} 登録完了`);
     playFeedbackSound(true);
+    pmBalanceCheck(true);   // 体重との釣り合いを見る（番号の付け間違いに気づくため）
 
     // 番号がずれたときは、先に刷ったラベルと在庫が食い違う。
     // 「ラベル再印刷を押して」と頼むだけでは押されずに残った（2026-11-09 シ019で10枚）ので、
@@ -8052,6 +8102,7 @@ async function pmDeleteCompleted(index) {
     pmRenderCompleted();
     playFeedbackSound(true);
     toast(`登録を取り消しました: ${label}`);
+    pmBalanceCheck(false);
   } catch (e) {
     playFeedbackSound(false);
     toast('取消に失敗しました: ' + sbSafeMsg(e), 'error');
