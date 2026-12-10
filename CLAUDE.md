@@ -114,6 +114,8 @@ download_file_content + exportMimeType=xlsx で全シート取得可。text/csv�
 画像URL / ステータス。
 
 DBへの同期は label_id をキーに individuals へupsert（市役所報告書の受入頭数はここから、イノシシのみ）。
+
+**過去年度（令和3〜7年度）の台帳はDBの `individuals_history` に取り込み済み**（「変更履歴」ではない。R7イノシシ818頭）。複数年の比較は `individuals_history`＋`individuals` を合わせて数える。令和8年度の通し番号は17始まり（頭数＝通し番号−16）。
 将来この同期を自動化予定。
 
 ## 放射能検査の記録（台帳の個体別シート & 検査表速報）
