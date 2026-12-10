@@ -5693,6 +5693,21 @@ async function fieldPhotoResolve(id) {
   } catch (err) { toast('更新に失敗しました: ' + sbSafeMsg(err), 'error'); }
 }
 
+/* 注文の備考（ポータルが先頭に入れる「🔪スライスの厚さ: 品名 3mm ／ 品名 5mm」）から品名→厚さを取り出す */
+function shipSliceMms(memo) {
+  const m = String(memo || '').match(/🔪スライスの厚さ[:：]\s*([^\n]+)/);
+  if (!m) return [];
+  return m[1].split(/\s*／\s*/).map(t => { const k = t.trim().match(/^(.*\S)\s+(\S+)$/); return k ? { name: k[1], mm: k[2] } : null; }).filter(Boolean);
+}
+/* スライスで出す行に厚さを出す。指定が見つからない行は「厚さ未指定」で確認を促す */
+function shipSliceBadge(item, mms) {
+  const nm = item.part_name || item.product_name || '';
+  const hit = mms.find(x => x.name === nm || x.name === item.product_name);
+  if (!hit && !/スライス/.test(nm)) return '';
+  return hit ? ` <span class="badge badge-gold" data-slice-mm>🔪 ${esc2(hit.mm)}</span>`
+             : ` <span class="badge badge-red" data-slice-mm>🔪 厚さ未指定（お客さんに確認）</span>`;
+}
+
 async function loadShipping() {
   // スタッフキーは求めない（キーが要るのは顧客マスタの操作だけ。2026-08-12）
   shipPendingCustLoad();
@@ -5729,7 +5744,11 @@ async function loadShipping() {
       // 不足分として0kgにした残りの行は「割当不要」として数える
       const isZeroRest = i => !i.inventory_id && i.requested_kg != null && parseFloat(i.requested_kg) === 0 && !(parseFloat(i.weight_kg || i.weight) > 0);
       const assignedCount = items.filter(i => i.inventory_id || isZeroRest(i)).length;
-      const totalWeight = items.reduce((s, i) => s + (parseFloat(i.weight_kg || i.weight) || 0), 0);
+      // 必要重量＝注文のご希望量（requested_kg）。手入力の直販など希望量が無い行は重量で数える
+      // （2026-12-10: ポータル注文で重量が空のため「必要重量合計 0.0kg」と出て、何kgの注文か分からなかった）
+      const reqKg = i => { const r = parseFloat(i.requested_kg); return isFinite(r) && r > 0 ? r : (parseFloat(i.weight_kg || i.weight) || 0); };
+      const totalWeight = items.reduce((s, i) => s + reqKg(i), 0);
+      const sliceMms = shipSliceMms(order.memo);
       const assignedWeight = items.filter(i => i.inventory_id).reduce((s, i) => s + (parseFloat(i.weight_kg || i.weight) || 0), 0);
       const allAssigned = items.length > 0 && assignedCount === items.length;
       const isNew = order.status === '受注';
@@ -5757,7 +5776,7 @@ async function loadShipping() {
         </div>
         <div style="overflow-x:auto;-webkit-overflow-scrolling:touch;"><!-- 2026-11-10: スマホ幅で表が画面からはみ出し、ページ全体が横に動いていた。表だけ横に動かす -->
         <table>
-          <thead><tr><th>種別</th><th>部位</th><th>重量(kg)</th><th>単価</th><th>小計</th><th>在庫割当</th></tr></thead>
+          <thead><tr><th>種別</th><th>部位</th><th>注文(kg)</th><th>割当重量(kg)</th><th>単価</th><th>小計</th><th>在庫割当</th></tr></thead>
           <tbody>`;
       const stockIdent = {};
       try {
@@ -5771,7 +5790,8 @@ async function loadShipping() {
         const zeroRest = isZeroRest(item);
         html += `<tr>
           <td>${speciesIcon(item.species)} ${item.species || '-'}</td>
-          <td>${item.part_name || '-'}${isRest ? ' <span class="badge badge-gold">残り</span>' : ''}</td>
+          <td>${esc2(item.part_name || '-')}${isRest ? ' <span class="badge badge-gold">残り</span>' : ''}${shipSliceBadge(item, sliceMms)}</td>
+          <td data-req-kg style="font-weight:700;">${parseFloat(item.requested_kg) > 0 ? parseFloat(item.requested_kg).toFixed(2) : '-'}</td>
           <td>${item.weight_kg || item.weight || '-'}</td>
           <td>${item.unit_price ? '¥' + item.unit_price.toLocaleString() : '-'}</td>
           <td>${item.subtotal ? '¥' + parseFloat(item.subtotal).toLocaleString() : '-'}</td>

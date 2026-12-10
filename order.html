@@ -105,6 +105,8 @@ body.kb .bar{display:none}
 .cline .kg{font-size:13px;color:var(--text2);white-space:nowrap}
 .cline .amt{font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .cline .rm{width:44px;height:44px;color:var(--text3);font-size:18px}
+.slicemm{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--gold);margin-top:4px;font-weight:600}
+.slicemm select{font-size:14px;padding:4px 6px;border:1px solid var(--gold2,var(--border));border-radius:6px;background:var(--surface,#fff);color:var(--text)}
 .ctotal{display:flex;justify-content:space-between;padding:12px 0;font-size:15px;font-weight:700}
 .ctotal small{font-weight:400;color:var(--text3);font-size:11px}
 .fgrp{margin:14px 0}
@@ -584,6 +586,16 @@ let reserveCurrentSpecies = '';
 let reserving = false;       // 予約ボタンの連打ガード
 let qtyState = {};           // product_id → 選択中のkg
 let sliceState = {};         // product_id → スライス加工希望（+¥1000/kg）
+let sliceMm = {};            // product_id → スライスの厚さ（確認画面で選ぶ。備考の先頭に入れて送る）
+const SLICE_MM_OPTS = ['2mm', '3mm', '4mm', '5mm', '7mm', '10mm', 'おまかせ'];
+/* スライスで届く行か（スライス加工を付けた行、または商品名がスライスの商品） */
+function isSliceLine(c) { return !!c.slice || /スライス/.test(c.name || ''); }
+function sliceMmSet(pid, v) { sliceMm[pid] = v; }
+/* 備考の先頭に付ける厚さの行。例: 「🔪スライスの厚さ: 猪ネック（スライス） 3mm ／ 猪バラ（スライス） 5mm」 */
+function sliceMemoLine(cart) {
+  const ls = cart.filter(isSliceLine).map(c => `${c.name} ${sliceMm[c.product_id]}`);
+  return ls.length ? '🔪スライスの厚さ: ' + ls.join(' ／ ') : '';
+}
 let orderRequestId = null;   // 確認画面へ進んだ時点で発行（再送しても二重注文しない）
 let placing = false;         // 確定ボタンの連打ガード
 let pendingChangeToken = null; // 初回パスワード設定用の短命トークン。メモリのみ・永続化しない（P1-5）
@@ -1541,7 +1553,11 @@ function renderConfirm() {
   $('c-lines').innerHTML = cart.map(c => `
     <div class="cline">
       <div class="nm"><div>${esc(c.name)}</div>
-        ${c.price_changed ? `<div class="pc">前回 ${yen(c.old_unit_price)}/kg → 今回 ${yen(c.unit_price)}/kg</div>` : ''}</div>
+        ${c.price_changed ? `<div class="pc">前回 ${yen(c.old_unit_price)}/kg → 今回 ${yen(c.unit_price)}/kg</div>` : ''}
+        ${isSliceLine(c) ? `<label class="slicemm">🔪 厚さ（必須）
+          <select data-slice-mm="${esc(c.product_id)}" onchange="sliceMmSet('${c.product_id}', this.value)">
+            <option value="">選んでください</option>${SLICE_MM_OPTS.map(o => `<option${sliceMm[c.product_id] === o ? ' selected' : ''}>${o}</option>`).join('')}
+          </select></label>` : ''}</div>
       <span class="kg">${kg1(c.kg)}kg × ${yen(c.unit_price)}</span>
       <span class="amt">${yen(Math.round(c.kg * c.unit_price))}</span>
       <button class="rm" onclick="removeFromCart('${c.product_id}')" aria-label="削除">×</button>
@@ -1568,13 +1584,18 @@ async function placeOrder() {
   const cart = cartGet();
   if (!cart.length) return;
   if (!$('c-date').value) { toast('納品希望日を選んでください', 'error'); return; }
+  const noMm = cart.filter(c => isSliceLine(c) && !sliceMm[c.product_id]);
+  if (noMm.length) { toast(`スライスの厚さを選んでください（${noMm.map(c => c.name).join('・')}）`, 'error'); return; }
+  const userMemo = $('c-memo').value.trim();
+  const memo = [sliceMemoLine(cart), userMemo].filter(Boolean).join('\n');
+  if (memo.length > 500) { toast('備考が長すぎます（スライスの厚さと合わせて500文字まで）', 'error'); return; }
   placing = true;                      // 連打ガード②（ボタンも無効化）
   const btn = $('c-go');
   btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> 注文を送信しています…';
   try {
     const res = await api.placeOrder(
       cart.map(c => ({ product_id: c.product_id, kg: c.kg, slice: !!c.slice })),
-      $('c-date').value, $('c-time').value, $('c-memo').value.trim() || null,
+      $('c-date').value, $('c-time').value, memo || null,
       orderRequestId);                 // 再送しても同じIDなので二重注文にならない
     // 完了画面: ご希望量と概算金額（在庫確保・確定はセンターで行う）
     $('d-code').textContent = 'ご注文番号 ' + (res.order_code || '');
@@ -1586,7 +1607,7 @@ async function placeOrder() {
     $('d-total').textContent = yen(res.total_amount);
     $('d-delivery').innerHTML = esc('納品希望日: ' + $('c-date').value +
       '（在庫の確保後、確定の重量・金額をセンターからご連絡します）');
-    cartSet([]); qtyState = {}; orderRequestId = null;
+    cartSet([]); qtyState = {}; sliceMm = {}; orderRequestId = null;
     $('c-memo').value = ''; $('c-date').value = '';
     showScreen('done');
   } catch (e) {
