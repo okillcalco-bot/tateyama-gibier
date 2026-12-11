@@ -57,6 +57,7 @@ async function open(browser, { query = '?tab=recipes', failDb = false } = {}) {
     if (/\/rest\/v1\/recipe_items/.test(u)) return J(ITEMS);
     if (/\/rest\/v1\/recipe_foods/.test(u)) return J(CUSTOM);
     if (/\/rest\/v1\/products/.test(u)) return J(PRODUCTS);
+    if (/\/rest\/v1\/app_settings/.test(u) && /product_barcodes/.test(u)) return J([{ value: { map: { p2: '4999990000014' } } }]);
     return J([]);
   });
   await page.goto('file://' + path.resolve(__dirname, '../../index.html') + query);
@@ -175,6 +176,26 @@ async function open(browser, { query = '?tab=recipes', failDb = false } = {}) {
     const fonts = [...document.querySelectorAll('.ik div, .ik b, .nl .r, .nl .h')].map(e => parseFloat(getComputedStyle(e).fontSize)); return { bottom: px(bottom), right: px(right), minPt: Math.min(...fonts) * 72 / 96 }; });
   await fp.close();
   ck('1枚ラベル: 実寸で 57mm 以内・横 40mm 以内に収まり、一括表示と栄養成分の文字は 5.5pt 以上', fm.bottom <= 57 && fm.right <= 40.5 && fm.minPt >= 5.49, JSON.stringify(fm));
+
+  // 裏ラベル（幅80×長さ110mm・TM-C3500）2026-12-11
+  await page.evaluate(() => { window.__printed = []; return rcLabelPrintBack(); });
+  await page.waitForTimeout(200);
+  const back = await page.evaluate(() => window.__printed[0]);
+  ck('裏ラベル（80mm）: @page 80mm 110mm に 9項目＋栄養成分表示＋加熱の注意＋紐づけ商品のJAN', /size:80mm 110mm/.test(back || '') && ['原材料名', '原料原産地名', '内容量', '消費期限', '保存方法', '凍結前加熱の有無', '加熱調理の必要性', '製造者', '栄養成分表示', 'エネルギー', '食塩相当量', '小麦・大豆', '中心部まで十分に加熱', '4999990000014'].every(k => (back || '').includes(k)) && /<svg/.test(back || ''), (back || '').slice(0, 120));
+  const bp = await browser.newPage({ viewport: { width: 400, height: 560 } });
+  await bp.setContent(back);
+  const bm = await bp.evaluate(() => { const px = n => n / 96 * 25.4; const all = [...document.querySelectorAll('.bk *')]; const bottom = Math.max(...all.map(e => e.getBoundingClientRect().bottom)); const right = Math.max(...all.map(e => e.getBoundingClientRect().right));
+    const fonts = [...document.querySelectorAll('.ik th, .ik td, .nl .r')].map(e => parseFloat(getComputedStyle(e).fontSize));
+    const jan = document.querySelector('.jan svg').getBoundingClientRect(); const nl = document.querySelector('.wn').getBoundingClientRect();
+    return { bottom: px(bottom), right: px(right), minPt: Math.min(...fonts) * 72 / 96, gap: px(jan.top - nl.bottom) }; });
+  await bp.close();
+  ck('裏ラベル: 実寸で 縦107mm・横77mm 以内（余白3mm）に収まり、一括表示と栄養成分は 7pt 以上、JANは注意書きと重ならない', bm.bottom <= 107.1 && bm.right <= 77.1 && bm.minPt >= 7 && bm.gap >= 0, JSON.stringify(bm));
+  ck('原料原産地名: 原材料名に産地が書いてあれば重ねない', await page.evaluate(() => rcOriginDefault({ nutrition: { ingredients: ['いのしし肉（千葉県産）'] } }) === 'いのしし肉（千葉県産）' && rcOriginDefault({ nutrition: { ingredients: ['いのしし肉'] } }) === 'いのしし肉（千葉県産）'), '');
+  // 紐づけ商品のJANが無い料理は JANなしで刷る（落ちない）
+  await page.evaluate(() => { rcLabelCurrent = Object.assign({}, rcLabelCurrent, { product_id: 'p1' }); window.__printed = []; return rcLabelPrintBack(); });
+  await page.waitForTimeout(200);
+  const back2 = await page.evaluate(() => window.__printed[0] || '');
+  ck('裏ラベル: JANの無い商品はバーコード無しで刷れる', /size:80mm 110mm/.test(back2) && !/class="jan"/.test(back2), '');
 
   // 追加食品
   await page.evaluate(() => rcFoodsOpen());
