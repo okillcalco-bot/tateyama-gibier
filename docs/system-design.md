@@ -329,6 +329,7 @@ s.html?c=<ident_code> ── meal_voices
 | 8 | ラベル番号のずれの全件調査と照合 | 未着手 |
 | 9 | 納品チェック（箱詰めの確認 or 届いた記録） | 方式の確認待ち |
 
+商品情報基盤（商品マスター・AI検索/EC/HP共通）の設計案は [product-master-design.md](product-master-design.md)（2026-12-13・案）。
 豚熱対応・トレーサビリティ強化の設計案（差分調査・1頭での検証・DB/画面案・優先順位）は [csf-traceability-design.md](csf-traceability-design.md)（2026-12-13・案）。
 
 伴走支援（2026-11-24）の指摘と提案は [proposals-2026-11-24.md](proposals-2026-11-24.md)。
