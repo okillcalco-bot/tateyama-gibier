@@ -32,7 +32,7 @@ const local = file => pathToFileURL(path.resolve(__dirname,'../..',file)).href;
     const card=i=>cards.filter({hasText:'TEST-'+i});
     assert.match(await card(0).innerText(),/注文内容を確認/);
     assert.match(await card(1).innerText(),/出荷処理/);
-    assert.match(await card(1).innerText(),/発送済に変更/);
+    assert.match(await card(1).locator('details.ship-exception').textContent(),/手動で発送済に変更/);   // 例外として畳んで残す
     assert.match(await card(3).innerText(),/要確認/);
     assert.doesNotMatch(await card(3).innerText(),/確認済にする|発送済に変更/);
     assert.equal(await card(2).count(),0);
@@ -45,7 +45,7 @@ const local = file => pathToFileURL(path.resolve(__dirname,'../..',file)).href;
       renderActiveOrders();renderHistory();
       return {text:document.querySelector('#myactive').textContent,
         amounts:[...document.querySelectorAll('#hist-rows .htotal')].map(el=>el.textContent)};
-    },orders.slice(0,3));
+    },orders.slice(0,3).map(o=>o.status==='発送済'?{...o,shipments:[{shipment_date:'2026-12-14'}]}:o));   // 確定の根拠＝出荷の記録
     assert.doesNotMatch(display.text,/重さ・金額が決まりました/);
     assert.match(display.text,/確定後に/);
     assert.match(display.text,/発送しました/);

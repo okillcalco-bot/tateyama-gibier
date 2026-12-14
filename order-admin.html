@@ -109,6 +109,13 @@ header{background:var(--surface);border-bottom:1px solid var(--border);padding:1
 .ship-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .ship-actions .btn{min-height:44px}
 #shippingList .ship-card{overflow-wrap:anywhere}
+.ship-key{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:8px 0 10px;align-items:start}
+.ship-key dt{font-size:.78rem;color:var(--text2);font-weight:700;padding-top:3px}
+.ship-key dd{margin:0;font-size:.95rem}
+.ship-hint{font-size:.8rem;color:var(--text2);margin-top:4px}
+.ship-exception{margin-top:10px;border-top:1px dashed var(--border);padding-top:8px;font-size:.82rem;color:var(--text2)}
+.ship-exception summary{cursor:pointer;min-height:32px}
+.ship-exception p{margin:6px 0}
 
 .doc-section{margin-bottom:20px}
 .doc-section h3{font-size:.95rem;color:var(--gold);margin-bottom:10px}
@@ -305,7 +312,7 @@ th,td{padding:8px 6px;font-size:.8rem}
 
 <div style="background:var(--surface2);border-bottom:1px solid var(--border);padding:8px 24px;font-size:12.5px;color:var(--text2);line-height:1.8;">
   <button type="button" class="btn btn-blue" onclick="switchTab('shipping')">未発送の注文を見る</button>
-  「受注」は注文内容を確認し、「確認済」は<a href="index.html?tab=shipping">業務アプリの出荷処理</a>で同じ注文番号を選び、商品を割り当てます。出荷確定で「発送済」になります。
+  通常の流れ: ①注文内容を確認（受注→確認済）→ ②この注文の商品を準備（<a href="index.html?tab=shipping">業務アプリの出荷処理</a>で同じ注文番号に割当）→ ③出荷内容を確認（「出荷確定」で発送済）。手動で発送済にするのは例外です。
 </div>
 <div class="tabs">
   <div class="tab active" data-tab="shipdata" onclick="switchTab('shipdata')">&#x1f4e6; 出荷データ</div>
@@ -2186,7 +2193,11 @@ function showOrderDetail(id){
   const o=allOrders.find(x=>x.id===id);
   if(!o) return;
   // モモの部位区分（全体・ウチ・ソト・シンタマ）はまとめ、同じ品種・部位の行は合計重量で1行にする
-  const items=consolidateItemsForBilling(o.order_items||[]);
+  // まだ割り当てていないご希望量だけの行（重量が空）は、請求のまとめに通すと「金額÷単価＝N枚」と出て数を作ってしまう（2026-12-14 実地確認）。
+  // 「ご希望 Xkg」として別に出す。請求書のまとめ方（consolidateItemsForBilling）は変えない
+  const reqOnly=i=>!(Number(i.weight_kg||i.weight||0)>0)&&Number(i.requested_kg)>0;
+  const items=[...consolidateItemsForBilling((o.order_items||[]).filter(i=>!reqOnly(i))),
+    ...(o.order_items||[]).filter(reqOnly).map(i=>({species:i.species,part_name:i.part_name||i.product_name,reqKg:Number(i.requested_kg),unit_price:i.unit_price,subtotal:i.subtotal??i.amount}))];
   const cust=allCustomers.find(c=>c.id===o.customer_id);
   document.getElementById('odTitle').textContent=`注文詳細 - ${o.order_code||''}`;
   let html=`
@@ -2203,15 +2214,16 @@ function showOrderDetail(id){
     ${o.memo?`<div style="margin-bottom:12px;font-size:.85rem"><strong>備考:</strong> ${esc(o.memo)}</div>`:''}
     <div class="table-wrap"><table>
       <thead><tr><th>種別</th><th>部位</th><th>重量(kg)</th><th>単価</th><th>金額</th></tr></thead>
-      <tbody>${items.map(i=>`<tr><td>${esc(i.species||'')}</td><td>${esc(i.part_name||'')}</td><td>${i.weight_kg?i.weight_kg:(i.qty?i.qty+(i.unit||'枚'):'--')}</td><td>${i.unit_price!=null?'&yen;'+Number(i.unit_price).toLocaleString():'未確定'}</td><td>${(i.subtotal??i.amount)!=null?'&yen;'+Number(i.subtotal??i.amount).toLocaleString():'未確定'}</td></tr>`).join('')}</tbody>
+      <tbody>${items.map(i=>`<tr><td>${esc(i.species||'')}</td><td>${esc(i.part_name||'')}</td><td>${i.reqKg?'ご希望 '+i.reqKg+'（未割当）':i.weight_kg?i.weight_kg:(i.qty?i.qty+(i.unit||'枚'):'--')}</td><td>${i.unit_price!=null?'&yen;'+Number(i.unit_price).toLocaleString():'未確定'}</td><td>${(i.subtotal??i.amount)!=null?'&yen;'+Number(i.subtotal??i.amount).toLocaleString():'未確定'}</td></tr>`).join('')}</tbody>
     </table></div>
     <div style="text-align:right;font-size:1.1rem;font-weight:700;color:var(--gold);margin:12px 0">合計: ${o.total_amount!=null?'&yen;'+Number(o.total_amount).toLocaleString():'未確定（出荷時の実重量で決まります）'}</div>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">`;
   const flow={'受注':'確認済','確認済':'発送済','発送済':'納品完了'};
   if(olNeedsReview(o.id)) html+=`<span style="font-size:.82rem;color:var(--red);align-self:center">シーモルト取込の「要確認」です。下の未確認項目を確認するまで確認済・出荷・請求へ進めません</span>`;
+  else if(o.status==='確認済') html+=shipNextAction(o).html.replace('btn-sm','');   // 手動の発送済は下の「例外」へ分ける
   else if(flow[o.status]) html+=`<button class="btn btn-green" onclick="changeStatus('${o.id}','${flow[o.status]}');closeModal('orderDetailModal')">${flow[o.status]}にする</button>`;
   if(o.status!=='キャンセル'&&o.status!=='納品完了') html+=`<button class="btn btn-danger" onclick="changeStatus('${o.id}','キャンセル');closeModal('orderDetailModal')">キャンセル</button>`;
-  html+=`</div><div id="odLink"></div><div id="odAlloc"></div>`;
+  html+=`</div>${shipManualHtml(o).replace("shipManualShipped(","closeModal('orderDetailModal');shipManualShipped(")}<div id="odLink"></div><div id="odAlloc"></div>`;
   document.getElementById('odContent').innerHTML=html;
   openModal('orderDetailModal');
   odLoadAllocations(id);
@@ -2266,30 +2278,85 @@ function csvSafe(s){
 }
 
 // ── Shipping Tab ──
+/* 未発送の一覧（2026-12-14 実地確認）: 「どの注文に、次に何をするか」を先に見せる。
+   1行目 注文番号・状態 → 納品希望日（無ければ「未指定」）→ 注文量 → 次の操作。顧客・住所・備考・明細はその下。
+   通常の流れは 注文内容を確認（受注）→ この注文の商品を準備（確認済・未割当あり）→ 出荷内容を確認（確認済・全行割当済）。
+   手動で発送済にする操作は「例外」に分ける。どのボタンも、開くだけでは状態を変えない。 */
+function shipOrderQty(o){
+  const items=o.order_items||[];
+  let kg=0, other=[];
+  items.forEach(i=>{
+    const r=parseFloat(i.requested_kg), w=parseFloat(i.weight_kg||i.weight);
+    if(isFinite(r)&&r>0) kg+=r; else if(isFinite(w)&&w>0) kg+=w;
+    else if(i.qty) other.push(i.qty+(i.unit||'点'));
+  });
+  if(!items.length) return '明細なし';
+  return `${items.length}品目`+(kg>0?`・計 ${kg.toFixed(1)}kg`:'')+(other.length?`・${other.join('・')}`:'');
+}
+function shipAllocState(o){
+  const items=o.order_items||[];
+  const zeroRest=i=>!i.inventory_id&&i.requested_kg!=null&&parseFloat(i.requested_kg)===0&&!(parseFloat(i.weight_kg||i.weight)>0);
+  const done=items.filter(i=>i.inventory_id||zeroRest(i)).length;
+  return {done,total:items.length,all:items.length>0&&done===items.length};
+}
+function shipNextAction(o){
+  const code=esc(o.order_code||'');
+  if(olNeedsReview(o.id)) return {html:`<button class="btn btn-blue btn-sm" onclick="showOrderDetail('${o.id}')">要確認：未確認項目を見る</button>`,
+    hint:'未確認項目を確認するまで、準備・出荷に進めません'};
+  if(o.status==='受注') return {html:`<button class="btn btn-blue btn-sm" onclick="showOrderDetail('${o.id}')">注文内容を確認</button>`,
+    hint:'内容を確かめて「確認済にする」と、商品の準備に進めます'};
+  const a=shipAllocState(o);
+  if(a.all) return {html:`<a class="btn btn-blue btn-sm" href="index.html?tab=shipping">出荷内容を確認</a>`,
+    hint:`業務アプリの出荷処理で、注文番号 <strong>${code}</strong> の内容を確かめて「出荷確定」を押すと発送済になります`};
+  return {html:`<a class="btn btn-blue btn-sm" href="index.html?tab=shipping">この注文の商品を準備</a>`,
+    hint:`業務アプリの出荷処理で、注文番号 <strong>${code}</strong> の「📌 この注文に割当」を押して商品を割り当てます${a.total?`（割当 ${a.done}/${a.total}行）`:''}`};
+}
+function shipManualHtml(o){
+  if(o.status!=='確認済'||olNeedsReview(o.id)) return '';
+  const a=shipAllocState(o);
+  return `<details class="ship-exception"><summary>例外：出荷処理を使わずに発送済にする</summary>
+    <p>出荷処理（割当→出荷確定）を通さずに、状態だけを「発送済」にします。${a.all?'':`<strong>未割当が ${a.total-a.done}行あります。</strong>割り当てていない商品は在庫から減らず、出荷の記録も作られません。`}</p>
+    <button class="btn btn-outline btn-sm" onclick="shipManualShipped('${o.id}')">手動で発送済に変更</button></details>`;
+}
+function shipManualShipped(id){
+  const o=allOrders.find(x=>x.id===id); if(!o) return;
+  const a=shipAllocState(o);
+  if(!confirm(`【例外】注文 ${o.order_code||''} を、出荷処理を使わずに発送済にします。`+
+    (a.all?'':`\n未割当 ${a.total-a.done}行は在庫から減らず、出荷の記録も作られません。`)+
+    '\n通常は業務アプリの出荷処理で「出荷確定」してください。続けますか？')) return;
+  changeStatus(id,'発送済');
+}
 function renderShipping(){
-  const pending=allOrders.filter(o=>o.status==='受注'||o.status==='確認済');
+  const due=o=>o.delivery_date?String(o.delivery_date).slice(0,10):'9999';
+  const pending=allOrders.filter(o=>o.status==='受注'||o.status==='確認済')
+    .sort((a,b)=>due(a).localeCompare(due(b))||String(a.created_at||'').localeCompare(String(b.created_at||'')));
   const el=document.getElementById('shippingList');
   if(!pending.length){el.innerHTML='<div class="empty">直近500件に未発送の注文はありません</div>';return}
   el.innerHTML=pending.map(o=>{
     const items=o.order_items||[];
-    const summary=items.map(i=>`${i.species||''} ${i.part_name||''} ${i.weight_kg||i.weight||''}kg`).filter(Boolean).join(' / ');
-    return `<div class="ship-card">
+    const summary=items.map(i=>{
+      const r=parseFloat(i.requested_kg), w=parseFloat(i.weight_kg||i.weight);
+      const q=isFinite(r)&&r>0?r+'kg':(isFinite(w)&&w>0?w+'kg':(i.qty?i.qty+(i.unit||'点'):''));
+      return `${i.species||''} ${i.part_name||i.product_name||''} ${q}`.trim();
+    }).filter(Boolean).join(' / ');
+    const next=shipNextAction(o);
+    return `<div class="ship-card" data-order-id="${o.id}">
       <div class="ship-card-header">
-        <span class="ship-card-title">${esc(o.order_code||'')}</span>
+        <span class="ship-card-title" data-ship-code>${esc(o.order_code||'')}</span>
         <span class="badge badge-${o.status}">${o.status}</span>
       </div>
-      <div class="ship-card-info">${esc(o.customer_name||'')} | ${dueBadgeHtml(o.delivery_date)}${o.delivery_time_zone?' <strong>'+esc(o.delivery_time_zone)+'</strong>':''} | ${esc(o.delivery_address||'')}</div>
+      <dl class="ship-key">
+        <dt>納品希望日</dt><dd data-ship-due>${o.delivery_date?dueBadgeHtml(o.delivery_date):'<span data-due="none">未指定</span>'}${o.delivery_time_zone?' <strong>'+esc(o.delivery_time_zone)+'</strong>':''}</dd>
+        <dt>注文量</dt><dd data-ship-qty>${esc(shipOrderQty(o))}</dd>
+        <dt>次の操作</dt><dd data-ship-next><div class="ship-actions" style="margin-top:0">${next.html}</div><div class="ship-hint">${next.hint}</div></dd>
+      </dl>
+      <div class="ship-card-info">${esc(o.customer_name||'')}${o.delivery_address?' | '+esc(o.delivery_address):''}</div>
       ${o.memo?`<div class="ship-card-info" data-order-memo style="white-space:pre-wrap;overflow-wrap:anywhere">&#x1F4DD; ${esc(o.memo)}</div>`:''}
       <div class="ship-card-items">${esc(summary)}</div>
       <div class="ship-actions">
-        ${olNeedsReview(o.id)
-          ? `<button class="btn btn-blue btn-sm" onclick="showOrderDetail('${o.id}')">要確認：未確認項目を見る</button>`
-          : o.status==='受注'
-            ? `<button class="btn btn-blue btn-sm" onclick="showOrderDetail('${o.id}')">注文内容を確認</button>`
-            : `<a class="btn btn-blue btn-sm" href="index.html?tab=shipping">出荷処理で注文を選ぶ</a>
-               <button class="btn btn-outline btn-sm" onclick="changeStatus('${o.id}','発送済')">手動で発送済に変更</button>`}
         <button class="btn btn-outline btn-sm" onclick="generateB2CSVFromOrders([allOrders.find(x=>x.id==='${o.id}')])">&#x1f4e6; 送り状CSV</button>
       </div>
+      ${shipManualHtml(o)}
     </div>`}).join('');
 }
 
