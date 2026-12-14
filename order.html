@@ -983,10 +983,13 @@ function renderHistory() {
     const again = (items.length && o.status !== 'キャンセル') ? `<div class="hbtns"><button onclick="reorderFrom('${o.id}', this)">🔁 もう一度注文（カートに入れる）</button></div>` : '';
     const indBtn = items.length ? `<div class="hbtns"><button onclick="toggleOrderIndividuals('${o.id}', this)" aria-expanded="false">🐗 このお肉の個体・QRを印刷</button></div><div class="hind" id="hind-${o.id}" hidden></div>` : '';
     const recIssued = Number(o.receipt_issued || 0);
+    // 請求書は出荷の記録がある注文だけ（2026-12-14 沖「出荷記録なしの発送済は請求書を出せないようにして」）。
+    // DB側（portal_issue_document）でも止める。can_invoice が無い古いDBでも、出荷の記録の有無で同じ判定をする
+    const canInvoice = o.can_invoice != null ? !!o.can_invoice : (!!o.can_doc && orderAmountFixed(o));
     const docBtns = o.can_doc ? `<div class="hbtns">
-        <button onclick="issuePortalDoc('${o.id}','請求書')">🧾 請求書</button>
+        ${canInvoice ? `<button onclick="issuePortalDoc('${o.id}','請求書')">🧾 請求書</button>` : ''}
         <button onclick="issuePortalDoc('${o.id}','領収書')">🧾 領収書${recIssued > 0 ? '（再発行）' : ''}</button>
-      </div>` : '';
+      </div>${canInvoice ? '' : '<div class="hship" data-no-invoice>請求書は、金額が確定してから発行できます。お急ぎの場合はセンターにお問い合わせください。</div>'}` : '';
     return `<div class="hcard">
       <div class="htop"><span class="hstatus s-${esc(o.status || '')}">${esc(HIST_STATUS_LABEL[o.status] || o.status || '')}</span>
         <span class="hcode">${esc(o.order_code || '')}</span></div>
