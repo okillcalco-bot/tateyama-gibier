@@ -1,0 +1,21 @@
+import {PGlite} from '@electric-sql/pglite';
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const db=new PGlite();
+await db.exec(`create role anon; create role authenticated;
+create table individuals(id uuid primary key default gen_random_uuid(), label_id text, capture_date date,deleted_at timestamptz,species text,capture_city text,capture_area text);
+create function story_get_individual(text,uuid) returns jsonb language sql as $$select jsonb_build_object('individual',jsonb_build_object('label',$1))$$;`);
+const sql=fs.readFileSync('migrations/20261214_satoyama.sql','utf8');
+await db.exec(sql);await db.exec(sql);
+await db.exec(`insert into individuals(label_id,capture_date,species,capture_city,capture_area,backfat_mm) select 'A'||n,current_date,'イノシシ','市','区',n from generate_series(1,5)n;
+insert into satoyama_records(city,area,observed_on,habitat,species_name,source_name,published) values('市','区',current_date,'林','種','調査',true),('市','区',current_date,'林','秘密','調査',false);
+insert into satoyama_projects(title,activity,report_date,published) values('保全','草刈り',current_date,true);
+insert into satoyama_ledger select 'a',1,id,current_date,50,'積立',true from individuals where label_id='A1';
+set role anon;`);
+const summary=async k=>(await db.query('select satoyama_summary($1) as s',[k])).rows[0].s;
+let a=await summary('A1');assert.equal(a.mm,1);assert.equal(a.months[0].mm,3);assert.equal(a.records.length,1);assert.equal(a.projects[0].linked,50);
+assert.equal((await summary(null)).projects[0].linked,0);
+await assert.rejects(db.query('select * from satoyama_ledger'));
+await db.exec("reset role;update individuals set backfat_mm=null where label_id='A1'");
+assert.equal((await summary('A1')).months[0].mm,null);
+console.log('SQL OK');await db.close()

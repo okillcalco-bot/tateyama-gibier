@@ -582,6 +582,24 @@ select.form-input{appearance:none;background-image:url("data:image/svg+xml,%3Csv
       <div class="section-title">📌 今日やること</div>
       <div id="today-todos" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:8px;"><div class="loading"><span class="spin"></span>確認中...</div></div>
     </div>
+    <script defer src="satoyama.js"></script>
+    <section class="section" aria-label="一頭のつながり">
+      <div class="section-title">一頭をたどる</div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px">
+        <button class="btn btn-sm" onclick="document.querySelector('.tab-btn[data-tab=individuals]').click()">受入・個体</button>
+        <button class="btn btn-sm" onclick="document.querySelector('.tab-btn[data-tab=processing]').click()">精肉</button>
+        <button class="btn btn-sm" onclick="document.querySelector('.tab-btn[data-tab=trace]').click()">履歴を検索</button>
+        <button class="btn btn-sm" onclick="document.querySelector('.tab-btn[data-tab=shipping]').click()">出荷</button>
+        <button class="btn btn-sm" onclick="document.querySelector('.tab-btn[data-tab=voices]').click()">届いた声</button>
+        <a class="btn btn-sm" href="order-admin.html">受注を確認</a>
+        <a class="btn btn-sm" href="aji.html">捕獲者向けの味の記録</a>
+        <a class="btn btn-sm" href="dishes.html">お店の料理</a>
+      </div>
+      <details ontoggle="if(this.open)window.Satoyama?.mount(document.getElementById('staff-season'),(fn,args)=>sb('POST','rpc/'+fn,args),null,true)">
+        <summary style="padding:12px 0;cursor:pointer">猪の旬・地域の調査・保全活動</summary>
+        <div id="staff-season"></div>
+      </details>
+    </section>
     <div class="card-row" id="dash-cards">
       <div class="card"><div class="card-label">搬入待ち個体数</div><div class="card-value" id="dc-pending">-</div><div class="card-sub">精肉処理前</div></div>
       <div class="card"><div class="card-label">在庫点数</div><div class="card-value" id="dc-stock">-</div><div class="card-sub">在庫ステータス</div></div>
@@ -2767,6 +2785,11 @@ select.form-input{appearance:none;background-image:url("data:image/svg+xml,%3Csv
   <div class="modal-content" style="max-width:480px;">
     <div class="modal-title">🔬 解体所見 <span id="fnd-label" style="color:var(--gold);"></span></div>
     <div style="font-size:12.5px;color:var(--text2);margin-bottom:12px;">解体を進めながらいつでも追記・修正できます（あとから直してOK）。</div>
+    <div class="form-group" id="fat-field" hidden>
+      <label for="fat-mm">背ロースの脂厚（mm）・個体ページに公開</label>
+      <input class="form-input" type="number" min="0" max="200" step="0.1" inputmode="decimal" id="fat-mm" placeholder="未測定">
+      <small>同じ位置で測った実測値のみ。未測定は空欄、0 は実測のゼロです。</small>
+    </div>
     <div class="form-group"><label>胎児の有無</label>
       <select class="form-input" id="fnd-fetus"><option value="false">なし</option><option value="true">あり</option></select>
     </div>
@@ -2832,7 +2855,7 @@ select.form-input{appearance:none;background-image:url("data:image/svg+xml,%3Csv
       <div class="pm-header-left">
         <span class="pm-header-title">🔪</span>
         <button class="pm-ind-chip" id="pmCurrentInd" onclick="pmShowIndividualDetail()">個体選択中...</button>
-        <button onclick="pmIndividual && findingsOpen(pmIndividual.label_id)" style="font-size:11px;padding:3px 8px;border-radius:10px;border:1px solid var(--border);background:var(--surface2);color:var(--text2);cursor:pointer;white-space:nowrap;" title="胎児の有無・内臓所見を記録">🔬 所見</button>
+        <button onclick="pmIndividual && findingsOpen(pmIndividual.label_id)" style="font-size:11px;padding:3px 8px;border-radius:10px;border:1px solid var(--border);background:var(--surface2);color:var(--text2);cursor:pointer;white-space:nowrap;" title="背脂厚・胎児の有無・内臓所見を記録">🔬 所見・脂厚</button>
       </div>
       <div class="pm-header-ops" id="pmHeaderOps"></div>
       <div class="pm-header-right">
@@ -11065,7 +11088,7 @@ async function indLifeOpen(labelId) {
   const enc = encodeURIComponent(labelId);
   try {
     let ind = (indAllData || []).find(x => x.label_id === labelId);
-    if (!ind) {
+    if (!ind || !('backfat_mm' in ind)) {
       const r = await sb('GET', 'individuals', null, `?label_id=eq.${enc}&deleted_at=is.null&limit=1`);
       ind = r && r[0];
     }
@@ -11199,6 +11222,8 @@ function indLifeRender() {
     <div>
       ${indLifeField('結果', i.radiation_result)}
       ${indLifeField('肉ランク', i.meat_rank)}
+      ${indLifeField('背脂厚', i.backfat_mm==null?'未測定・未取得':String(i.backfat_mm)+' mm')}
+      <a href="s.html?i=${encodeURIComponent(i.label_id)}" target="_blank" rel="noopener">この一頭の公開ページ・料理・里山を見る ›</a>
     </div>
   </div>`;
 
@@ -17186,14 +17211,28 @@ function manualClose() {
 }
 
 /* ───────── 解体所見（胎児の有無・内臓異常。スタッフが随時追記） ───────── */
-let findingsLabelId = null;
+let findingsLabelId = null, findingSnapshot=null, findingRequest=0;
 async function findingsOpen(labelId) {
   if (!labelId) { toast('個体が選択されていません', 'error'); return; }
   try {
-    const inds = await sb('GET', 'individuals', null, `?label_id=eq.${encodeURIComponent(labelId)}&select=label_id,has_fetus,organ_anomalies,capture_anomalies,processing_notes`);
+    const request=++findingRequest;
+    const cols='id,label_id,species,has_fetus,organ_anomalies,capture_anomalies,processing_notes';
+    const query='?label_id=eq.'+encodeURIComponent(labelId)+'&deleted_at=is.null&select='+cols;
+    let inds;
+    try { inds=await sb('GET','individuals',null,query+',backfat_mm'); }
+    catch(e){
+      if(!/backfat_mm/.test(e.message)) throw e;
+      inds=await sb('GET','individuals',null,query);
+      toast('脂厚はデータベース更新後に入力できます','error');
+    }
+    if(request!==findingRequest)return;
+    if(inds.length>1)throw Error('同じ番号が複数あります。個体を確認してください');
     if (!inds.length) { toast('個体が見つかりません', 'error'); return; }
     const i = inds[0];
     findingsLabelId = labelId;
+    findingSnapshot=i;
+    document.getElementById('fat-field').hidden=i.species!=='イノシシ'||!('backfat_mm' in i);
+    document.getElementById('fat-mm').value=i.backfat_mm??'';
     document.getElementById('fnd-label').textContent = labelId;
     document.getElementById('fnd-fetus').value = i.has_fetus ? 'true' : 'false';
     document.getElementById('fnd-organ').value = i.organ_anomalies || '';
@@ -17203,14 +17242,30 @@ async function findingsOpen(labelId) {
   } catch(e) { toast('読み込みエラー: ' + e.message, 'error'); }
 }
 async function findingsSave() {
-  if (!findingsLabelId) return;
+  if (!findingsLabelId || !findingSnapshot) return;
   try {
-    await sb('PATCH', 'individuals', {
+    const old=findingSnapshot, field=document.getElementById('fat-mm');
+    const fat={};
+    let query='?id=eq.'+encodeURIComponent(old.id)+'&deleted_at=is.null';
+    if(!document.getElementById('fat-field').hidden){
+      if(!field.reportValidity())return;
+      const mm=field.value===''?null:Number(field.value);
+      if(mm!==old.backfat_mm){
+        fat.backfat_mm=mm;
+        query+='&backfat_mm='+(old.backfat_mm==null?'is.null':'eq.'+old.backfat_mm);
+      }
+    }
+    const saved=await sb('PATCH', 'individuals', {
+      ...fat,
       has_fetus: document.getElementById('fnd-fetus').value === 'true',
       organ_anomalies: document.getElementById('fnd-organ').value.trim() || null,
       capture_anomalies: document.getElementById('fnd-capture').value.trim() || null,
       processing_notes: document.getElementById('fnd-notes').value.trim() || null
-    }, `?label_id=eq.${encodeURIComponent(findingsLabelId)}`);
+    },query);
+    if(saved?.length!==1)throw Error('更新できません。再度開いて最新の記録を確認してください');
+    const cached=(indAllData||[]).find(x=>x.id===old.id);
+    if(cached)Object.assign(cached,fat);
+    if(findingSnapshot!==old)return;
     document.getElementById('findingsModal').style.display = 'none';
     toast(`${findingsLabelId} の解体所見を保存しました`);
     playFeedbackSound(true);

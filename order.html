@@ -381,6 +381,16 @@ body.kb .bar{display:none}
       <div id="fav-rows"></div>
     </div>
 
+    <script defer src="satoyama.js"></script>
+    <details style="margin:14px 0" ontoggle="if(this.open)window.Satoyama?.mount(document.getElementById('season-box'),api.season,null)">
+      <summary style="cursor:pointer;padding:12px;background:#eff5ed;color:#214b38;border-radius:10px">猪の旬と、料理から選ぶお肉</summary>
+      <div id="season-box"></div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px">
+        <button type="button" onclick="$('p-search').value='バラ';onSearch()">しゃぶしゃぶ向けのバラ</button>
+        <button type="button" onclick="$('p-search').value='モモ';onSearch()">赤身を楽しむモモ</button>
+        <button type="button" onclick="askSeason()">脂の厚み・入荷の相談</button>
+      </div>
+    </details>
     <div class="sec">🐗 全商品（在庫あり）</div>
     <div class="psearch"><input id="p-search" type="search" inputmode="search" autocomplete="off" placeholder="🔍 商品をさがす（例：ロース、ミンチ、シカ）" oninput="onSearch()" aria-label="商品をさがす"><button type="button" id="p-search-clear" class="hidden" onclick="clearSearch()" aria-label="検索を消す">×</button></div>
     <div class="legend">在庫のしるし：<b class="o">◎</b>十分あります　<b class="t">△</b>残りわずか　<b class="x">×</b>在庫なし（予約できます）</div>
@@ -561,6 +571,7 @@ const api = (() => {
     bulletins: () => rpc('portal_bulletins', {}),
     submitInquiry: (body, reqId) => rpc('portal_submit_inquiry', { p_token: tok(), p_body: body, p_request_id: reqId }),
     traceIndividual: (label) => rpc('portal_trace_individual', { p_token: tok(), p_label: label }),
+    season: () => rpc('satoyama_summary',{p_label:null}),
     orderIndividuals: (orderId) => rpc('portal_order_individuals', { p_token: tok(), p_order_id: orderId }),
     myOrders: () => rpc('portal_my_orders', { p_token: tok(), p_limit: 50 }),
     issueDoc: (orderId, docType) => rpc('portal_issue_document', { p_token: tok(), p_order_id: orderId, p_doc_type: docType }),
@@ -1373,6 +1384,13 @@ function sliceable(p) {
 }
 function toggleSlice(pid) { sliceState[pid] = !sliceState[pid]; renderAll(); }
 
+function askSeason(){
+  $('consultBox').open=true;
+  const field=$('consult-text');
+  if(!field.value)field.value='猪肉の入荷について相談します。\n希望の部位：\n脂の量：\n必要量・希望時期：';
+  field.focus();
+  field.scrollIntoView({block:'center'});
+}
 function productRow(p, usualKg) {
   const noPrice = p.unit_price == null;
   const outOfStock = p.mark === '×';
