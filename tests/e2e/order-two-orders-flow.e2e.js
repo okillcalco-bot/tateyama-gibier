@@ -127,7 +127,8 @@ async function routeDb(page) {
     assert.equal(db.order_items.find(i => i.id === 'ib').inventory_id, 'p1', 'Bの明細に割り当て');
     assert.equal(db.order_items.find(i => i.id === 'ia').inventory_id, null, 'Aの明細は変わらない');
     assert.equal(db.inventory[0].status, '引当済');
-    assert.equal(await page.isDisabled('#ship-btn-ob'), false);
+    // 出荷確定ボタンの可否は在庫候補を読み終えてから決まる（描画直後はいったん押せない）
+    await page.waitForFunction(() => document.querySelectorAll('#order-oa .assign-select option').length > 0 && !document.getElementById('ship-btn-ob').disabled);
     assert.equal(await page.isDisabled('#ship-btn-oa'), true);
     await page.click('#ship-btn-ob');
     await page.waitForFunction(() => !document.querySelector('#order-ob'));
