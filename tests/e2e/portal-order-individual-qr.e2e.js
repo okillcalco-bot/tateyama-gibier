@@ -13,7 +13,7 @@ const ORDERS = [{
   id: 'o1', order_code: 'DIR-20261201-001', status: '発送済', order_date: '2026-12-01', total_amount: 9000,
   created_at: '2026-12-01T00:00:00Z', can_doc: true, receipt_issued: 0,
   items: [{ name: 'ロース', species: 'イノシシ', kg: 1.2, unit_price: 5000, amount: 6000 }, { name: 'スライス肉（2mm）', species: 'イノシシ', kg: 0.6, unit_price: 5000, amount: 3000 }],
-  shipments: []
+  shipments: [{ shipment_date: '2026-12-02' }]   // 請求書ボタンは出荷の記録がある注文だけ（2026-12-14）
 }, { id: 'o2', order_code: 'ORD-EMPTY', status: '受注', order_date: '2026-12-02', created_at: '2026-12-02T00:00:00Z', items: [], shipments: [] }];
 const IND = {
   order_code: 'DIR-20261201-001',
