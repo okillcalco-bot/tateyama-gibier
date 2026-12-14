@@ -110,10 +110,10 @@ button:disabled { opacity: .6; }
       <label for="f-staff">担当者</label><select id="f-staff"><option value="">選択...</option></select>
       <div id="scan-panel">
         <div class="hint"><strong>袋にQRがあれば、QRだけを読んでください。</strong><br>
-          旧ラベルの袋番号（8桁）も使えます。袋番号がない商品は、下の数量欄に入力するか、商品コードを1点ずつ読みます。同じ袋を二通りで数えないでください。</div>
+          旧ラベルの袋番号（8桁）も使えます。袋番号がない商品は、下の数量欄に入力するか、「商品バーコードで＋1」で1点ずつ読みます。同じ袋を二通りで数えないでください。</div>
         <div class="btnrow">
           <button type="button" class="bigbtn b1" id="scan-cam-btn" onclick="scanCamToggle()">📷 袋のQR・8桁</button>
-          <button type="button" class="bigbtn b2" id="scan-sku-btn" onclick="scanCamToggle(true)">商品JANで＋1</button>
+          <button type="button" class="bigbtn b2" id="scan-sku-btn" onclick="scanCamToggle(true)">商品バーコードで＋1</button>
         </div>
         <label for="scan-in">ハンディ・手入力（商品コードは毎回＋1）</label>
         <div class="btnrow">
@@ -123,7 +123,7 @@ button:disabled { opacity: .6; }
         <video id="scan-video" playsinline muted></video>
         <div id="scan-list" role="status"></div>
         <div id="scan-total" role="status"></div>
-        <details id="scan-review"><summary>読んだ明細を確認・取り消す</summary><div id="scan-items"></div></details>
+        <details id="scan-review" ontoggle="if(!this.dataset.auto)this.dataset.touched=1;delete this.dataset.auto"><summary>読んだ明細を確認・取り消す（1袋ずつ取消できます）</summary><div id="scan-items"></div></details>
       </div>
       <label id="f-qty-label">数量（商品ごと）</label>
       <div id="f-products"></div>
@@ -272,7 +272,10 @@ async function pick(name) {
   document.getElementById('history-card').style.display = 'none';
   // 先に表示すると、店舗リンクでは使えないボタンが読み込み中だけ見えてしまう。描画してから出す
   try { await load(); } catch (e) { toast('読み込みエラー'); return; }
-  document.getElementById('outlet-area').style.display = 'block';
+  const area = document.getElementById('outlet-area');
+  area.style.display = 'block';
+  // iPhoneの画面（高さ844px）では、選んだ直後「納品を記録」が画面の下で半分切れていた。押す場所まで動かす
+  if (!storeMode) { try { area.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {} }
 }
 
 function renderOutlet() {
@@ -478,7 +481,12 @@ async function saveForm() {
   const form = document.getElementById('form-area');
   form.inert = true;
   const summary = place + ' / ' + date + ' / ' + total + '点';
-  const uncertain = summary + '\n納品の完了を確認できません。再入力せず、履歴と在庫を管理者と確認してください。';
+  // 何を記録しようとしたか（品目と袋番号）。通信が途切れたときに「どれを確かめるか」を出すため
+  const detail = rows.map(r => {
+    const codes = scanPacks.filter(x => String(x.pid) === String(r.pid) && x.invId).map(x => x.code);
+    return `・${byId[r.pid].name} × ${fmtQty(r.qty)}` + (codes.length ? `（袋 ${codes.join(', ')}）` : '（数量のみ）');
+  }).join('\n');
+  const uncertain = summary + '\n' + detail + '\n\n【未確認】納品の記録が保存されたか分かりません。\n【確認すること】履歴にこの納品があるか・センター在庫・上の袋の状態。\n再入力せず、管理者と確認してください。';
   let warning = uncertain;
   if (delivery) {
     deliveryMark(uncertain);
@@ -498,7 +506,7 @@ async function saveForm() {
       note: [note, formType === '納品' ? scanNote(r.pid) : null].filter(Boolean).join(' / ') || null, created_at: date + 'T12:00:00+09:00'
     })));
     if (delivery) {
-      warning = summary + '\n納品は記録済みです。センター在庫の更新を確認できません。再入力せず、管理者と確認してください。';
+      warning = summary + '\n' + detail + '\n\n【記録済み】納品の記録（上の品目）\n【未確認】センター在庫の数の更新' + (invIds.length ? `・袋${invIds.length}袋の出荷済み` : '') + '\n再入力せず、管理者と確認してください。';
       deliveryMark(warning);
     }
     if (formType === '納品' || formType === '完成') {
@@ -515,7 +523,7 @@ async function saveForm() {
     if (baseFails.length) baseFailShow(baseFails);
     // スキャンした袋（在庫表の行）を出荷済にする。失敗は黙らない
     if (delivery && invIds.length) {
-      warning = summary + '\n納品は記録済みです。袋の出荷済みへの更新を確認できません。再入力せず、管理者と確認してください。';
+      warning = summary + '\n' + detail + '\n\n【記録済み】納品の記録・センター在庫の数\n【未確認】袋' + invIds.length + '袋の出荷済みへの更新\n再入力せず、管理者と確認してください。';
       deliveryMark(warning);
       const updated = await sb('PATCH', 'inventory', { status: '出荷済', updated_at: new Date().toISOString() }, `?id=in.(${invIds.join(',')})&status=eq.在庫`);
       // 別端末の処理などで条件に合わず、HTTP成功でも一部しか更新されない場合。
@@ -618,6 +626,7 @@ function scanPacksUnderCounted(rows) {
 function scanReset() {
   scanPacks = []; scanLog = [];
   const i = document.getElementById('scan-in'); if (i) i.value = '';
+  const r = document.getElementById('scan-review'); if (r) { delete r.dataset.touched; r.dataset.auto = 1; r.open = false; }
   scanRender();
 }
 function scanRender() {
@@ -627,6 +636,8 @@ function scanRender() {
     `<div class="qtyrow"><span>${esc(x.label)}<br>${esc(x.code)}・${x.invId?'袋指定':'数量のみ'}</span>
     <button type="button" class="b2" data-remove-code="${esc(x.code)}" onclick="scanRemove(${i})" aria-label="${esc(x.code)} を取り消す">取消</button></div>`
   ).reverse().join('');
+  const review = document.getElementById('scan-review');
+  if (review && scanPacks.length && !review.open && !review.dataset.touched) { review.dataset.auto = 1; review.open = true; }
   scanTotal();
 }
 function deliverySummary(total) {
@@ -807,7 +818,7 @@ function scanCamStop() {
   const b = document.getElementById('scan-cam-btn');
   b.disabled = false; b.textContent = '📷 袋のQR・8桁';
   const sku = document.getElementById('scan-sku-btn');
-  sku.disabled = false; sku.textContent = '商品JANで＋1';
+  sku.disabled = false; sku.textContent = '商品バーコードで＋1';
 }
 // ── 商品ラベル（40×60mm・精肉ラベルと同じ用紙）──
 // 表示の内容が登録されている商品（app_settings.product_labels）は、食品表示一式＋JANの1枚を刷る（2026-12-08）。

@@ -38,6 +38,9 @@ const { chromium } = require(require.resolve('playwright', { paths: [__dirname, 
     });
     await page.goto(pathToFileURL(path.resolve(__dirname, '../../outlet.html')).href);
     await page.evaluate(() => pick('架空の売場'));
+    // 道の駅を選んだら「納品を記録」が画面内に全部見える（iPhone 844px で下半分が切れていた）
+    await page.waitForFunction(() => { const r = document.getElementById('btn-nohin').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; });
+    assert.equal((await page.textContent('#scan-sku-btn')).trim(),'商品バーコードで＋1','「JAN」ではなく現場の言葉');
     const open = async () => {
       await page.click('#btn-nohin');
       await page.selectOption('#f-staff','テスト担当');
@@ -52,6 +55,7 @@ const { chromium } = require(require.resolve('playwright', { paths: [__dirname, 
     };
     await read('https://example.invalid/?c=10000001');
     await read('10000002');
+    assert.equal(await page.evaluate(() => document.getElementById('scan-review').open),true,'読んだら取消できる明細を開いておく');
     await read('10000003');
     await qty.fill('2');
     await save();
@@ -84,17 +88,26 @@ const { chromium } = require(require.resolve('playwright', { paths: [__dirname, 
     assert.doesNotMatch(dialogs.at(-1),/出荷済/);
     for (const table of ['products','product_movements','inventory','emptyUpdate']) {
       await open();
-      await read('10000004');
+      if (table === 'products') {
+        await page.click('#scan-review summary');   // 開いて閉じる＝本人が閉じた
+        await page.click('#scan-review summary');
+        await read('10000004');
+        assert.equal(await page.evaluate(() => document.getElementById('scan-review').open),false,'自分で閉じた明細は開き直さない');
+      } else await read('10000004');
       const before = moves.length;
       fail = table;
       await save();
-      assert.match(await page.textContent('#delivery-result'), table==='product_movements' ? /確認できません/ : /納品は記録済み/);
+      const msg = await page.textContent('#delivery-result');
+      assert.match(msg, table==='product_movements' ? /【未確認】納品の記録が保存されたか分かりません/ : /【記録済み】納品の記録/);
+      assert.match(msg, /テスト スライス2mm 300g × 1（袋 10000004）/, '何を記録しようとしたか（品目と袋番号）を出す');
+      assert.match(msg, /再入力せず/);
       assert.equal(await page.isDisabled('#f-save'),true);
       await save();
       assert.equal(moves.length, before + Number(table !== 'product_movements'));
       await page.reload();
       await page.evaluate(() => pick('架空の売場'));
       assert.equal(await page.isDisabled('#btn-nohin'),true);
+      assert.match(await page.textContent('#delivery-result'),/10000004/,'再読込しても何を確認するかが残る');
       await page.click('#delivery-clear');
       fail = '';
     }
