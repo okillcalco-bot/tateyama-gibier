@@ -793,7 +793,7 @@ async function enterList() {
 /* ══════════ 進行中のご注文（一覧のいちばん上）══════════
    注文したあと「届いているのか・いまどうなっているのか」が、履歴を開かないと分からなかった。
    受付・確認済み・発送済みの注文を、開いてすぐの場所に出す。 */
-const ACTIVE_STATUS = { '受注': ['受付しました', 'センターで在庫を確認しています'], '確認済': ['確認済み', '重さ・金額が決まりました。発送の準備中です'], '発送済': ['発送しました', 'お届けまでお待ちください'] };
+const ACTIVE_STATUS = { '受注': ['受付しました', 'センターで在庫を確認しています'], '確認済': ['確認済み', '注文内容を確認しました。重量・金額は確定後にお知らせします'], '発送済': ['発送しました', 'お届けまでお待ちください'] };
 let activeOrders = [];
 async function loadActiveOrders() {
   try {
@@ -985,7 +985,7 @@ function renderHistory() {
         <span class="hcode">${esc(o.order_code || '')}</span></div>
       <div class="hmeta">ご注文日: ${jdate(o.order_date || o.created_at)}${o.delivery_date ? '　／　納品希望: ' + jdate(o.delivery_date) : ''}</div>
       ${itemsHtml}
-      ${o.total_amount ? `<div class="htotal">合計 ${yen(o.total_amount)}<small>（税込）</small></div>` : ''}
+      ${o.total_amount ? `<div class="htotal">${o.status === '受注' || o.status === '確認済' ? '概算合計' : '合計'} ${yen(o.total_amount)}<small>（税込）</small></div>` : ''}
       ${ship}
       ${again}
       ${indBtn}

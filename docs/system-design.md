@@ -147,6 +147,7 @@
 | セットの「出荷のときに選ぶ中身」 | 部位ランダムのブロックなど、入れる棚の商品がその時々で変わるもの。`app_settings.mp_set_choices`＝{list:[{platform,item_code,label,qty,choices:[products.id]}]}。集計では label×数、「出荷した」で番号を選んだ棚の商品を在庫から引く |
 | イベント出店 | `sale_events`・`sale_event_items` |
 
+- 受発注管理: 業務画面の入口は既存の `order-admin.html#shipping`（直近500件中の受注・確認済）。直接開くと出荷データを表示。未発送カードの「注文内容を確認」から詳細で受付。確認済は金額確定の証拠ではないため、取引先向け注文履歴は受注・確認済で概算合計と表示。
 - 出荷: `shipments`（375・送料あり 318）。送料表 `shipping_rates`・`shipping_areas`
 - 単価: `price_master`（ランク別: 標準・地元・スタートメンバー等）＋顧客別単価 `customer_prices`
   - 決め方の順: ①取引先の専用単価 `customer_prices`（customer_id×品種×部位。部位名は末尾の（）と空白を無視して照合）→ ②`price_master` の顧客ランク列（空なら標準）。出荷確定（index.html `directShipPrice`）と請求書の「単価を入れる」（order-admin.html `invFixPrices`）が同じ順で引く。専用単価で入れた明細は `order_items.price_source` に「customer_prices（取引先の専用単価）」と残る
