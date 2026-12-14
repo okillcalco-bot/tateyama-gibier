@@ -5709,6 +5709,39 @@ function shipSliceBadge(item, mms) {
              : ` <span class="badge badge-red" data-slice-mm>🔪 厚さ未指定（お客さんに確認）</span>`;
 }
 
+/* 受発注管理から注文番号を引き継ぐ（?tab=shipping&order=<注文id>&code=<注文番号>。2026-12-14）
+   - 確認済の注文: その注文を割当先にする（状態は変えない）
+   - 受注の注文: 自動では受け付けない（選ぶと確認済になるため）。カードを示して、本人に「📌 この注文に割当」を押してもらう
+   - 一覧に無い・要確認: 注文番号を出して、一覧から選び直してもらう
+   読み込みに失敗したときは使わずに残す（再読込で引き継ぎ直す）。使ったらURLから外す */
+let shipHandoff = (() => {
+  try { const q = new URLSearchParams(location.search); return q.get('tab') === 'shipping' && q.get('order') ? { id: q.get('order'), code: q.get('code') || '' } : null; }
+  catch (e) { return null; }
+})();
+function shipHandoffApply() {
+  if (!shipHandoff) return;
+  const h = shipHandoff; shipHandoff = null;
+  try { const u = new URL(location.href); u.searchParams.delete('order'); u.searchParams.delete('code'); history.replaceState(null, '', u); } catch (e) {}
+  const el = document.getElementById('ship-selected-order');
+  const cached = shipOrdersCache[h.id];
+  const label = esc2(cached ? shipOrderLabel(cached.order) : (h.code || '（番号不明）'));
+  const card = document.getElementById(`order-${h.id}`);
+  const show = (kind, html) => {
+    if (!el) return;
+    el.dataset.handoff = kind;
+    el.style.border = '1px solid ' + (kind === 'ok' ? 'var(--gold)' : 'var(--red, #e05555)');
+    el.style.color = 'var(--text)';
+    el.innerHTML = html;
+  };
+  if (!cached) { show('missing', `⚠ 受発注管理から引き継いだ注文 <strong>${label}</strong> は、出荷処理の一覧にありません（発送済・取消・要確認の可能性）。下の一覧で注文番号を確かめて、選び直してください。`); return; }
+  if (card) { card.style.outline = '2px solid var(--gold)'; try { card.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) {} }
+  if (shipNeedsReview(h.id)) { show('review', `⚠ 引き継いだ注文 <strong>${label}</strong> は要確認（シーモルト取込）のため割り当てできません。受発注管理の注文詳細で未確認項目を確認してください。`); return; }
+  if (cached.order.status !== '確認済') { show('new', `⚠ 引き継いだ注文 <strong>${label}</strong> はまだ受付前（受注）です。自動では受け付けません。内容を確かめて、この注文の「📌 この注文に割当」を押すと受付して割当先になります。`); return; }
+  shipSelectOrder(h.id).then(() => {
+    if (el && el.dataset) { el.dataset.handoff = 'ok'; el.innerHTML = '受発注管理から引き継ぎ ' + el.innerHTML; }
+  });
+}
+
 async function loadShipping() {
   // スタッフキーは求めない（キーが要るのは顧客マスタの操作だけ。2026-08-12）
   shipPendingCustLoad();
@@ -5733,6 +5766,7 @@ async function loadShipping() {
     if (!orders.length) {
       shipOrdersCache = {};
       container.innerHTML = '<div class="empty-state">出荷待ちの注文はありません</div>';
+      shipHandoffApply();
       return;
     }
 
@@ -5846,6 +5880,7 @@ async function loadShipping() {
       shipSelectedOrderId = null;
       maintainShippingScannerFocus();
     }
+    shipHandoffApply();
   } catch (err) {
     container.innerHTML = `<div class="empty-state" style="color:var(--red);">読み込みエラー: ${err.message}</div>`;
   }
