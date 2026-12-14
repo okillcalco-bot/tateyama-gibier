@@ -93,6 +93,7 @@
   .mdish .chips .chip.on{background:var(--moss);color:#fff;border-color:var(--moss)}
   .mdish .chips .chip-a{background:var(--moss-soft);color:var(--moss);font-size:12px;padding:3px 10px}
 </style>
+<script defer src="satoyama.js"></script>
 </head>
 <body>
 <div class="wrap">
@@ -650,6 +651,14 @@ function renderEvent(){
   document.getElementById('main').innerHTML=h;
 }
 
+async function shareAnimal(button){
+  const url=new URL('s.html',location.href);
+  url.searchParams.set('i',button.dataset.animal);
+  try {
+    if(navigator.share) await navigator.share({title:'この一頭の物語',url:url.href});
+    else {await navigator.clipboard.writeText(url.href);button.textContent='公開リンクをコピーしました';}
+  }catch(e){if(e.name!=='AbortError')prompt('公開リンクをコピーしてください',url.href);}
+}
 function render(){
   const p=story.product||{}, i=story.individual, parts=story.parts||[], voices=story.voices||[];
   const blend=story.blend||null;      // 複数頭を混ぜた小分けパックのとき、入っている頭たち
@@ -715,6 +724,15 @@ function render(){
     </div>`;
   }
 
+  const single = !blend?.length && i?.label;
+  if(LANG==='ja'){
+    h+='<section class="card" style="overflow-wrap:anywhere"><h2>この食卓をつなぐ人たち</h2>'
+      +'<p>捕獲した人、肉を仕上げた人、料理した人へ。食べた感想をこの記録に残せます。公開された声は、作り手も読めます。</p>'
+      +'<a class="lnk" href="#meal-voice">食べた感想を残す ›</a>'
+      +'<a class="lnk" href="dishes.html'+(single?'?i='+encodeURIComponent(single):'')+'">'+(single?'この一頭を使った料理を探す':'お店の料理を見る')+' ›</a>'
+      +(single?'<button type="button" class="chip" onclick="shareAnimal(this)" data-animal="'+esc(single)+'">この一頭の公開ページを共有</button>':'')
+      +'</section><section id="satoyama"></section>';
+  }
   /* 感想。特典は付けない。「あなたの一言が、この一頭の記録の最後の行になる」ことが意味。
      書かなくてもスタンプ1つで残せる。送るとその場で掲載され、何人目かが分かる（2026-09-16） */
   const vc=story.voice_count!=null?Number(story.voice_count):voices.length;
@@ -722,7 +740,7 @@ function render(){
   // 送信中・送信後に言語を切り替えても、書きかけの内容は消さない
   const keep=k=>{ const el=document.getElementById(k); return el?el.value:''; };
   const kept={dish:keep('dish'),comment:keep('comment'),nickname:keep('nickname')};
-  h+=`<div class="card">
+  h+=`<div class="card" id="meal-voice">
     <h2><span class="ic">💬</span>${esc(t('h.voice',{what}))}</h2>
     <div style="font-size:13.5px;color:var(--ink2);margin-bottom:6px;line-height:1.8;">
       ${t('voice.p',{count:vc?esc(t('voice.count',{n:vc})):''})}
@@ -758,6 +776,9 @@ function render(){
   }
 
   document.getElementById('main').innerHTML=h;
+  const region=document.getElementById('satoyama');
+  const showRegion=()=>window.Satoyama?.mount(region,rpc,single,true,!!single && i.species==='イノシシ');
+  if(window.Satoyama)showRegion(); else window.addEventListener('load',showRegion,{once:true});
   paintStars(); paintStamps();
   if(myVoice){ const mine=document.querySelector('.voice.mine'); if(mine){ setTimeout(()=>mine.scrollIntoView({behavior:'smooth',block:'center'}),400); } }
 }
