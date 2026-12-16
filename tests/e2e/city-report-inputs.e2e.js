@@ -80,6 +80,10 @@ function rowHt(xml, r) { const m = xml.match(new RegExp('<row r="' + r + '"[^>]*
         { work_date: '2026-08-08', staff_id: 's1', staff_name: '大和田薫', clock_in: '08:00', clock_out: '12:00' },
         { work_date: '2026-08-08', staff_id: 's7', staff_name: '吉田友美', clock_in: '08:00', clock_out: null },
         { work_date: '2026-08-08', staff_id: 's8', staff_name: '黒川珠絵', clock_in: '08:00', clock_out: '13:00' },
+        // 8/12（架空）: 解体側は川島が最後（竹内より遅い）、カット側は石田（2026-12-16 追加の担当）
+        { work_date: '2026-08-12', staff_id: 's9', staff_name: '川島テスト', clock_in: '08:00', clock_out: '17:00' },
+        { work_date: '2026-08-12', staff_id: 's10', staff_name: '竹内テスト', clock_in: '08:00', clock_out: '16:00' },
+        { work_date: '2026-08-12', staff_id: 's11', staff_name: '石田テスト', clock_in: '08:00', clock_out: '17:20' },
       ] : []);
     }
     if (/daily_report_notes/.test(u)) {
@@ -163,6 +167,7 @@ function rowHt(xml, r) { const m = xml.match(new RegExp('<row r="' + r + '"[^>]*
   T('8/5: 沖・田口は最後まで居ても担当にしない', cell(cs, 'G4') !== '沖' && cell(cs, 'G10') !== '田', '');
   T('8/6: 沖と田口だけの日は両方とも 沖', cell(cs, 'H4') === '沖' && cell(cs, 'H10') === '沖', [cell(cs, 'H4'), cell(cs, 'H10')].join(' | '));
   T('8/8（土）: 大橋は退職したので担当にせず、解体側は大和田（12:00）→「大」、カット側は黒川（吉田は未打刻なので後ろ）。週次の行にも入る', cell(cs, 'J4') === '大' && cell(cs, 'J10') === '黒' && cell(cs, 'J5') === '大' && cell(cs, 'J11') === '黒', [cell(cs, 'J4'), cell(cs, 'J10'), cell(cs, 'J5'), cell(cs, 'J11')].join(' | '));
+  T('8/12: 新しい担当 — 解体側は川島（竹内より遅い）→「川」、カット側は石田→「石」', cell(cs, 'N4') === '川' && cell(cs, 'N10') === '石', [cell(cs, 'N4'), cell(cs, 'N10')].join(' | '));
   T('清掃記録の凡例: 大橋・名取を消し、今泉・吉田・川島・竹内・石田・渡邊', /今・・・今泉、吉・・・吉田、川・・・川島、竹・・・竹内、石・・・石田、渡・・・渡邊/.test(cell(cs, 'A14')) && !/大橋|名取/.test(cell(cs, 'A14')), cell(cs, 'A14'));
   T('平日（8/5）は週次の行が空欄', cell(cs, 'G5') === null && cell(cs, 'G11') === null, [cell(cs, 'G5'), cell(cs, 'G11')].join(' | '));
   T('勤怠が無い日（8/7）は清掃アプリの記録で補う（相川→「相」）', cell(cs, 'I4') === '相' && cell(cs, 'I10') === null, [cell(cs, 'I4'), cell(cs, 'I10')].join(' | '));
