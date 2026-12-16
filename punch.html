@@ -227,6 +227,12 @@ h1 { text-align: center; font-size: 16px; color: var(--text2); font-weight: 600;
         <label style="font-size:13px;color:var(--text2);display:block;margin-bottom:4px;">気づいたこと・異常（任意）</label>
         <textarea id="report-note" rows="2" style="width:100%;padding:10px;font-family:inherit;font-size:15px;border:1px solid var(--border);border-radius:10px;" placeholder="例: 前室の石鹸が残りわずか"></textarea>
       </div>
+      <!-- 2026-12-16 沖: 市役所へ出す業務報告書「業務日誌」の特筆事項に載せる一言 -->
+      <div style="margin-top:14px;">
+        <label for="day-note" style="font-size:13px;color:var(--text2);display:block;margin-bottom:4px;">🏛 今日の特記事項（市役所の業務報告書に載ります・任意）</label>
+        <div class="hint" style="margin-top:-2px;margin-bottom:6px;">ジビエセンターに関わる出来事を一言。来客・視察・取材・イベント・機械の故障や修理・行政とのやりとり など。</div>
+        <textarea id="day-note" rows="2" maxlength="200" style="width:100%;padding:10px;font-family:inherit;font-size:15px;border:1px solid var(--border);border-radius:10px;" placeholder="例: 〇〇高校の解体見学（10名）"></textarea>
+      </div>
     </div>
 
     <!-- 押し忘れのお知らせ（本人にだけ出す） -->
@@ -492,6 +498,7 @@ function resetReport() {
   // 温度は基準の値をあらかじめ入れておく（2026-09-16: 温度記録が0件だったため。表示が違うときだけ直す運用）
   roomTemp = (ROOMS.find(r => r.temp) || {}).tempDefault || '';
   const n = document.getElementById('report-note'); if (n) n.value = '';
+  const dn = document.getElementById('day-note'); if (dn) dn.value = '';
   const sk = document.getElementById('stopkill-count'); if (sk) sk.value = '';
   stopkillAuto = false;
   const ska = document.getElementById('stopkill-auto'); if (ska) { ska.style.display = 'none'; ska.textContent = ''; }
@@ -1018,6 +1025,14 @@ async function punchOut() {
       const skipped = ROOMS.filter(r => roomsDone[r.key] === false).map(r => r.key);
       cleanMsg = `<br>清掃 ${n}か所を記録` + (skipped.length ? `（未実施: ${esc(skipped.join('・'))}）` : '');
     } catch (e) { cleanMsg = '<br><span style="color:#b93d3d;">※清掃記録の保存に失敗しました。業務アプリから入力してください。</span>'; }
+    // 特記事項（市役所の業務報告書）。書けなかったら画面に出す（黙って捨てない）
+    const dayNote = (document.getElementById('day-note').value || '').trim();
+    if (dayNote) {
+      try {
+        await sb('POST', 'daily_report_notes', { note_date: workDate, note: dayNote, author: selected.name, source: '退勤' });
+        cleanMsg += `<br>特記事項: ${esc(dayNote)}`;
+      } catch (e) { cleanMsg += '<br><span style="color:#b93d3d;">※特記事項を保存できませんでした。業務アプリの「市役所提出」から入れてください。</span>'; }
+    }
     const skDone = stopkillValue();
     showDone(`${selected.name}さん お疲れさまでした`,
       `退勤 <strong>${t}</strong> ／ 休憩 ${brk}分 ／ 体調: ${esc(hv)}` + (works ? `<br>作業: ${esc(works)}` : '')
@@ -1041,8 +1056,15 @@ async function saveReportOnly() {
       if (sk !== null) patch.stopkill_count = sk;
       await sb('PATCH', 'attendance', patch, `?id=eq.${todayRec.id}`);
     }
+    const dnEl = document.getElementById('day-note');
+    const dayNote = (dnEl.value || '').trim();
+    let noteMsg = '';
+    if (dayNote) {
+      await sb('POST', 'daily_report_notes', { note_date: workDate, note: dayNote, author: selected.name, source: '退勤' });
+      dnEl.value = ''; noteMsg = '／特記事項 1件';
+    }
     beep(true);
-    showToast(`報告を保存しました（清掃 ${n}か所／施設チェック ${fc}項目）`);
+    showToast(`報告を保存しました（清掃 ${n}か所／施設チェック ${fc}項目${noteMsg}）`);
   } catch (e) { beep(false); showToast('報告の保存に失敗しました。通信を確認してください。'); }
   busy = false;
 }

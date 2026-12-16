@@ -2284,15 +2284,26 @@ select.form-input{appearance:none;background-image:url("data:image/svg+xml,%3Csv
     <div class="section">
       <div class="section-title">🏛 市役所提出（指定管理 業務報告書）</div>
       <div style="font-size:12.5px;color:var(--text2);margin-bottom:10px;line-height:1.7;">
-        毎月の「TGC業務報告書」を提出様式そのままのExcelで生成します。<b>業務日誌（出勤人数・受入頭数）と清掃記録はアプリのデータから自動転記</b>。清掃の担当は勤怠から決めます（解体側＝大和田・相川・大橋・名取・今泉、カット側＝白石・吉田・渡邊・黒川のうち、その日いちばん遅くまでいた人。担当が誰も出ていない日は沖）。点検保守は「○（異常なし）」、冷蔵・冷凍庫の温度は施設チェックの記録があればその値・無ければ範囲内の既定値、苦情は「なし」で埋めます（異常があった月だけExcel上で直してください）。<b>打合せ記録簿</b>（農水産課の議事録メール）と<b>収支状況</b>（千葉トラスト会計の月次損益）は下の入力欄に入れておくと Excel に転記されます。収支は翌月に届くため、<b>対象月の1か月前の月次損益</b>を載せます（例: 9月の報告書には8月の収支）。年度業務報告書は4月〜3月の月次報告書の綴りです（下の年度まとめで数字を確認できます）。
+        毎月の「TGC業務報告書」を提出様式そのままのExcelで生成します。<b>業務日誌（出勤人数・受入頭数・特筆事項）と清掃記録はアプリのデータから自動転記</b>。清掃の担当は勤怠から決めます（解体側＝大和田・相川・今泉、カット側＝白石・吉田・渡邊・黒川のうち、その日いちばん遅くまでいた人。担当が誰も出ていない日は沖）。点検保守は「○（異常なし）」、冷蔵・冷凍庫の温度は施設チェックの記録があればその値・無ければ範囲内の既定値、苦情は「なし」で埋めます（異常があった月だけExcel上で直してください）。<b>打合せ記録簿</b>（農水産課の議事録メール）と<b>収支状況</b>（千葉トラスト会計の月次損益）は下の入力欄に入れておくと Excel に転記されます。収支は翌月に届くため、<b>対象月の1か月前の月次損益</b>を載せます（例: 9月の報告書には8月の収支）。年度業務報告書は4月〜3月の月次報告書の綴りです（下の年度まとめで数字を確認できます）。
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px;">
-        <div class="form-group" style="margin:0;"><label>対象月</label><input class="form-input" id="city-report-month" type="month" style="max-width:170px;" onchange="cityInputsLoad()"></div>
+        <div class="form-group" style="margin:0;"><label>対象月</label><input class="form-input" id="city-report-month" type="month" style="max-width:170px;" onchange="cityInputsLoad();if(document.getElementById('city-notes').open)cityNotesLoad()"></div>
         <button class="btn" onclick="cityReportPreview()">📋 データ集計プレビュー</button>
         <button class="btn btn-primary" onclick="cityReportExcel()">⬇ 月次業務報告書（Excel）</button>
         <div class="form-group" style="margin:0;"><label>年度</label><select class="form-input" id="city-report-fy" style="max-width:160px;"></select></div>
         <button class="btn" onclick="cityReportFiscal()">📊 年度まとめ</button>
       </div>
+      <!-- 業務日誌の特筆事項（2026-12-16 沖: 毎日の一言を退勤時かここで書く。自動で書ける事柄と並べて報告書に載る） -->
+      <details id="city-notes" style="margin:0 0 12px;" ontoggle="if(this.open)cityNotesLoad()">
+        <summary style="cursor:pointer;font-weight:700;">📝 業務日誌の特筆事項（対象月ぶん）<span id="city-notes-state" style="font-weight:400;color:var(--text2);margin-left:8px;"></span></summary>
+        <div style="font-size:12px;color:var(--text2);margin:6px 0;line-height:1.6;">市役所定例ミーティング・放射性物質検査の結果判明・産廃の搬出・施設チェックの「要改善」は記録から自動で入ります。それ以外の出来事（来客・視察・取材・イベント・故障や修理など）は、退勤の画面の「今日の特記事項」か、ここで書いてください。</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:flex-end;margin-bottom:8px;">
+          <div class="form-group" style="margin:0;"><label>日付</label><input class="form-input" id="cn-date" type="date" style="max-width:170px;"></div>
+          <div class="form-group" style="margin:0;flex:1;min-width:min(260px,100%);"><label>特記事項</label><input class="form-input" id="cn-text" maxlength="200" placeholder="例: 〇〇高校の解体見学（10名）"></div>
+          <button class="btn btn-primary" onclick="cityNoteAdd()">＋ 追加</button>
+        </div>
+        <div id="city-notes-list" style="overflow-x:auto;"></div>
+      </details>
       <!-- 打合せ記録簿・収支状況の入力（2026-09-18: Excel上の手作業だった2枚をアプリのデータにする） -->
       <details id="city-inputs" style="margin:0 0 12px;" ontoggle="if(this.open)cityInputsLoad()">
         <summary style="cursor:pointer;font-weight:700;">✍ 打合せ記録簿・収支状況の入力（対象月ぶん）<span id="city-inputs-state" style="font-weight:400;color:var(--text2);margin-left:8px;"></span></summary>
@@ -16159,7 +16170,7 @@ async function cityReportData(month) {
    沖（代表）と田口（社員・精肉担当）は基本的に清掃しない。担当が誰も出ていない日は 沖。
    姓で照合する（勤怠の staff_name は「大和田薫」のようにフルネーム） */
 const CITY_CLEAN_ROLES = {
-  '解体室': ['大和田', '相川', '大橋', '名取', '今泉'],
+  '解体室': ['大和田', '相川', '今泉'],   // 2026-12-16 大橋・名取は退職
   '精肉室': ['白石', '吉田', '渡邊', '黒川'],
 };
 const CITY_CLEAN_FALLBACK = '沖';
@@ -16275,6 +16286,137 @@ async function cityInputsSave(kind) {
   } catch (e) { msg.textContent = '保存に失敗: ' + e.message; toast('保存に失敗しました: ' + sbSafeMsg(e), 'error'); }
 }
 /* 打合せ記録簿の転記内容を組み立てる（Excel生成とテストで共用） */
+/* 業務日誌「特筆事項」（2026-12-16 沖「ジビエセンターに関わることを書きたい。毎日報告すればいい」）
+   1日の行に、アプリの記録から自動で書ける事柄と、退勤時・業務アプリで書いた特記事項（daily_report_notes）を並べる。
+   自動: 市役所定例ミーティング／放射性物質検査の結果判明／産廃の搬出／施設チェックの「要改善」 */
+/* 対象月の特筆事項を日ごとに表示（自動の分は灰色、書いた分は取消ボタン付き） */
+async function cityNotesLoad() {
+  const month = cityReportMonthVal();
+  const box = document.getElementById('city-notes-list'), st = document.getElementById('city-notes-state');
+  const dEl = document.getElementById('cn-date');
+  if (dEl && !String(dEl.value).startsWith(month)) dEl.value = month === ymdLocal(new Date()).slice(0, 7) ? ymdLocal(new Date()) : `${month}-01`;
+  box.innerHTML = '<div class="loading"><span class="spin"></span>読み込み中...</div>';
+  const [y, m] = month.split('-').map(Number);
+  const start = `${month}-01`, endEx = new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10);
+  let mine = [];
+  try {
+    mine = await sb('GET', 'daily_report_notes', null, `?note_date=gte.${start}&note_date=lt.${endEx}&deleted_at=is.null&select=id,note_date,note,author,source,created_at&order=note_date.asc,created_at.asc&limit=1000`);
+  } catch (e) {
+    box.innerHTML = `<div style="color:var(--red);font-size:13px;">特記事項を読み込めませんでした（${esc2(sbSafeMsg(e))}）。表の準備（マイグレーション）が済んでいない可能性があります。</div>`;
+    st.textContent = ''; return;
+  }
+  const [x, inputs] = await Promise.all([cityNotesData(month), cityInputsFetch(month).catch(() => ({}))]);
+  x.notes = {};   // 書いた分は下で取消ボタン付きで出す
+  const days = new Date(y, m, 0).getDate();
+  let rows = '', auto = 0;
+  for (let day = 1; day <= days; day++) {
+    const ds = `${month}-${String(day).padStart(2, '0')}`;
+    const a = cityDayNotes(ds, null, inputs, x);
+    const own = mine.filter(n => n.note_date === ds);
+    if (!a.length && !own.length) continue;
+    auto += a.length;
+    rows += `<tr><td style="white-space:nowrap;">${m}/${day}（${'日月火水木金土'[new Date(y, m - 1, day).getDay()]}）</td><td>`
+      + a.map(t => `<div style="color:var(--text2);">🤖 ${esc2(t)}</div>`).join('')
+      + own.map(n => `<div>✍ ${esc2(n.note)} <span style="font-size:11px;color:var(--text2);">（${esc2(n.author || '')}${n.source === '退勤' ? '・退勤時' : ''}）</span> <button class="btn btn-sm" onclick="cityNoteDel('${n.id}')">取消</button></div>`).join('')
+      + '</td></tr>';
+  }
+  st.textContent = `書いた分 ${mine.length}件・自動 ${auto}件` + (x.errors.length ? `（${x.errors.join('、')}を読み込めませんでした）` : '');
+  box.innerHTML = rows ? `<table><thead><tr><th>日</th><th>特筆事項（🤖 自動 ／ ✍ 書いた分）</th></tr></thead><tbody>${rows}</tbody></table>` : '<div style="font-size:13px;color:var(--text2);">この月の特筆事項はまだありません。</div>';
+}
+async function cityNoteAdd() {
+  const date = document.getElementById('cn-date').value, el = document.getElementById('cn-text'), note = el.value.trim();
+  if (!date || !note) { toast('日付と特記事項を入れてください', 'error'); return; }
+  try {
+    await sb('POST', 'daily_report_notes', { note_date: date, note, author: null, source: '業務アプリ' });
+    el.value = ''; toast('特記事項を追加しました'); cityNotesLoad();
+  } catch (e) { toast('特記事項を保存できませんでした: ' + sbSafeMsg(e), 'error'); }
+}
+async function cityNoteDel(id) {
+  if (!confirm('この特記事項を取り消しますか？（報告書に載らなくなります）')) return;
+  try { await sb('PATCH', 'daily_report_notes', { deleted_at: new Date().toISOString() }, `?id=eq.${id}`); toast('取り消しました'); cityNotesLoad(); }
+  catch (e) { toast('取り消せませんでした: ' + sbSafeMsg(e), 'error'); }
+}
+async function cityNotesData(month) {
+  const [y, m] = month.split('-').map(Number);
+  const start = `${month}-01`, endEx = new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10);
+  const out = { notes: {}, rad: {}, waste: {}, ng: {}, errors: [] };
+  const get = async (label, fn) => { try { return await fn(); } catch (e) { out.errors.push(label); return []; } };
+  const [notes, rad, waste, ng] = await Promise.all([
+    get('特記事項（退勤時の入力）', () => sb('GET', 'daily_report_notes', null, `?note_date=gte.${start}&note_date=lt.${endEx}&deleted_at=is.null&select=note_date,note,author,created_at&order=created_at.asc&limit=1000`)),
+    get('放射性物質検査', () => sb('GET', 'individuals', null, `?radiation_result_date=gte.${start}&radiation_result_date=lt.${endEx}&species=eq.イノシシ&select=radiation_result_date,radiation_result&limit=2000`)),
+    get('産廃の搬出', () => sb('GET', 'waste_weighings', null, `?weighed_on=gte.${start}&weighed_on=lt.${endEx}&deleted_at=is.null&select=weighed_on,net_kg&limit=500`)),
+    get('施設チェック', () => sb('GET', 'facility_check_logs', null, `?check_date=gte.${start}&check_date=lt.${endEx}&result=eq.要改善&select=check_date,room,item,note&limit=500`)),
+  ]);
+  notes.forEach(n => { (out.notes[n.note_date] = out.notes[n.note_date] || []).push(String(n.note || '').trim()); });
+  rad.forEach(r => { const o = out.rad[r.radiation_result_date] = out.rad[r.radiation_result_date] || { n: 0, other: 0 }; o.n++; if (!/検出下限値以下|不検出|ND/i.test(r.radiation_result || '')) o.other++; });
+  waste.forEach(w => { out.waste[w.weighed_on] = (out.waste[w.weighed_on] || 0) + (Number(w.net_kg) || 0); });
+  ng.forEach(f => { (out.ng[f.check_date] = out.ng[f.check_date] || []).push(f.item + (f.note ? `（${f.note}）` : '')); });
+  return out;
+}
+function cityDayNotes(ds, d, inputs, x) {
+  const lines = [];
+  const mt = inputs && inputs.meeting && inputs.meeting.data;
+  if (mt && mt.date === ds) lines.push(`市役所定例ミーティング${mt.no ? `（第${mt.no}回）` : ''}${mt.time ? ' ' + mt.time : ''}`);
+  const rad = x.rad[ds];
+  if (rad) lines.push(`放射性物質検査 結果判明 ${rad.n}頭` + (rad.other ? `（うち${rad.other}頭は要確認）` : '（全頭 検出下限値以下）'));
+  if (x.waste[ds]) lines.push(`産廃搬出 ${Math.round(x.waste[ds]).toLocaleString()}kg`);
+  if (x.ng[ds]) lines.push('施設チェック要改善: ' + x.ng[ds].join('、'));
+  (x.notes[ds] || []).filter(Boolean).forEach(n => lines.push(n));
+  return lines;
+}
+function cityRowHeight(sheetXml, r, ht) {
+  return sheetXml.replace(new RegExp('<row r="' + r + '"[^>]*>'), tag => {
+    const selfClose = /\/>$/.test(tag);
+    return tag.replace(/\s(ht|customHeight)="[^"]*"/g, '').replace(/\s*\/?>$/, ' ht="' + ht + '" customHeight="1"' + (selfClose ? '/>' : '>'));
+  });
+}
+/* 議事録を枠の幅で折り返し、ページに分ける（全角=2・半角=1で数える。「・」で始まる行の続きは1字下げ） */
+function cityMeetingPages(text, wrapZen, perPage) {
+  const wd = ch => /[\u0000-\u00ff\uff61-\uff9f]/.test(ch) ? 1 : 2;
+  const lines = [];
+  String(text || '').split('\n').forEach(line => {
+    if (line === '') { lines.push(''); return; }
+    const indent = line.startsWith('・') ? '　' : '';
+    let cur = '', n = 0;
+    for (const ch of line) {
+      if (n + wd(ch) > wrapZen * 2) { lines.push(cur); cur = indent; n = indent ? 2 : 0; }
+      cur += ch; n += wd(ch);
+    }
+    lines.push(cur);
+  });
+  const pages = [];
+  for (let i = 0; i < lines.length; i += perPage) pages.push(lines.slice(i, i + perPage));
+  return pages.length ? pages : [['']];
+}
+/* 打合せ記録簿の1〜31行目（1ページ分）を n ページ分に複製する（行・セル番地・結合セルを31行ずつずらし、改ページを入れる） */
+function cityMeetingClonePages(sheetXml, n) {
+  const rowRe = /<row r="(\d+)"[^>]*?(?:\/>|>[\s\S]*?<\/row>)/g;
+  const rows = [];
+  sheetXml = sheetXml.replace(rowRe, (all, r) => { if (Number(r) <= 31) { rows.push({ r: Number(r), xml: all }); return all; } return ''; });
+  if (n <= 1) return sheetXml;
+  let extra = '';
+  for (let k = 1; k < n; k++) {
+    const off = 31 * k;
+    rows.forEach(({ r, xml }) => {
+      extra += xml.replace(/<row r="\d+"/, `<row r="${r + off}"`).replace(/(<c r="[A-Z]+)(\d+)"/g, (m0, a, rr) => `${a}${Number(rr) + off}"`);
+    });
+  }
+  sheetXml = sheetXml.replace('</sheetData>', extra + '</sheetData>');
+  const merges = (sheetXml.match(/<mergeCell ref="[^"]+"\s*\/>/g) || []);
+  const shift = (ref, off) => ref.replace(/([A-Z]+)(\d+)/g, (m0, c, rr) => c + (Number(rr) + off));
+  let add = '';
+  for (let k = 1; k < n; k++) merges.forEach(mc => { const ref = mc.match(/ref="([^"]+)"/)[1]; if (Number(ref.match(/\d+/)[0]) >= 2) add += `<mergeCell ref="${shift(ref, 31 * k)}"/>`; });
+  sheetXml = sheetXml.replace(/<mergeCells count="(\d+)">([\s\S]*?)<\/mergeCells>/, (m0, c, body) => {
+    const total = Number(c) + (add.match(/<mergeCell /g) || []).length;
+    return `<mergeCells count="${total}">${body}${add}</mergeCells>`;
+  });
+  const brks = Array.from({ length: n - 1 }, (_, k) => `<brk id="${31 * (k + 1)}" max="16383" man="1"/>`).join('');
+  const rb = `<rowBreaks count="${n - 1}" manualBreakCount="${n - 1}">${brks}</rowBreaks>`;
+  sheetXml = /<headerFooter[\s\S]*?(?:\/>|<\/headerFooter>)/.test(sheetXml)
+    ? sheetXml.replace(/(<headerFooter[\s\S]*?(?:\/>|<\/headerFooter>))/, '$1' + rb)
+    : sheetXml.replace(/(<pageSetup[^>]*\/>)/, '$1' + rb);
+  return sheetXml.replace(/<dimension ref="[^"]*"\/>/, `<dimension ref="A1:L${31 * n}"/>`);
+}
 function cityMeetingCells(m) {
   if (!m) return null;
   // 日付は文字列の年月日をそのまま使う（端末のタイムゾーンで前日にずれないように）
@@ -16337,8 +16479,9 @@ async function cityReportExcel() {
   const month = cityReportMonthVal();
   toast('業務報告書を生成中...', 'info');
   try {
-    const [tplRes, d, inputs, plRow, fchecks] = await Promise.all([fetch('tgc-report-template.xlsx?v=' + Date.now()), cityReportData(month), cityInputsFetch(month), cityPlForReport(month),
-      sb('GET', 'facility_check_logs', null, `?check_date=gte.${month}-01&check_date=lt.${new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 1)).toISOString().slice(0, 10)}&value=not.is.null&select=check_date,item,value,result&limit=2000`).catch(() => [])]);
+    const [tplRes, d, inputs, plRow, fchecks, notesExtra] = await Promise.all([fetch('tgc-report-template.xlsx?v=' + Date.now()), cityReportData(month), cityInputsFetch(month), cityPlForReport(month),
+      sb('GET', 'facility_check_logs', null, `?check_date=gte.${month}-01&check_date=lt.${new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 1)).toISOString().slice(0, 10)}&value=not.is.null&select=check_date,item,value,result&limit=2000`).catch(() => []),
+      cityNotesData(month)]);
     if (!tplRes.ok) throw new Error('テンプレートを取得できませんでした（デプロイ直後は1分ほど待って再試行）');
     const files = await cityUnzip(await tplRes.arrayBuffer());
     const dec = new TextDecoder(), enc = new TextEncoder();
@@ -16388,7 +16531,12 @@ async function cityReportExcel() {
         patch('1業務日誌', 'A' + r, { num: serial(d.y, d.m, day) });
         patch('1業務日誌', 'C' + r, { num: (d.attByDay[ds] || new Set()).size });
         patch('1業務日誌', 'D' + r, { num: d.indByDay[ds] || 0 });
-        patch('1業務日誌', 'E' + r, { str: ' ' });
+        const notes = cityDayNotes(ds, d, inputs, notesExtra);
+        patch('1業務日誌', 'E' + r, { str: notes.length ? notes.join('／') : ' ' });
+        if (notes.length) {
+          const len = notes.join('／').length, rows = Math.ceil(len / 30);
+          if (rows > 1) xml['1業務日誌'] = cityRowHeight(xml['1業務日誌'], r, Math.min(15 * rows, 120));
+        }
       } else {
         ['A', 'B', 'C', 'D', 'E'].forEach(c => patch('1業務日誌', c + r, { blank: true }));
       }
@@ -16443,19 +16591,24 @@ async function cityReportExcel() {
       patch('4打ち合わせ記録簿', 'D7', { str: mc.client });
       patch('4打ち合わせ記録簿', 'D9', { str: mc.contractor });
       patch('4打ち合わせ記録簿', 'J9', { str: mc.method });
-      patch('4打ち合わせ記録簿', 'B11', { str: mc.items });
-      // 協議事項は B11:K31（21行）の結合セル。行数が多いときは行の高さを広げて切れないようにする
-      // （幅 ≒ 全角44字/行、1行 ≒ 15pt。既定は 21行×23pt）
-      const lines = mc.items.split('\n').reduce((s, l) => s + Math.max(1, Math.ceil(l.length / 44)), 0);
-      const rowHt = Math.max(23, Math.ceil(lines * 15 / 21));
-      if (rowHt > 23) {
-        for (let r = 11; r <= 31; r++) {
-          xml['4打ち合わせ記録簿'] = xml['4打ち合わせ記録簿'].replace(new RegExp('<row r="' + r + '"[^>]*>'), tag => {
-            const selfClose = /\/>$/.test(tag);
-            return tag.replace(/\s(ht|customHeight)="[^"]*"/g, '').replace(/\s*\/?>$/, ' ht="' + rowHt + '" customHeight="1"' + (selfClose ? '/>' : '>'));
-          });
+      // 協議事項は B11:K31 の枠（全角 約52字 × 30行）。収まらないときは、1〜31行目を同じ書式で下に複製して
+      // 2頁目以降を作り、議事録の続きを流し込む（2026-12-16 沖「議事録はコピペしてエクセルの形式に合わせて」。
+      // それまでは行の高さを伸ばして1枠に詰めていたため、見出しの無いページが続いていた）
+      const pages = cityMeetingPages(mc.items, 52, 30);
+      xml['4打ち合わせ記録簿'] = cityMeetingClonePages(xml['4打ち合わせ記録簿'], pages.length);
+      pages.forEach((pg, k) => {
+        const off = 31 * k;
+        if (k > 0) {
+          patch('4打ち合わせ記録簿', 'B' + (4 + off), { str: mc.no });
+          patch('4打ち合わせ記録簿', 'J' + (7 + off), { str: mc.date });
+          patch('4打ち合わせ記録簿', 'J' + (8 + off), { str: mc.place });
+          patch('4打ち合わせ記録簿', 'D' + (7 + off), { str: mc.client });
+          patch('4打ち合わせ記録簿', 'D' + (9 + off), { str: mc.contractor });
+          patch('4打ち合わせ記録簿', 'J' + (9 + off), { str: mc.method });
         }
-      }
+        if (pages.length > 1) patch('4打ち合わせ記録簿', 'J' + (4 + off), { str: `${k + 1}／${pages.length}` });
+        patch('4打ち合わせ記録簿', 'B' + (11 + off), { str: pg.join('\n') + (k < pages.length - 1 ? '\n（次頁へ続く）' : '') });
+      });
     }
     // 6収支状況（入力欄の収支＝対象月の1か月前を転記。無ければ見出しだけ）
     const fy = plM >= 4 ? plY : plY - 1;
@@ -16477,6 +16630,7 @@ async function cityReportExcel() {
     a.download = `TGC業務報告書_令和${d.y - 2018}年${d.m}月.xlsx`;
     a.click(); URL.revokeObjectURL(a.href);
     playFeedbackSound(true);
+    if (notesExtra.errors.length) warnSticky('⚠ 業務日誌の特筆事項のうち、次を読み込めず空欄にしました: ' + notesExtra.errors.join('、') + '。Excel上で補ってください');
     toast(`業務報告書（${era}）を生成しました。打合せ記録 ${mc ? '転記済み' : '未入力'}・収支 ${plRow ? plEra + '分を転記' : plEra + '分が未入力（空欄）'}。温度記録・点検の△✕はExcel上で仕上げてください`, plRow ? undefined : 'error');
   } catch (e) {
     playFeedbackSound(false);
