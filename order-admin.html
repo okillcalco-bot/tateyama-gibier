@@ -2627,19 +2627,53 @@ function orderIsBilledTo(o,custId){
    押せば作れてしまった。請求書は「確認」ではなく止める。直すときは元の請求書を取消してから作る。
    発行の直前にデータベースで確かめる（一覧を開いた後に別の端末で発行された分も拾う）。
    確かめられなかったときも発行しない（黙って作らない）。納品書・見積書・領収書は今までどおり確認だけ。 */
-async function invAliveInvoiceConflicts(orderIds,exceptDocId){
+/* 明細ごとの請求（2026-12-17 沖「請求書の発行もわけたい」。南房企画 12/7 の注文をモモとロースで2枚に分けた）。
+   請求書の控え（documents.snapshot）の order_item_ids に、その請求書に入れた注文明細の id を持つ。
+   注文×請求書ごとの範囲: order_item_ids のうちその注文の明細が1つも無い（または order_item_ids が無い＝以前の請求書）
+   ときは「注文まるごと」。明細の範囲が重ならなければ、同じ注文に2枚目の請求書を出してよい。 */
+function invDocCoversOrder(oii,itemIdsOfOrder){
+  if(!Array.isArray(oii)||!oii.length) return null;
+  const s=new Set(oii); const hit=(itemIdsOfOrder||[]).filter(x=>s.has(x));
+  return hit.length?new Set(hit):null;   // null＝注文まるごと
+}
+// docs: [{doc_number,oii}]（その注文に紐付いた、取消されていない請求書）
+function invOrderCoverage(order,docs){
+  const ids=(order.order_items||[]).map(t=>t.id).filter(Boolean);
+  const billed=new Set(); let whole=false; const nums=[];
+  (docs||[]).forEach(d=>{ const c=invDocCoversOrder(d.oii,ids); if(c===null) whole=true; else c.forEach(x=>billed.add(x)); if(d.doc_number&&!nums.includes(d.doc_number)) nums.push(d.doc_number); });
+  if((docs||[]).length&&(whole||ids.every(x=>billed.has(x)))) return {state:'all',billed:new Set(ids),docs:nums};
+  return {state:billed.size?'part':'none',billed,docs:nums};
+}
+async function invAliveInvoiceConflicts(orderIds,exceptDocId,itemIds){
   const ids=[...new Set((orderIds||[]).filter(Boolean))];
   if(!ids.length) return [];
   // 1つの注文に生きている請求書が2枚以上あることがある（例: モモとロースを分けて請求）。
   // 以前は注文ごとに1枚しか覚えておらず（Mapのキーが注文）、出し直しで1枚だけ取消→残りと新しい請求書で二重請求になった
   // （2026-12-17 南房企画: 069が残ったまま071が発行された）。注文×請求書の組をすべて返す。
   const out=new Map();
-  const add=(order_id,document_id,doc_number)=>{ out.set(order_id+'|'+document_id,{order_id,doc_number:doc_number||'番号不明',document_id}); };
-  const direct=await sb('GET','documents','',`?order_id=in.(${ids.join(',')})&doc_type=eq.請求書&status=neq.取消&select=id,order_id,doc_number,doc_type,status`);
-  (direct||[]).forEach(d=>{ if(!ids.includes(d.order_id)) return; if(d.id&&d.id===exceptDocId) return; if(d.doc_type&&d.doc_type!=='請求書') return; if(d.status==='取消') return; add(d.order_id,d.id,d.doc_number); });
-  const links=await sb('GET','document_orders','',`?order_id=in.(${ids.join(',')})&select=order_id,document_id,documents(doc_type,status,doc_number)`);
-  (links||[]).forEach(l=>{ const d=l.documents; if(!ids.includes(l.order_id)) return; if(!d||d.doc_type!=='請求書'||d.status==='取消') return; if(exceptDocId&&l.document_id===exceptDocId) return; add(l.order_id,l.document_id,d.doc_number); });
-  return [...out.values()];
+  const add=(order_id,document_id,doc_number,oii)=>{ out.set(order_id+'|'+document_id,{order_id,doc_number:doc_number||'番号不明',document_id,oii:Array.isArray(oii)?oii:null}); };
+  const direct=await sb('GET','documents','',`?order_id=in.(${ids.join(',')})&doc_type=eq.請求書&status=neq.取消&select=id,order_id,doc_number,doc_type,status,oii:snapshot->order_item_ids`);
+  (direct||[]).forEach(d=>{ if(!ids.includes(d.order_id)) return; if(d.id&&d.id===exceptDocId) return; if(d.doc_type&&d.doc_type!=='請求書') return; if(d.status==='取消') return; add(d.order_id,d.id,d.doc_number,d.oii); });
+  // 紐付けの先の請求書は番号で読み直す（控えの order_item_ids を一番外側の列として読むため。埋め込みの中のJSONの道筋は使わない）
+  const links=await sb('GET','document_orders','',`?order_id=in.(${ids.join(',')})&select=order_id,document_id`);
+  const ldIds=[...new Set((links||[]).map(l=>l.document_id).filter(Boolean))];
+  const ldocs=ldIds.length?await sb('GET','documents','',`?id=in.(${ldIds.join(',')})&select=id,doc_type,status,doc_number,oii:snapshot->order_item_ids`):[];
+  const ldMap=new Map((ldocs||[]).map(d=>[d.id,d]));
+  (links||[]).forEach(l=>{ const d=ldMap.get(l.document_id); if(!ids.includes(l.order_id)) return; if(!d||d.doc_type!=='請求書'||d.status==='取消') return; if(exceptDocId&&l.document_id===exceptDocId) return; add(l.order_id,l.document_id,d.doc_number,d.oii); });
+  let conf=[...out.values()];
+  // 明細を選んで出す請求書は、明細の範囲が重なる請求書だけを「同じ注文の請求書」とみなす
+  const want=Array.isArray(itemIds)?itemIds.filter(Boolean):[];
+  if(want.length&&conf.length){
+    const its=await sb('GET','order_items','',`?order_id=in.(${[...new Set(conf.map(c=>c.order_id))].join(',')})&select=id,order_id`);
+    const byOrder={}; (its||[]).forEach(t=>{ (byOrder[t.order_id]=byOrder[t.order_id]||[]).push(t.id); });
+    conf=conf.filter(c=>{
+      const mine=invDocCoversOrder(want,byOrder[c.order_id]||[]);   // 新しい請求書がこの注文のどこまでか
+      const theirs=invDocCoversOrder(c.oii,byOrder[c.order_id]||[]);
+      if(mine===null||theirs===null) return true;
+      return [...mine].some(x=>theirs.has(x));
+    });
+  }
+  return conf.map(({oii,...c})=>c);
 }
 function invConflictMessage(conf,codeOf){
   return `この注文には、もう請求書があります。同じ注文に2枚目の請求書は作れません。\n\n`
@@ -2650,9 +2684,9 @@ function invConflictMessage(conf,codeOf){
 // 2026-11-14: 宛名を間違えて出したあと、出し直せなかった（沖「宛名を間違えやすい入力方式なのに、もう一度出そうとすると出せない」）。
 //   同じ注文の請求書があるときは、元の請求書を「取消」にして作り直すかを聞く（2枚が同時に生きている状態は作らない）。
 //   入金の記録がある請求書・ほかの注文もまとめた請求書は、ここでは取消さない（請求書一覧で確かめてから）。
-async function invGuardNoDoubleInvoice(orderIds,codeOf,exceptDocId){
+async function invGuardNoDoubleInvoice(orderIds,codeOf,exceptDocId,itemIds){
   let conf;
-  try{ conf=await invAliveInvoiceConflicts(orderIds,exceptDocId); }
+  try{ conf=await invAliveInvoiceConflicts(orderIds,exceptDocId,itemIds); }
   catch(e){ alert('同じ注文の請求書がもう無いかを確かめられなかったため、発行していません。\n通信を確かめて、もう一度押してください。\n\n'+String(e.message||e)); return false; }
   if(!conf.length) return true;
   return await invOfferReissue(conf,orderIds,codeOf);
@@ -4571,6 +4605,7 @@ function invCollect(){
     memo:(invGv('invMemo')||'').trim(),
     customer_id:invGv('invCustomerId')||null,
     order_ids:invLinkedOrderIds.slice(),
+    order_item_ids:invLinkedItemIds.length?invLinkedItemIds.slice():undefined,
     type:invType,
     proviso:invGv('invProviso')||'',
     bank:invSpec().bank?(invGv('invBank')||s.bank||''):'',
@@ -4586,6 +4621,7 @@ function invCollect(){
 function invResetForm(){
   invEditingId=null;
   invLinkedOrderIds=[];
+  invLinkedItemIds=[];
   ['invCustomerInput','invCustomerId','invName','invSubject','invAddress','invMemo','invProviso'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});
   document.getElementById('invHonorific').value='御中';
   document.getElementById('invDate').value=today();
@@ -4618,6 +4654,7 @@ function invUpdateEditBanner(){
 // ── 注文から取り込む（締め請求・二重請求防止） ──
 let invPullOrders=[];            // 検索結果
 let invLinkedOrderIds=[];        // この請求書に紐付ける注文ID
+let invLinkedItemIds=[];         // この請求書に入れた注文明細のID（明細を選んで分けて請求するため。snapshot.order_item_ids）
 const INV_BILLABLE=['発送済','納品完了'];
 
 function invPullRange(){
@@ -4665,22 +4702,34 @@ async function invPullSearch(){
     const orders=(await sb('GET','orders','',q)).filter(o=>orderIsBilledTo(o,custId)&&!orderCashPaid(o));   // 現金受領済は出さない
     if(seq!==invPullSeq) return;
     // 取消されていない請求書に紐付いている注文＝請求済み（取消された請求書の分は再請求できる）
-    let billed=new Set(); const billedDoc=new Map();
+    // 明細を選んで出した請求書（snapshot.order_item_ids）は、その明細だけを請求済みにする（残りは「一部請求済」で取り込める）
+    let billed=new Set(); const billedDoc=new Map(); const covMap=new Map();
     if(orders.length){
       const ids=orders.map(o=>o.id);
       const links=await sb('GET','document_orders','',`?order_id=in.(${ids.join(',')})&select=order_id,document_id`);
       if(links.length){
         const docIds=[...new Set(links.map(l=>l.document_id))];
-        const docs=await sb('GET','documents','',`?id=in.(${docIds.join(',')})&select=id,status,doc_number,doc_type`);
+        const docs=await sb('GET','documents','',`?id=in.(${docIds.join(',')})&select=id,status,doc_number,doc_type,oii:snapshot->order_item_ids`);
         // 請求済み＝取消されていない「請求書」に入っている注文（納品書だけの注文は未請求。月まとめと同じ判定・2026-11-08）
-        const alive=new Map(docs.filter(d=>d.status!=='取消'&&(d.doc_type||'請求書')==='請求書').map(d=>[d.id,d.doc_number]));
-        links.forEach(l=>{ if(alive.has(l.document_id)){ billed.add(l.order_id); billedDoc.set(l.order_id,alive.get(l.document_id)); } });
+        const alive=new Map(docs.filter(d=>d.status!=='取消'&&(d.doc_type||'請求書')==='請求書').map(d=>[d.id,d]));
+        const byOrder=new Map();
+        links.forEach(l=>{ const d=alive.get(l.document_id); if(!d) return; if(!byOrder.has(l.order_id)) byOrder.set(l.order_id,[]); byOrder.get(l.order_id).push({doc_number:d.doc_number,oii:d.oii}); });
+        orders.forEach(o=>{
+          if(!byOrder.has(o.id)) return;
+          const cov=invOrderCoverage(o,byOrder.get(o.id));
+          covMap.set(o.id,cov);
+          if(cov.state==='all'){ billed.add(o.id); billedDoc.set(o.id,cov.docs.join('・')); }
+        });
       }
     }
     if(seq!==invPullSeq) return;
     const showBilled=document.getElementById('invPullShowBilled').checked;
     const dkey=o=>String(o.delivery_date||o.order_date||'');
-    invPullOrders=orders.map(o=>({...o,_billed:billed.has(o.id),_doc:billedDoc.get(o.id)||''})).filter(o=>showBilled||!o._billed)
+    invPullOrders=orders.map(o=>{
+      const cov=covMap.get(o.id), part=!!(cov&&cov.state==='part');
+      const rest=part?(o.order_items||[]).filter(t=>!cov.billed.has(t.id)).reduce((a,t)=>a+(Number(t.subtotal!=null?t.subtotal:t.amount)||0),0):null;
+      return {...o,_billed:billed.has(o.id),_doc:billedDoc.get(o.id)||(part?cov.docs.join('・'):''),_part:part,_billedItems:cov?cov.billed:new Set(),_rest:rest};
+    }).filter(o=>showBilled||!o._billed)
       .sort((a,b)=>(a._billed-b._billed)||(a._billed?dkey(b).localeCompare(dkey(a)):dkey(a).localeCompare(dkey(b))));
     const docNames=[...new Set(billedDoc.values())];
     const docText=docNames.slice(0,3).join('・')+(docNames.length>3?` ほか${docNames.length-3}枚`:'');
@@ -4692,22 +4741,34 @@ async function invPullSearch(){
       return;
     }
     const un=invPullOrders.filter(o=>!o._billed);
-    const sum=un.reduce((s,o)=>s+Number(o.total_amount||0),0);
+    const sum=un.reduce((s,o)=>s+(o._part?o._rest:Number(o.total_amount||0)),0);
     res.innerHTML=(un.length?`未請求 <strong>${un.length}件</strong>（合計 &yen;${sum.toLocaleString()}）に✓を付けました`:'未請求の納品はありません')
       +(billed.size?` ／ 請求済み ${billed.size}件（${esc(docText)}）${showBilled?'は灰色':'は非表示'}`:'')
       +(r?`（${esc(periodLabel)}）`:'');
     list.innerHTML=invPullOrders.map((o,i)=>{
-      const items=(o.order_items||[]).map(t=>`${t.species||''} ${t.part_name||''}`).filter(x=>x.trim()).join('、');
-      return `<label style="display:flex;gap:8px;align-items:flex-start;padding:7px 6px;border-bottom:1px solid var(--border);${o._billed?'opacity:.55':''}">
-        <input type="checkbox" class="inv-pull-cb" data-i="${i}" ${o._billed?'disabled title="請求済みのため取り込めません（元の請求書を取消すと取り込めます）"':'checked'} style="margin-top:3px;accent-color:var(--gold)">
+      const its=(o.order_items||[]);
+      const items=its.map(t=>`${t.species||''} ${t.part_name||''}`).filter(x=>x.trim()).join('、');
+      // 明細を選ぶ（1つの注文を分けて請求する）。請求済みの明細は選べない
+      const kg=t=>{ const w=Number(t.weight_kg!=null?t.weight_kg:t.weight)||0; return w>0?` ${w}kg`:''; };
+      const pick=(!o._billed&&(its.length>1||o._part))?`<details class="inv-pull-items" style="margin-top:3px" ${o._part?'open':''}>
+          <summary style="font-size:.73rem;color:var(--gold);cursor:pointer">明細を選ぶ（${its.length}点・分けて請求するとき）</summary>
+          ${its.map(t=>{ const done=o._billedItems.has(t.id); return `<label style="display:flex;gap:6px;align-items:center;font-size:.74rem;padding:2px 0 2px 4px;${done?'opacity:.55':''}">
+            <input type="checkbox" class="inv-pull-it" data-i="${i}" data-item="${esc(t.id)}" ${done?'disabled':'checked'} style="accent-color:var(--gold)">
+            <span>${esc(`${t.species||''} ${t.part_name||''}`.trim())}${kg(t)}</span>
+            <span style="margin-left:auto">&yen;${(Number(t.subtotal!=null?t.subtotal:t.amount)||0).toLocaleString()}${done?' ・請求済':''}</span></label>`; }).join('')}
+        </details>`:'';
+      return `<div class="inv-pull-row" style="display:flex;gap:8px;align-items:flex-start;padding:7px 6px;border-bottom:1px solid var(--border);${o._billed?'opacity:.55':''}">
+        <input type="checkbox" class="inv-pull-cb" data-i="${i}" ${o._billed?'disabled title="請求済みのため取り込めません（元の請求書を取消すと取り込めます）"':'checked'} style="margin-top:3px;accent-color:var(--gold)" aria-label="${esc(o.order_code||'')}を取り込む">
         <span style="flex:1;min-width:0">
           <strong style="font-size:.82rem">${o.delivery_date||o.order_date||''}</strong>
           <span style="color:var(--text2);font-size:.75rem"> ${esc(o.order_code||'')} ・ ${esc(o.status||'')}${o.customer_id!==custId?' ・ 届け先 '+esc(o.customer_name||''):''}</span>
           ${o._billed?`<span style="font-size:.68rem;background:rgba(106,158,90,.15);color:#3d7a34;border-radius:4px;padding:1px 5px;margin-left:4px">請求済 ${esc(o._doc)}</span>`:''}
+          ${o._part?`<span style="font-size:.68rem;background:rgba(201,162,39,.15);color:#8a6d00;border-radius:4px;padding:1px 5px;margin-left:4px">一部請求済 ${esc(o._doc)}</span>`:''}
           <br><span style="font-size:.73rem;color:var(--text2)">${esc(items)}</span>
-          <span style="float:right;font-weight:700;font-size:.8rem">&yen;${Number(o.total_amount||0).toLocaleString()}</span>
+          <span style="float:right;font-weight:700;font-size:.8rem">${o._part?'残り ':''}&yen;${Number(o._part?o._rest:(o.total_amount||0)).toLocaleString()}</span>
+          ${pick}
         </span>
-      </label>`;
+      </div>`;
     }).join('');
     acts.style.display='flex';
   }catch(e){ if(seq===invPullSeq) res.textContent='納品記録を読み込めませんでした: '+e.message; }
@@ -4738,11 +4799,29 @@ async function invPullApply(){
     const rows=await sb('GET','inventory','',`?id=in.(${invIds.join(',')})&select=id,grade`);
     rows.forEach(r=>{gradeMap[r.id]=r.grade;});
   }
-  picked.forEach(o=>{ if(!invLinkedOrderIds.includes(o.id)) invLinkedOrderIds.push(o.id); });
+  // 明細を選んだ分だけ取り込む（請求済みの明細は入れない）。送料は、その注文で最初の請求書にだけ載せる
+  const use=[]; const skipped=[];
+  picked.forEach(o=>{
+    const idx=invPullOrders.indexOf(o);
+    const boxes=[...document.querySelectorAll(`.inv-pull-it[data-i="${idx}"]`)];
+    let its=(o.order_items||[]).filter(t=>!(o._billedItems&&o._billedItems.has(t.id)));
+    if(boxes.length){ const on=new Set(boxes.filter(b=>b.checked&&!b.disabled).map(b=>b.dataset.item)); its=its.filter(t=>on.has(String(t.id))); }
+    if(!its.length){ skipped.push(o.order_code||o.id); return; }
+    const partial=o._part||its.length<(o.order_items||[]).length;
+    use.push({o,its,partial});
+  });
+  if(!use.length){ alert('取り込む明細がありません（明細のチェックを確かめてください）'+(skipped.length?'\n'+skipped.join('・'):'')); return; }
+  if(skipped.length) alert('明細を1つも選んでいない注文は取り込みませんでした: '+skipped.join('・'));
+  const pickedUse=use.map(u=>({...u.o,order_items:u.its,shipments:u.o._part?[]:u.o.shipments}));
+  use.forEach(u=>{ if(!invLinkedOrderIds.includes(u.o.id)) invLinkedOrderIds.push(u.o.id); });
+  // 明細の範囲を控えに残す（分けて請求したときに、残りの明細をあとで別の請求書に取り込めるように）
+  if(use.some(u=>u.partial)||invLinkedItemIds.length){
+    use.forEach(u=>u.its.forEach(t=>{ if(t.id&&!invLinkedItemIds.includes(t.id)) invLinkedItemIds.push(t.id); }));
+  }
   // 既存の空行を捨てて、まとめた明細を積む
   const keep=invLines.filter(l=>(l.name||'').trim()!==''||invLineAmount(l)>0);
   const _cust=allCustomers.find(c=>c.id===document.getElementById('invCustomerId').value);
-  keep.push(...invBuildLinesFromOrders(picked,gradeMap,_cust?.price_rank||'standard',_cust));
+  keep.push(...invBuildLinesFromOrders(pickedUse,gradeMap,_cust?.price_rank||'standard',_cust));
   invLines=keep.length?keep:[newInvLine()];
   renderInvLines();
 
@@ -4949,8 +5028,16 @@ async function invBatchSearch(){
       if(links.length){
         const docs=await invChunkedGet('documents','id',[...new Set(links.map(l=>l.document_id))],'id,status,doc_type,doc_number,customer_id,total_amount,snapshot');
         const aliveDocs=docs.filter(d=>d.status!=='取消'&&(d.doc_type||'請求書')==='請求書');
-        const alive=new Set(aliveDocs.map(d=>d.id));
-        links.forEach(l=>{ if(alive.has(l.document_id)) billed.add(l.order_id); });
+        const alive=new Map(aliveDocs.map(d=>[d.id,d]));
+        // 明細を選んで出した請求書（snapshot.order_item_ids）がある注文は、残りの明細だけを月まとめに入れる（送料は最初の請求書で済み）
+        const byOrder=new Map();
+        links.forEach(l=>{ const d=alive.get(l.document_id); if(!d) return; if(!byOrder.has(l.order_id)) byOrder.set(l.order_id,[]); byOrder.get(l.order_id).push({doc_number:d.doc_number,oii:d.snapshot&&d.snapshot.order_item_ids}); });
+        orders.forEach(o=>{
+          if(!byOrder.has(o.id)) return;
+          const cov=invOrderCoverage(o,byOrder.get(o.id));
+          if(cov.state==='all') billed.add(o.id);
+          else if(cov.state==='part'){ o.order_items=(o.order_items||[]).filter(t=>!cov.billed.has(t.id)); o.shipments=[]; o._part=true; }
+        });
         // この期間の発行済みの請求書は「発行した請求書」に出し、何度でもPDF・印刷できるようにする（2026-10-06）。
         // 以前は発行した直後しか出ず、集計し直すと選べなくなっていた。番号はそのまま（発行し直さない＝二重請求にしない）
         issuedDocs=aliveDocs.filter(d=>d.snapshot&&Array.isArray(d.snapshot.lines)).map(d=>{
@@ -5437,6 +5524,8 @@ function invBatchPayload(g){
     subject:r.label, date, due:endOfNextMonth(date),
     memo:note?`【出荷内訳】\n${note}`:'',
     customer_id:c.id, order_ids:g.orders.map(o=>o.id), type:'請求書', proviso:'',
+    // 一部請求済の注文が混ざるときは、入れた明細を控えに残す（残りの明細をまた請求しないように）
+    order_item_ids:g.orders.some(o=>o._part)?g.orders.flatMap(o=>(o.order_items||[]).map(t=>t.id).filter(Boolean)):undefined,
     bank:s.bank||'',
     issuer:{issuer_name:s.issuer_name,issuer_sub:s.issuer_sub,postal:s.postal,address:s.address,tel:s.tel,email:s.email,reg_number:s.reg_number},
     seal:s.seal_data_url||'',
@@ -5482,7 +5571,7 @@ async function invIssuePayloadNow(p){
   const c=invCalcLines(p.lines);
   // 月まとめでも、集計した後に別の画面で請求書が作られていたら、その請求先は発行しない（2026-11-08）
   if(p.type==='請求書' && p.order_ids && p.order_ids.length){
-    const conf=await invAliveInvoiceConflicts(p.order_ids);
+    const conf=await invAliveInvoiceConflicts(p.order_ids,null,p.order_item_ids);
     if(conf.length) throw new Error(`同じ注文の請求書がもうあります（${[...new Set(conf.map(x=>x.doc_number))].join('・')}）。集計し直してください`);
   }
   for(let attempt=0;attempt<4;attempt++){
@@ -5534,10 +5623,10 @@ function invUpdateLinkedNote(){
   if(!el) return;
   if(invLinkedOrderIds.length){
     el.style.display='';
-    el.innerHTML=`🔗 この請求書には <strong>${invLinkedOrderIds.length}件の注文</strong> が紐付いています（発行すると請求済みになり、二重請求を防ぎます）。 <a href="javascript:void(0)" onclick="invClearLinked()" style="font-weight:700">紐付けを外す</a>`;
+    el.innerHTML=`🔗 この請求書には <strong>${invLinkedOrderIds.length}件の注文</strong>${invLinkedItemIds.length?`（選んだ明細 ${invLinkedItemIds.length}点）`:''} が紐付いています（発行すると請求済みになり、二重請求を防ぎます）。 <a href="javascript:void(0)" onclick="invClearLinked()" style="font-weight:700">紐付けを外す</a>`;
   }else{ el.style.display='none'; el.innerHTML=''; }
 }
-function invClearLinked(){ invLinkedOrderIds=[]; invUpdateLinkedNote(); }
+function invClearLinked(){ invLinkedOrderIds=[]; invLinkedItemIds=[]; invUpdateLinkedNote(); }
 
 // ── 印刷（発行・再印刷・プレビュー共通。ペイロードから描画＝発行後はスナップショットで不変） ──
 function invRenderPrint(p,number,opts){
@@ -5736,7 +5825,7 @@ async function invIssue(){
   if(!p.lines.length){alert('明細を1行以上入力してください');return}
   // 取り込んだ注文に、もう請求書が無いかをデータベースで確かめる（編集中の請求書そのものは除く・2026-11-08）
   if(invType==='請求書' && p.order_ids && p.order_ids.length){
-    if(!(await invGuardNoDoubleInvoice(p.order_ids,id=>id,invEditingId||null))) return;
+    if(!(await invGuardNoDoubleInvoice(p.order_ids,id=>id,invEditingId||null,p.order_item_ids))) return;
   }
   const c=invCalcLines(p.lines);
   // 発行前の点検（止めはしないが、確認画面の先頭に出す）
@@ -5908,6 +5997,7 @@ function invFillFormFrom(r,asCopy,forceType){
   if(!invLines.length) invLines=[newInvLine()];
   // 複製時は注文の紐付けを引き継がない（同じ注文を二重請求しないため）
   invLinkedOrderIds=asCopy?[]:((p.order_ids||[]).slice());
+  invLinkedItemIds=asCopy?[]:((p.order_item_ids||[]).slice());
   renderInvLines();
   invUpdateLinkedNote();
   // 納品記録も開いた書類の取引先のものに読み直す（前の取引先の一覧が残らないように）
@@ -5945,6 +6035,7 @@ function invConvert(id,toType){
   invUpdateEditBanner();
   // 変換元の注文紐付けは請求書のときだけ引き継ぐ（二重請求の判定に使うため）
   invLinkedOrderIds=(toType==='請求書'&&r.snapshot&&r.snapshot.order_ids)?r.snapshot.order_ids.slice():[];
+  invLinkedItemIds=(toType==='請求書'&&r.snapshot&&Array.isArray(r.snapshot.order_item_ids))?r.snapshot.order_item_ids.slice():[];
   invUpdateLinkedNote();
   const due=document.getElementById('invDue');
   if(due) due.value=invDueDefault(toType);
