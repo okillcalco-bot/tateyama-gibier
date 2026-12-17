@@ -2630,12 +2630,16 @@ function orderIsBilledTo(o,custId){
 async function invAliveInvoiceConflicts(orderIds,exceptDocId){
   const ids=[...new Set((orderIds||[]).filter(Boolean))];
   if(!ids.length) return [];
+  // 1つの注文に生きている請求書が2枚以上あることがある（例: モモとロースを分けて請求）。
+  // 以前は注文ごとに1枚しか覚えておらず（Mapのキーが注文）、出し直しで1枚だけ取消→残りと新しい請求書で二重請求になった
+  // （2026-12-17 南房企画: 069が残ったまま071が発行された）。注文×請求書の組をすべて返す。
   const out=new Map();
+  const add=(order_id,document_id,doc_number)=>{ out.set(order_id+'|'+document_id,{order_id,doc_number:doc_number||'番号不明',document_id}); };
   const direct=await sb('GET','documents','',`?order_id=in.(${ids.join(',')})&doc_type=eq.請求書&status=neq.取消&select=id,order_id,doc_number,doc_type,status`);
-  (direct||[]).forEach(d=>{ if(!ids.includes(d.order_id)) return; if(d.id&&d.id===exceptDocId) return; if(d.doc_type&&d.doc_type!=='請求書') return; if(d.status==='取消') return; out.set(d.order_id,{doc_number:d.doc_number||'番号不明',document_id:d.id}); });
+  (direct||[]).forEach(d=>{ if(!ids.includes(d.order_id)) return; if(d.id&&d.id===exceptDocId) return; if(d.doc_type&&d.doc_type!=='請求書') return; if(d.status==='取消') return; add(d.order_id,d.id,d.doc_number); });
   const links=await sb('GET','document_orders','',`?order_id=in.(${ids.join(',')})&select=order_id,document_id,documents(doc_type,status,doc_number)`);
-  (links||[]).forEach(l=>{ const d=l.documents; if(!ids.includes(l.order_id)) return; if(!d||d.doc_type!=='請求書'||d.status==='取消') return; if(exceptDocId&&l.document_id===exceptDocId) return; out.set(l.order_id,{doc_number:d.doc_number||'番号不明',document_id:l.document_id}); });
-  return [...out.entries()].map(([order_id,v])=>({order_id,doc_number:v.doc_number,document_id:v.document_id}));
+  (links||[]).forEach(l=>{ const d=l.documents; if(!ids.includes(l.order_id)) return; if(!d||d.doc_type!=='請求書'||d.status==='取消') return; if(exceptDocId&&l.document_id===exceptDocId) return; add(l.order_id,l.document_id,d.doc_number); });
+  return [...out.values()];
 }
 function invConflictMessage(conf,codeOf){
   return `この注文には、もう請求書があります。同じ注文に2枚目の請求書は作れません。\n\n`
@@ -5804,7 +5808,9 @@ async function loadInvoiceList(){
   const body=document.getElementById('invListBody');
   if(!body) return;
   try{
-    invListRows=await sb('GET','documents','',`?doc_type=eq.${encodeURIComponent(invListType)}&order_id=is.null&order=created_at.desc&limit=300`);
+    // 書類発行タブで注文から作った書類（documents.order_id あり）も出す。以前は order_id=is.null で除いていて、
+    // そこで作った請求書が一覧に出ず、取消・入金・再印刷ができなかった（2026-12-17 INV-202612-068 の取消が見えなかった）
+    invListRows=await sb('GET','documents','',`?doc_type=eq.${encodeURIComponent(invListType)}&order=created_at.desc&limit=1000`);
     invPayMap={};
     const ids=invListRows.filter(r=>r.status!=='下書き').map(r=>r.id);
     if(ids.length&&invListType==='請求書'){
@@ -5873,7 +5879,7 @@ function renderInvoiceList(){
       <td style="font-weight:700;color:var(--gold);white-space:nowrap">${esc(isDraft?'（下書き）':r.doc_number||'')}</td>
       <td>${r.issue_date||'--'}</td>
       <td>${r.due_date||'--'}</td>
-      <td>${esc(r.partner_name||'--')}${r.subject?`<br><span style="font-size:.72rem;color:var(--text2)">${esc(r.subject)}</span>`:''}</td>
+      <td>${esc(r.partner_name||'--')}${r.source==='doc_ui'?'<br><span style="font-size:.72rem;color:var(--text2)">書類発行タブで作成</span>':''}${r.subject?`<br><span style="font-size:.72rem;color:var(--text2)">${esc(r.subject)}</span>`:''}</td>
       <td style="white-space:nowrap">&yen;${Number(r.total_amount||0).toLocaleString()}</td>
       <td><span class="badge" style="${INV_BADGE[st]||''}">${st}</span></td>
       <td style="white-space:nowrap;font-size:.8rem">${paid?'&yen;'+paid.toLocaleString():'--'}</td>
