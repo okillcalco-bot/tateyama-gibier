@@ -3984,7 +3984,7 @@ document.getElementById('ship-direct-code').addEventListener('keydown', (e) => {
 document.getElementById('ship-direct-cust').addEventListener('input', () => { shipDirectUpdateConfirm(); shipActiveSave(); shipDirectFreightAuto(false); shipOpenOrdersSoon(); });
 document.getElementById('ship-direct-cust').addEventListener('change', () => { shipCustResolveTyped(); shipOpenOrdersSoon(); });
 // 送料を手で入れたら、実行中の自動計算の結果は捨てる（手入力が最優先）
-document.getElementById('ship-direct-freight')?.addEventListener('input', () => { shipFreightSeq++; shipActiveSave(); });
+document.getElementById('ship-direct-freight')?.addEventListener('input', (e) => { shipFreightSeq++; e.target.dataset.auto = ''; shipActiveSave(); });
 document.getElementById('ship-direct-memo').addEventListener('input', shipActiveSave);
 
 /* ── 直販出荷の受け渡し方法と送料 ──
@@ -4032,7 +4032,7 @@ function shipDirectMethodChange() {
   const box = document.getElementById('ship-direct-delivery');
   if (box) box.style.display = send ? 'flex' : 'none';
   const f = document.getElementById('ship-direct-freight');
-  if (!send && f) f.value = '';
+  if (!send && f) { f.value = ''; f.dataset.auto = ''; }
   const note = document.getElementById('ship-direct-freight-note');
   if (note) note.textContent = send ? '' : '手渡し・持ち帰りとして記録します（送料なし）。';
   if (send) shipDirectFreightAuto(false);
@@ -4044,10 +4044,15 @@ async function shipDirectFreightAuto(force) {
   const note = document.getElementById('ship-direct-freight-note');
   const fEl = document.getElementById('ship-direct-freight');
   if (!fEl || document.getElementById('ship-direct-method')?.value !== '発送') return;
-  if (!force && fEl.value) return;              // 手入力済みは尊重する
+  // 手入力した送料は尊重する。自動計算した送料（dataset.auto）は、出荷先や条件が変われば計算し直す・計算できなければ消す。
+  // 2026-12-18: 前の出荷（三角屋・120サイズ 1,740円）の自動計算の送料が欄に残り、住所未登録の朝日紀行（60サイズ）に
+  // 1,740円のまま保存された（正しくは800円）。12/15 奥村そう樹（住所なし）も直前の出荷と同じ1,450円が入っていた
+  if (!force && fEl.value && fEl.dataset.auto !== '1') return;
+  const clearAuto = () => { if (fEl.dataset.auto === '1') { fEl.value = ''; fEl.dataset.auto = ''; } };
   const name = (document.getElementById('ship-direct-cust')?.value || '').trim();
   const addr = shipCustAddrMap[name] || '';
   if (!addr) {
+    shipFreightSeq++; clearAuto();
     if (note) note.innerHTML = '<span style="color:var(--gold)">住所が分からないため自動計算できません。送料を直接入力してください。</span>';
     return;
   }
@@ -4062,6 +4067,7 @@ async function shipDirectFreightAuto(force) {
   // 計算中に手入力・条件変更があったら、古い結果で上書きしない
   if (seq !== shipFreightSeq) return;
   if (one == null) {
+    clearAuto();
     if (note) note.innerHTML = shipFreightFailed
       ? '<span style="color:var(--red)">送料を計算できませんでした（通信）。条件を選び直すか、送料を直接入力してください。</span>'
       : '<span style="color:var(--gold)">この地域・サイズは料金表にありません。送料を直接入力してください。</span>';
@@ -4071,6 +4077,7 @@ async function shipDirectFreightAuto(force) {
   const pk = Math.max(1, parseInt(document.getElementById('ship-direct-pkgs')?.value, 10) || 1);
   const v = one * pk;
   fEl.value = v;
+  fEl.dataset.auto = '1';
   if (note) note.innerHTML = `${esc2(name)} の住所から算出: <b style="color:var(--gold)">¥${v.toLocaleString()}</b>（税抜・${esc2(opts.carrier)} ${opts.size}サイズ${opts.cool ? '・クール' : ''}${pk > 1 ? `・¥${one.toLocaleString()}×${pk}個口` : ''}）`;
 }
 
@@ -4486,6 +4493,9 @@ async function shipDirectConfirm() {
     shipDirectRender();
     document.getElementById('ship-direct-cust').value = '';
     document.getElementById('ship-direct-memo').value = '';
+    // 送料も空にする（次の出荷に前の送料が残って、そのまま保存されないように・2026-12-18）
+    { const _f = document.getElementById('ship-direct-freight'); if (_f) { _f.value = ''; _f.dataset.auto = ''; } shipFreightSeq++;
+      const _n = document.getElementById('ship-direct-freight-note'); if (_n) _n.textContent = ''; }
     shipOpenOrders = []; shipOpenOrdersSeq++; shipOpenOrdersRender();
     if (fulfillOrders.length && typeof loadShipping === 'function') loadShipping();
     loadDashboard();
