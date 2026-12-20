@@ -561,6 +561,7 @@ select.form-input{appearance:none;background-image:url("data:image/svg+xml,%3Csv
   <div class="nav-group">解析</div>
   <button class="tab-btn" data-tab="analysis">&#x1F4C8; 解析（月・天気／フードマイレージ／公的データ）</button>
   <div class="nav-group">台帳（管理者のみ）</div>
+  <button class="tab-btn" data-tab="fieldVoice">🎙 現場の音声報告</button>
   <button class="tab-btn" data-tab="hunters">&#x1F3F9; 捕獲者台帳</button>
   <button class="tab-btn" data-tab="customers">&#x1F3E2; 顧客台帳</button>
   <button class="tab-btn" data-tab="staff">&#x1F465; スタッフ管理</button>
@@ -1832,6 +1833,19 @@ select.form-input{appearance:none;background-image:url("data:image/svg+xml,%3Csv
         <button class="btn btn-primary" onclick="productSave()">保存</button>
       </div>
     </div>
+  </div>
+
+  <div class="tab-panel" id="panel-fieldVoice">
+    <section class="section" aria-labelledby="fv-title">
+      <h2 class="section-title" id="fv-title">現場の音声報告</h2>
+      <p class="card-label">最新50件の基幹受信状況です。実包管理簿の記帳や外部公開の完了は示しません。</p>
+      <div style="display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin:12px 0">
+        <button type="button" class="btn" id="fv-refresh" disabled>再読込</button>
+        <label><input type="checkbox" id="fv-held" disabled> 要確認のみ</label>
+      </div>
+      <p role="status" id="fv-status">画面を読み込めませんでした。通信状況を確認して再読み込みしてください。</p>
+      <ul id="fv-list" aria-label="報告一覧" style="list-style:none"></ul>
+    </section>
   </div>
 
   <!-- Hunters (捕獲者台帳) -->
@@ -3332,7 +3346,7 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
     if (!btn.dataset.tab) return; // <a>のナビリンク（注文管理など）はそのままページ遷移
     // 台帳（捕獲者・顧客・スタッフ）は管理者のみ閲覧可（口座・個人情報・給与を含むため）
     // 解析（過年度・買取金額・LCA・売上）も管理者のみ（口座・経営の数字を含むため）2026-09-17
-    const adminTabs = { hunters: '台帳の閲覧', customers: '台帳の閲覧', staff: '台帳の閲覧', equipment: '台帳の閲覧', analysis: '解析の閲覧' };
+    const adminTabs = { fieldVoice: '現場の音声報告', hunters: '台帳の閲覧', customers: '台帳の閲覧', staff: '台帳の閲覧', equipment: '台帳の閲覧', analysis: '解析の閲覧' };
     if (adminTabs[btn.dataset.tab] && !requireAdmin(adminTabs[btn.dataset.tab])) return;
     document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
     document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
@@ -18217,5 +18231,6 @@ loadOrgInfo();
   inputs[0].focus();
 })();
 </script><script src="recipes.js"></script>
+<script src="field-voice.js?v=1"></script>
 </body>
 </html>
