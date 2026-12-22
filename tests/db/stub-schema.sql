@@ -16,7 +16,7 @@ create table public.security_events (id uuid primary key default gen_random_uuid
 create table public.customers (
   id uuid primary key default gen_random_uuid(), code text not null, name text not null, contact_name text, email text, phone text,
   address text, price_rank text, notes text, created_at timestamptz default now(), kana text, is_active boolean default true,
-  search_aliases text[]);
+  search_aliases text[], company1 text);
 create table public.documents (
   id uuid primary key default gen_random_uuid(), doc_type text not null, doc_number text not null, customer_id uuid references public.customers(id),
   order_id uuid, issue_date date, due_date date, total_amount integer, tax_amount integer, status text, created_at timestamptz default now(),
