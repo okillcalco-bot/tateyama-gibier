@@ -30,6 +30,7 @@ function seed() {
   };
 }
 const rpc = db => ({
+  staff_paycheck_snapshot: () => ({ bank_to: '2026-12-21', txns: [{ memo: null }, { memo: '通販' }, { memo: '確認待ち: 不明' }] }),
   staff_lookup_customer_id: b => (db.customers.find(c => c.name === b.p_name) || {}).id || null,
   staff_pending_customers: () => [{ code: 'C9001', name: '住所なし商店', last_order_date: '2026-12-17' }],
   tgc_compute_freight: b => /東京/.test(b.p_address) ? ({ 60: 800, 80: 1020 })[b.p_size] || null : null,
@@ -79,7 +80,12 @@ const rpc = db => ({
   // ── 2. 内業タブ・件数・連絡 ──
   { const { p, db, st, errs, tab } = await open(); await tab('naigyo');
     const c = async id => txt(p, `[data-job="${id}"] .ng-count`);
-    ok('検査の残り', /結果がまだ 4頭/.test(await c('radiation')), await c('radiation'));
+    ok('放射能検査と台帳の書き写しは、パートさんの仕事に出さない（写真で送る・2026-12-22）', await p.locator('[data-job="radiation"],[data-job="ledger"]').count() === 0);
+    ok('入金チェック: スタッフキーが無い端末では、責任者に入れてもらうよう出す（失敗には見せない）', /責任者がスタッフキー/.test(await c('pay')), await c('pay'));
+    await p.evaluate(() => localStorage.setItem('tg_staff_key', 'K')); await tab('naigyo');
+    ok('入金チェック: 確認していない件数（確認待ちは数えない）と銀行データの日付', /確認していない入金 2件（銀行データは 12\/21 まで）/.test(await c('pay')), await c('pay'));
+    ok('書類作成は「お肉以外」を開く', /order-admin\.html\?doc=other#invoice/.test(await p.$eval('[data-job="docs"] .btn-primary', e => e.getAttribute('onclick'))));
+    ok('入金チェックの画面がある', /paycheck\.html/.test(await p.$eval('[data-job="pay"] .btn-primary', e => e.getAttribute('onclick'))) && require('fs').existsSync(path.resolve(__dirname, '../../paycheck.html')));
     ok('送料の空欄は2件（BASE・手渡しは数えない）', /空欄 2件/.test(await c('freight')), await c('freight'));
     ok('産廃は14日あいて知らせる', /14日前/.test(await c('waste')) && /入れ忘れ/.test(await c('waste')), await c('waste'));
     ok('資材は未入力と要発注', /数が入っていない 1品目・要発注 1品目/.test(await c('supplies')), await c('supplies'));

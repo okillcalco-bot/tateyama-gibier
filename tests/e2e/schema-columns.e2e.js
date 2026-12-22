@@ -193,7 +193,6 @@ console.log(`画面 ${stat.files} / 読み ${stat.reads} / 書き ${stat.writes}
 // 画面が先に出ていて、DB側の適用（承認）を待っている関数。適用したらここから消し、public-schema.json に足す
 const WAITING = {
   public_voices_feed: '声の一覧。無い間は別の関数で表示する（スタンプと捕獲地が出ない）。migrations/20261129_public_voices_feed.sql',
-  staff_recon_undo: '入金の消込の取消。無い間はボタンを押すとエラーが出る。migrations/20261021_bank_reconciliation.sql の4',
 };
 const all = [...new Set(bad)], waiting = b => Object.keys(WAITING).find(f => b.endsWith(`関数 ${f} がDBに無い`));
 all.filter(waiting).forEach(b => console.log('適用待ち', b, '—', WAITING[waiting(b)]));

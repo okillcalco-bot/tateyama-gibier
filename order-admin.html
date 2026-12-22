@@ -620,6 +620,12 @@ th,td{padding:8px 6px;font-size:.8rem}
         <div class="inv-card">
           <div class="inv-step" style="margin-bottom:4px"><span class="no">1</span>書類の種類 <span id="invTypeTabs" style="display:inline-flex;gap:6px;flex-wrap:wrap;font-weight:400"></span></div>
           <div id="invTypeHint" style="font-size:.75rem;color:var(--text2)"></div>
+          <!-- お肉以外（解体体験・講師料・委託・物販など）も、同じ画面で4種類の書類を出す（2026-12-22 沖） -->
+          <div style="display:flex;gap:6px 10px;flex-wrap:wrap;align-items:center;margin-top:10px;border-top:1px solid var(--border);padding-top:10px">
+            <strong style="font-size:.85rem">内容</strong><span id="invKindTabs" style="display:inline-flex;gap:6px;flex-wrap:wrap"></span>
+            <span id="invDeptBox" style="display:none;align-items:center;gap:6px;flex-wrap:wrap"><strong style="font-size:.85rem">どこから出すか</strong><select id="invDept" onchange="invSetDept(this.value)" style="width:auto"><option value="gibier">館山ジビエセンター</option><option value="alco">合同会社アルコ（本体）</option></select></span>
+          </div>
+          <div id="invKindHint" style="font-size:.75rem;color:var(--text2);margin-top:4px"></div>
         </div>
 
         <div class="inv-card">
@@ -690,7 +696,7 @@ th,td{padding:8px 6px;font-size:.8rem}
         </div>
 
         <div class="inv-card">
-          <div class="inv-step"><span class="no">4</span>明細 <span style="font-size:.72rem;color:var(--text2);font-weight:400">肉・食品は軽減税率8%、送料・加工賃などは10%（品名に「送料」などと入れると自動で10%・個）</span></div>
+          <div class="inv-step"><span class="no">4</span>明細 <span id="invLinesHint" style="font-size:.72rem;color:var(--text2);font-weight:400">肉・食品は軽減税率8%、送料・加工賃などは10%（品名に「送料」などと入れると自動で10%・個）</span></div>
 
           <div class="inv-line inv-lines-head" aria-hidden="true">
             <div>品名</div><div style="text-align:right">数量</div><div style="text-align:center">単位</div><div style="text-align:right">単価</div><div style="text-align:center">税率</div><div style="text-align:right">金額</div><div style="text-align:center">並べ替え・複製・削除</div>
@@ -747,7 +753,7 @@ th,td{padding:8px 6px;font-size:.8rem}
         <details class="inv-card" id="invIssuerBox">
           <summary style="cursor:pointer;color:var(--gold);font-weight:700">発行元・振込先・社判の設定 <span style="font-weight:400;font-size:.72rem;color:var(--text2)">（変えるときだけ開く）</span></summary>
           <div style="font-size:.82rem;color:var(--text2);line-height:1.9;margin:10px 0 12px" id="invIssuerView">読み込み中…</div>
-          <div class="form-group"><label>振込先（変更があればここを編集）</label><textarea id="invBank" rows="3"></textarea></div>
+          <div class="form-group"><label id="invBankLabel">振込先（変更があればここを編集）</label><textarea id="invBank" rows="3"></textarea></div>
           <div class="form-group">
             <label>社判（印影画像・PNG/JPG）</label>
             <input type="file" id="invSealFile" accept="image/*" onchange="onInvSealFile(this)">
@@ -1314,6 +1320,8 @@ async function init(){
     renderCustomers(); // 会社情報・注文実績がそろってから案内文の見本を出し直す
     const h=(location.hash||'').replace('#','');
     if(h && document.querySelector('.tab[data-tab="'+h+'"]')) switchTab(h);
+    // 「事務の仕事」から: order-admin.html?doc=other#invoice ＝ お肉以外の書類を作るところを開く
+    if(h==='invoice' && new URLSearchParams(location.search).get('doc')==='other') invSetKind('other');
     olOpenFromQuery();
     loadErrorBanner('');
     return true;
@@ -4105,7 +4113,33 @@ async function submitManualOrder(){
 
 // ── 請求書作成 v2（Misoca相当：明細スナップショット・税区分・下書き・入金管理） ──
 let invoiceSettings={issuer_name:'',issuer_sub:'',postal:'',address:'',tel:'',email:'',reg_number:'',bank:'',seal_data_url:''};
-function newInvLine(){return {name:'',qty:'',unit:'kg',price:'',tax:8};}
+/* 内容: meat＝お肉（納品記録から） / other＝お肉以外（自由入力。消費税10%・「1式」から始める）
+   部門: gibier＝館山ジビエセンター / alco＝合同会社アルコ本体。振込先と発行元の表記が変わり、会計の部門（documents.department）に入る */
+let invKind='meat', invDept='gibier';
+function newInvLine(){return invKind==='other'?{name:'',qty:1,unit:'式',price:'',tax:10}:{name:'',qty:'',unit:'kg',price:'',tax:8};}
+const invBankKey=()=>invDept==='alco'?'bank_alco':'bank';
+function invApplyKindUI(){
+  const box=document.getElementById('invKindTabs'); if(!box) return;
+  box.innerHTML=[['meat','🥩 お肉（納品記録から）'],['other','📝 お肉以外（自由に入力）']].map(([k,l])=>`<button type="button" class="btn btn-sm ${k===invKind?'btn-gold':'btn-outline'}" data-kind="${k}" onclick="invSetKind('${k}')">${l}</button>`).join('');
+  const other=invKind==='other';
+  document.getElementById('invDeptBox').style.display=other?'inline-flex':'none';
+  document.getElementById('invDept').value=invDept;
+  document.getElementById('invPullBox').style.display=other?'none':'';
+  document.getElementById('invKindHint').textContent=other?'解体体験・講師料・委託・物販など。宛名は台帳に無い相手でもそのまま入力できます。消費税は10%から始まります（食べ物は8%に変えてください）。':'';
+  document.getElementById('invLinesHint').textContent=other?'品名・数量・単位・単価を自由に入力。よく使うものは「📋 品目メニュー」に載せると、次から選べます':'肉・食品は軽減税率8%、送料・加工賃などは10%（品名に「送料」などと入れると自動で10%・個）';
+  document.getElementById('invBankLabel').textContent=`振込先・${invDept==='alco'?'合同会社アルコ（本体）':'館山ジビエセンター'}の口座（変更があればここを編集）`;
+  document.getElementById('invBank').value=invoiceSettings[invBankKey()]||'';
+}
+function invSetKind(k){
+  if(k===invKind) return;
+  if(k==='other'&&invLinkedOrderIds.length&&!confirm('納品記録から入れた明細があります。お肉以外の書類に切り替えると、この明細を空にします。よいですか？')) return;
+  if(k==='other'&&invLinkedOrderIds.length){ invLinkedOrderIds=[]; invLinkedItemIds=[]; invLines=[]; invUpdateLinkedNote(); }
+  invKind=k; if(k==='meat') invDept='gibier';
+  // 入力済みの行は変えず、まだ何も書いていない行だけ、その内容の初期値にする
+  invLines=invLines.filter(l=>(l.name||'').trim()||invLineAmount(l)); if(!invLines.length) invLines=[newInvLine()];
+  invApplyKindUI(); renderInvLines(); invSchedulePreview();
+}
+function invSetDept(d){ invDept=d==='alco'?'alco':'gibier'; invApplyKindUI(); invSchedulePreview(); }
 let invLines=[newInvLine()];
 let invSealBuffer=null;    // 未保存の社判(base64) を一時保持
 let invEditingId=null;     // 下書き編集中の documents.id
@@ -4129,7 +4163,7 @@ function renderInvoiceSettings(){
       `TEL: ${esc(s.tel||'')}　${esc(s.email||'')}<br>`+
       `登録番号: ${esc(s.reg_number||'')}`;
   }
-  const bank=document.getElementById('invBank'); if(bank&&document.activeElement!==bank) bank.value=s.bank||'';
+  const bank=document.getElementById('invBank'); if(bank&&document.activeElement!==bank) bank.value=s[invBankKey()]||'';
   const img=document.getElementById('invSealPreview'), rm=document.getElementById('invSealRemove');
   const seal=invSealBuffer||s.seal_data_url||'';
   if(img){ if(seal){img.src=seal;img.style.display='';} else {img.removeAttribute('src');img.style.display='none';} }
@@ -4145,10 +4179,13 @@ function onInvSealFile(input){
 }
 function removeInvSeal(){ invSealBuffer=''; invoiceSettings.seal_data_url=''; renderInvoiceSettings(); }
 async function saveInvoiceSettings(){
-  const s=Object.assign({},invoiceSettings);
-  s.bank=document.getElementById('invBank').value;
-  if(invSealBuffer!==null) s.seal_data_url=invSealBuffer;
+  const key=invBankKey(), bank=document.getElementById('invBank').value;
   try{
+    // 別の端末で変えた内容を消さないよう、いまの設定を読み直してから、変えた所だけを上書きする
+    const now=await sb('GET','app_settings','',`?key=eq.invoice&select=value`);
+    const s=Object.assign({},invoiceSettings,(now&&now[0]&&now[0].value)||{});
+    s[key]=bank;
+    if(invSealBuffer!==null) s.seal_data_url=invSealBuffer;
     await sb('PATCH','app_settings',{value:s},`?key=eq.invoice`);
     invoiceSettings=s; invSealBuffer=null;
     renderInvoiceSettings();
@@ -4522,6 +4559,7 @@ function invApplyTypeUI(){
   if(pr) pr.style.display=(invType==='領収書')?'':'none';
   const bankBox=document.getElementById('invBank');
   if(bankBox&&bankBox.closest('.form-group')) bankBox.closest('.form-group').style.display=s.bank?'':'none';
+  invApplyKindUI();
   renderInvTypeTabs();
 }
 function invSetType(t){
@@ -4609,8 +4647,9 @@ function invCollect(){
     order_item_ids:invLinkedItemIds.length?invLinkedItemIds.slice():undefined,
     type:invType,
     proviso:invGv('invProviso')||'',
-    bank:invSpec().bank?(invGv('invBank')||s.bank||''):'',
-    issuer:{issuer_name:s.issuer_name,issuer_sub:s.issuer_sub,postal:s.postal,address:s.address,tel:s.tel,email:s.email,reg_number:s.reg_number},
+    kind:invKind==='other'?'other':undefined, department:invKind==='other'?invDept:undefined,
+    bank:invSpec().bank?(invGv('invBank')||s[invBankKey()]||''):'',
+    issuer:{issuer_name:s.issuer_name,issuer_sub:invDept==='alco'?'':s.issuer_sub,postal:s.postal,address:s.address,tel:s.tel,email:s.email,reg_number:s.reg_number},
     seal:(invSealBuffer!==null?invSealBuffer:s.seal_data_url)||'',
     lines:invLines.filter(l=>(l.name||'').trim()!==''||invLineAmount(l)>0).map(l=>({
       name:l.name, qty:l.qty===''||l.qty==null?null:parseFloat(l.qty), unit:l.unit||'',
@@ -5803,7 +5842,7 @@ async function invSaveDraft(){
     doc_type:invType,customer_id:p.customer_id,issue_date:p.date,due_date:p.due||null,
     total_amount:c.total,tax_amount:c.taxTotal,status:'下書き',partner_name:p.name||null,
     subject:p.subject||null,honorific:p.honorific,partner_address:p.address||null,
-    memo:p.memo||null,source:'invoice_ui',snapshot:p
+    memo:p.memo||null,source:'invoice_ui',snapshot:p,department:p.department||null
   };
   try{
     if(invEditingId){
@@ -5833,6 +5872,7 @@ async function invIssue(){
   const warns=[];
   const zero=invLines.map((l,i)=>invLineNeedsPrice(l)?i+1:null).filter(Boolean);
   if(zero.length) warns.push(`⚠ 単価が空の行があります（${zero.join('・')}行目・金額0円）`);
+  if(invType==='請求書' && !String(p.bank||'').trim()) warns.push(`⚠ 振込先が空です（右の「発行元・振込先・社判の設定」に${invDept==='alco'?'アルコの':''}口座を入れてください）`);
   if(p.due && p.date && p.due<p.date && invType==='請求書') warns.push('⚠ お支払期限が発行日より前になっています');
   const fr8=invLines.map((l,i)=>(INV_TAX10_RE.test(l.name||'')&&l.tax===8)?i+1:null).filter(Boolean);
   if(fr8.length) warns.push(`⚠ 送料・手数料などが8%のままの行があります（${fr8.join('・')}行目）`);
@@ -5851,7 +5891,7 @@ async function invIssue(){
       doc_type:invType,doc_number:number,customer_id:p.customer_id,issue_date:p.date,due_date:p.due||null,
       total_amount:c.total,tax_amount:c.taxTotal,status:'発行済',billing_status:invType==='請求書'?'未入金':null,
       partner_name:p.name,subject:p.subject||null,honorific:p.honorific,partner_address:p.address||null,
-      memo:p.memo||null,source:'invoice_ui',snapshot:p
+      memo:p.memo||null,source:'invoice_ui',snapshot:p,department:p.department||null
     };
     try{
       let docId=invEditingId;
@@ -5969,7 +6009,7 @@ function renderInvoiceList(){
       <td style="font-weight:700;color:var(--gold);white-space:nowrap">${esc(isDraft?'（下書き）':r.doc_number||'')}</td>
       <td>${r.issue_date||'--'}</td>
       <td>${r.due_date||'--'}</td>
-      <td>${esc(r.partner_name||'--')}${r.source==='doc_ui'?'<br><span style="font-size:.72rem;color:var(--text2)">書類発行タブで作成</span>':''}${r.subject?`<br><span style="font-size:.72rem;color:var(--text2)">${esc(r.subject)}</span>`:''}</td>
+      <td>${esc(r.partner_name||'--')}${r.source==='doc_ui'?'<br><span style="font-size:.72rem;color:var(--text2)">書類発行タブで作成</span>':''}${r.subject?`<br><span style="font-size:.72rem;color:var(--text2)">${esc(r.subject)}</span>`:''}${r.snapshot&&r.snapshot.kind==='other'?`<br><span style="font-size:.72rem;color:var(--gold)">お肉以外${r.department==='alco'?'・アルコ本体':''}</span>`:''}</td>
       <td style="white-space:nowrap">&yen;${Number(r.total_amount||0).toLocaleString()}</td>
       <td><span class="badge" style="${INV_BADGE[st]||''}">${st}</span></td>
       <td style="white-space:nowrap;font-size:.8rem">${paid?'&yen;'+paid.toLocaleString():'--'}</td>
@@ -5981,6 +6021,7 @@ function renderInvoiceList(){
 function invFillFormFrom(r,asCopy,forceType){
   const p=r.snapshot||{};
   invType=forceType||p.type||r.doc_type||'請求書';
+  invKind=p.kind==='other'?'other':'meat'; invDept=invKind==='other'&&p.department==='alco'?'alco':'gibier';
   invApplyTypeUI();
   const pv=document.getElementById('invProviso');
   if(pv) pv.value=(invType==='領収書')?(p.proviso||p.subject||''):'';
