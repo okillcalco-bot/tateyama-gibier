@@ -1,10 +1,10 @@
 -- One voice report, one immutable summary per revision. No ledger, names,
 -- dates of birth, raw text, media or site coordinates in the staff view.
 -- Keep field_voice out of exposed API schemas and Realtime.
-create schema field_voice;
+create schema if not exists field_voice;
 revoke all on schema field_voice from public, anon, authenticated, service_role;
 grant usage on schema field_voice to anon, authenticated, service_role;
-create table field_voice.events (
+create table if not exists field_voice.events (
  event_id text not null check(event_id ~ '^evt_[0-9a-f]{32}$'),
  revision integer not null check(revision between 1 and 99999999),
  observed date not null,
@@ -18,11 +18,15 @@ create table field_voice.events (
 alter table field_voice.events enable row level security;
 revoke all on field_voice.events from public, anon, authenticated, service_role;
 grant select, insert on field_voice.events to service_role;
-create policy field_voice_service_read on field_voice.events for select to service_role using(true);
-create policy field_voice_service_write on field_voice.events for insert to service_role with check(true);
+do $p$ begin
+ if not exists (select 1 from pg_policies where schemaname='field_voice' and policyname='field_voice_service_read') then
+  create policy field_voice_service_read on field_voice.events for select to service_role using(true); end if;
+ if not exists (select 1 from pg_policies where schemaname='field_voice' and policyname='field_voice_service_write') then
+  create policy field_voice_service_write on field_voice.events for insert to service_role with check(true); end if;
+end $p$;
 
 -- Only trusted ingestion jobs can call this. No individual or inventory writes.
-create function public.ingest_field_voice(p_payload jsonb)
+create or replace function public.ingest_field_voice(p_payload jsonb)
 returns jsonb language plpgsql security invoker set search_path = ''
 as $fn$
 declare
@@ -64,8 +68,10 @@ grant execute on function public.ingest_field_voice(jsonb) to service_role;
 
 -- The existing staff-key gate is checked on the server. The definer stays
 -- outside public, with no dynamic query and no access to the private ledger.
-create function field_voice.staff_summaries(p_staff_key text, p_limit integer)
-returns jsonb language plpgsql stable security definer set search_path = ''
+-- volatile（2026-12-23）: staff_key_ok が照合のたびに auth_attempts へ書くため。stable にすると API が読取り専用で
+-- 呼び、正しいキーでも毎回「cannot execute INSERT in a read-only transaction」で失敗する。
+create or replace function field_voice.staff_summaries(p_staff_key text, p_limit integer)
+returns jsonb language plpgsql volatile security definer set search_path = ''
 as $fn$
 declare result jsonb;
 begin
@@ -83,8 +89,8 @@ end;
 $fn$;
 revoke all on function field_voice.staff_summaries(text,integer) from public,anon,authenticated,service_role;
 grant execute on function field_voice.staff_summaries(text,integer) to anon, authenticated;
-create function public.staff_field_voice_list(p_staff_key text, p_limit integer default 50)
-returns jsonb language sql stable security invoker set search_path = ''
+create or replace function public.staff_field_voice_list(p_staff_key text, p_limit integer default 50)
+returns jsonb language sql volatile security invoker set search_path = ''
 as $$ select field_voice.staff_summaries(p_staff_key,p_limit) $$;
 revoke all on function public.staff_field_voice_list(text,integer) from public,anon,authenticated,service_role;
 grant execute on function public.staff_field_voice_list(text,integer) to anon, authenticated;

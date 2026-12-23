@@ -2646,9 +2646,13 @@ async function searchForEdit() {
   const resEl = document.getElementById('editSearchResults');
   resEl.innerHTML = '<div style="padding:8px;color:#666;">検索中…</div>';
   try {
-    let query = '?order=capture_date.desc,created_at.desc&limit=50';
-    if (dateVal) query += '&capture_date=eq.' + dateVal;
-    if (numVal) query += '&individual_number=ilike.*' + encodeURIComponent(numVal) + '*';
+    let query = '?deleted_at=is.null&order=capture_date.desc,created_at.desc&limit=50';
+    if (numVal) {
+      // 個体番号（T541・シ018）か通し番号（828）で探す。番号を入れたら日付は使わない（日付欄には最初から今日が入っている）
+      // 2026-12-22: 無い列（individual_number）で探していて、番号の検索は毎回失敗し、一覧の番号も全部「番号なし」だった
+      const n = numVal.normalize('NFKC').toUpperCase().replace(/[^0-9A-Zぁ-んァ-ヶー-]/g, '');
+      query += /^\d+$/.test(n) ? '&or=(serial_number.eq.' + Number(n) + ',label_id.ilike.*' + n + '*)' : '&label_id=ilike.*' + encodeURIComponent(n) + '*';
+    } else if (dateVal) query += '&capture_date=eq.' + dateVal;
     const rows = await sb('GET', 'individuals', null, query);
     window._editRows = Array.isArray(rows) ? rows : [];
     if (!window._editRows.length) {
@@ -2657,7 +2661,7 @@ async function searchForEdit() {
     }
     resEl.innerHTML = window._editRows.map(function(r, i) {
       return '<div class="edit-result-row" onclick="loadForEdit(window._editRows[' + i + '])">' +
-        '<strong>' + (r.individual_number || '番号なし') + '</strong>' +
+        '<strong>' + (r.label_id || '番号なし') + (r.serial_number != null ? '（通し' + r.serial_number + '）' : '') + '</strong>' +
         ' &nbsp; ' + (r.species || '') + ' ' + (r.sex || '') +
         '<br><small style="color:#666;">' + (r.capture_date || '') +
         (r.recorder ? ' / ' + r.recorder : '') + '</small></div>';
