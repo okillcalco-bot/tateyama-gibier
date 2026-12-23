@@ -241,8 +241,13 @@ async function handleHunterEvent(
     await reply(event, autoReply, buildHunterReplyChoices(outcome));
   }
 
-  // 搬入連絡はスタッフのグループへも知らせる（内容は最小限）
-  if (outcome.kind === "received" && outcome.menuIntent === "delivery_notice") {
-    await notifyStaffGroupsOfDelivery(channel, { hunterName: outcome.hunterName ?? null });
+  // 搬入連絡はスタッフのグループへも知らせる（内容は最小限）。
+  // 押したとき（これから来る）と、頭数・種類・時間がそろったときの2回だけ。
+  // お名前の確認まちの人からの連絡も知らせる（以前は知らせていなかった）
+  if ((outcome.kind === "received" || outcome.kind === "pending") && outcome.delivery) {
+    await notifyStaffGroupsOfDelivery(channel, {
+      hunterName: outcome.kind === "received" ? (outcome.hunterName ?? null) : null,
+      summary: outcome.delivery.summary,
+    });
   }
 }

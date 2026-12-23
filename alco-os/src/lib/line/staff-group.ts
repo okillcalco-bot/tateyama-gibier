@@ -76,12 +76,12 @@ export async function handleStaffGroupEvent(
 /**
  * 搬入連絡をスタッフグループへ通知する。
  *
- * 流すのは最小限（誰から・いつ・本日の受入可否まで）。
+ * 流すのは最小限（誰から・いつ・頭数と種類・着くころ・本日の受入可否まで）。
  * 買取額・口座・捕獲場所の座標・写真は含めない。
  */
 export async function notifyStaffGroupsOfDelivery(
   channel: LineChannel,
-  params: { hunterName: string | null; receivedAt?: Date },
+  params: { hunterName: string | null; summary?: string | null; receivedAt?: Date },
 ): Promise<void> {
   if (!channel.accessToken) return;
   try {
@@ -94,6 +94,7 @@ export async function notifyStaffGroupsOfDelivery(
       hunterName: params.hunterName,
       receivedAt: params.receivedAt ?? new Date(),
       accepting: acceptance.accepting,
+      summary: params.summary ?? null,
     });
 
     for (const group of targets) {
