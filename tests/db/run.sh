@@ -16,7 +16,7 @@ as_pg "$BIN/pg_ctl -D $DIR/data -o '-p $PORT -k $DIR -c listen_addresses=' -l $D
 export PGOPTIONS="-c client_min_messages=warning"
 PSQL="psql -h $DIR -p $PORT -U postgres -d postgres -v ON_ERROR_STOP=1 -q -X"
 $PSQL -f tests/db/stub-schema.sql >/dev/null
-for mig in migrations/20261021_bank_reconciliation.sql migrations/20261023_finance_cards_receipts.sql migrations/20261024_departments_marks.sql migrations/20261025_alco_spelling.sql migrations/20261222_payment_check_1.sql migrations/20261222_payment_check_2.sql migrations/20261222_payment_check_3.sql; do
+for mig in migrations/20261021_bank_reconciliation.sql migrations/20261023_finance_cards_receipts.sql migrations/20261024_departments_marks.sql migrations/20261025_alco_spelling.sql migrations/20261222_payment_check_1.sql migrations/20261222_payment_check_2.sql migrations/20261222_payment_check_3.sql migrations/20261220_field_voice.sql; do
   $PSQL -f "$mig" >/dev/null
   $PSQL -f "$mig" >/dev/null   # 2回流しても壊れない（追加のみ・冪等）
 done
