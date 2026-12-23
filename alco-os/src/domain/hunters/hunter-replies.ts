@@ -3,7 +3,6 @@ import {
   describeDelivery,
   MIXED_LABEL,
   OTHER_PLACE_LABEL,
-  PICKUP_LABEL,
   SEVERAL_PLACES_LABEL,
   type DeliveryNotice,
   type DeliveryQuestion,
@@ -194,64 +193,71 @@ export function deliveryStoppedReply(note: string): string {
   ].join("\n");
 }
 
-/** 搬入連絡の途中の質問。1回に1つだけ聞く（ボタンを押すだけで答えられる） */
+/** 途中の質問。1回に1つだけ聞く（ボタンを押すだけで答えられる） */
 export function deliveryQuestionReply(
   notice: DeliveryNotice,
   question: Exclude<DeliveryQuestion, null>,
 ): string {
+  const title = notice.way === "pickup" ? "引取依頼ですね。" : "搬入連絡ですね。";
   switch (question) {
+    case "way":
+      return [
+        ...(describeDelivery(notice) ? [`${describeDelivery(notice)}ですね。`] : []),
+        "センターに持ってきますか？取りに行きますか？",
+      ].join("\n");
+    case "usual":
+      return [title, "どこで、何が捕れましたか？", "下のボタンを押すと、そのまま届きます。"].join("\n");
+    case "animals":
+      return [title, "何が何頭ですか？下のボタンを押してください。"].join("\n");
     case "count":
-      return ["ご連絡ありがとうございます。", "何頭ですか？下のボタンを押してください。"].join("\n");
+      return "何頭ですか？下のボタンを押してください。";
     case "species":
-      return [`${describeCount(notice)}ですね。`, "獣の種類を、下のボタンから選んでください。"].join("\n");
-    case "eta":
-      return ["いつごろ着きそうですか？", "下のボタンから選んでください。"].join("\n");
+      return `${describeCount(notice)}ですね。獣の種類を、下のボタンから選んでください。`;
     case "place":
       // ここでやめても引取の希望は届いている。先にそれを伝える
       return [
-        "引取の希望を受け付けました。",
+        "引取依頼を受け付けました。",
         `【${describeDelivery(notice)}】`,
-        "行けるかは、担当者からご連絡します。",
-        "",
-        "場所はどこですか？下のボタンから選んでください。",
+        "場所を、下のボタンから選んでください。",
       ].join("\n");
   }
 }
 
-/** 搬入連絡がそろったとき。受け付けた内容をそのまま読み返せるようにする */
+/** そろったとき。受け付けた内容をそのまま読み返せるようにする */
 export function deliveryCompleteReply(notice: DeliveryNotice, info: AcceptanceInfo): string {
-  const pickup = notice.eta === PICKUP_LABEL;
+  const pickup = notice.way === "pickup";
   const lines = [
-    pickup ? "引取の希望を受け付けました。" : "搬入連絡を受け付けました。",
+    pickup ? "引取依頼を受け付けました。" : "搬入連絡を受け付けました。",
     `【${describeDelivery(notice)}】`,
   ];
-  if (pickup) {
-    lines.push("引取に行けるかは、担当者からご連絡します。");
-    if (notice.place === SEVERAL_PLACES_LABEL) {
-      lines.push("1頭ずつの場所を、文字で送ってください。（例：大井に1頭、神余に1頭）");
-    } else if (!notice.place || notice.place === OTHER_PLACE_LABEL) {
-      lines.push("場所を文字で送ってください。（例：大井の公民館の裏）");
-    } else {
-      lines.push("目印があれば、文字で送ってください。（例：公民館の裏）");
-    }
-  } else if (info.accepting === true) {
-    lines.push("本日は受け入れできます。");
-  } else {
-    lines.push("受け入れについては、担当者が確認します。");
-  }
+  if (pickup) lines.push("行けるかは、担当者からご連絡します。");
+  else if (info.accepting === true) lines.push("本日は受け入れできます。");
+  else lines.push("受け入れは、担当者が確認します。");
   if (info.note) lines.push(info.note);
   if (notice.species === MIXED_LABEL) {
     lines.push("何が何頭かを、文字で送ってください。（例：イノシシ1 シカ1）");
   }
-  if ((notice.count ?? 1) >= 2 && !(pickup && notice.place)) {
-    lines.push("捕れた場所がちがうときは、1頭ずつの場所も送ってください。");
+  if (pickup) {
+    if (notice.place === SEVERAL_PLACES_LABEL) {
+      lines.push("1頭ずつの場所を、文字で送ってください。（例：大井に1頭、神余に1頭）");
+    } else if (!notice.place || notice.place === OTHER_PLACE_LABEL) {
+      lines.push("場所を、文字で送ってください。（例：大井の公民館の裏）");
+    } else {
+      lines.push("目印があれば、文字で送ってください。");
+    }
+  } else if (!notice.eta) {
+    lines.push("着く時間が分かれば、下のボタンで教えてください。（なくても大丈夫です）");
   }
-  lines.push("まちがえたときは、もう一度「搬入連絡」を押してください。");
   return lines.join("\n");
 }
 
-/** 使わなくなった「捕獲報告」のボタンを押した人へ。続けて搬入連絡の質問をする */
-export const CAPTURE_REPORT_MOVED_TEXT = "捕獲報告は「搬入連絡」にまとめました。";
+/** 着く時間のボタンを押したとき。受け付けは済んでいるので短く返す */
+export function etaSavedReply(eta: string): string {
+  return `${eta}ですね。ありがとうございます。`;
+}
+
+/** 使わなくなった「捕獲報告」のボタンを押した人へ。続けて、搬入か引取かを聞く */
+export const CAPTURE_REPORT_MOVED_TEXT = "捕獲報告は、いまは使っていません。";
 
 /** 名前が未確認の人へ。押したボタンの返事のあとに添える */
 export function askNameShortReply(): string {
@@ -345,8 +351,9 @@ export function helpReply(guideUrl: string): string {
   const lines = [
     "【館山ジビエセンター LINEの使い方】",
     "下のメニューを押すだけで手続きができます。",
-    "・搬入連絡：持ち込むときに。ボタンを3回押すだけです（2頭以上も1回で）",
-    "　取りに来てほしいときも「搬入連絡」から選べます",
+    "・引取依頼：取りに来てほしいとき",
+    "・搬入連絡：これから持っていくとき",
+    "　どちらも、このあとボタンを1回押すだけです。まちがえたら、もう一度押してください",
     "・受入状況：本日の受入件数をお知らせします",
     "・買取状況：準備中です",
     "・電話：センターに直接つながります",

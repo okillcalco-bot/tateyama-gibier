@@ -28,13 +28,14 @@ import { getAcceptanceStatus, getTodayIntakeCount } from "./gibier-status-servic
 import {
   deliveryChoices,
   describeDelivery,
-  isPlaceAnswer,
+  etaChoices,
+  isFollowUp,
   looksLikeCatch,
   nextDeliveryQuestion,
+  NO_USUAL,
   parseDeliveryNotice,
-  PICKUP_LABEL,
 } from "./delivery-notice";
-import { getFrequentPlaces } from "./frequent-places-service";
+import { getUsualCatches } from "./usual-catches-service";
 import { jstDate } from "./jst";
 import {
   WEIGHT_MEASURE_CHOICES,
@@ -57,6 +58,7 @@ import {
   deliveryCompleteReply,
   deliveryQuestionReply,
   deliveryStoppedReply,
+  etaSavedReply,
   nextReportStartReply,
   captureReportDetailSavedReply,
   REQUIRED_PHOTO_COUNT,
@@ -112,8 +114,10 @@ export interface HunterEventInput {
 
 /** 職員のグループへ知らせる搬入連絡。知らせない途中の段階では付けない */
 export interface DeliverySignal {
-  /** 頭数・種類・着くころ。押しただけのときは null */
+  /** 頭数・種類・着くころ。分からないときは null */
   summary: string | null;
+  /** 引取依頼なら true（通知の見出しを変える） */
+  pickup?: boolean;
 }
 
 export type HunterIntakeOutcome =
@@ -292,9 +296,10 @@ async function buildOpenMenuReply(
 ): Promise<MenuReply> {
   switch (intent) {
     case "delivery_notice": {
+      // 前のメニューの「捕獲報告」を押した人には、搬入か引取かを聞く（way が分からない文と同じ扱い）
       const menu = await buildDeliveryReply(deps.db, text, now, hunterName);
       if (deps.captureReport === false && normalizeKeyword(text) === "捕獲報告") {
-        menu.reply = `${CAPTURE_REPORT_MOVED_TEXT}\n\n${menu.reply}`;
+        menu.reply = `${CAPTURE_REPORT_MOVED_TEXT}\n${menu.reply}`;
       }
       return menu;
     }
@@ -314,8 +319,8 @@ async function buildOpenMenuReply(
 }
 
 /**
- * 搬入連絡: 何頭・何が・いつごろ を1つずつ、ボタンで聞く。
- * 引取をたのまれたら、その人がよく捕れる地区もボタンで聞く（名前の確認が済んだ人だけ）。
+ * 搬入連絡・引取依頼。メニューのあと、ボタン1回で終わるようにする。
+ * 引取は、その人によくある「地区と獣」をボタンに出す（名前の確認が済んだ人だけ）。
  */
 async function buildDeliveryReply(
   db: DbPort,
@@ -324,31 +329,28 @@ async function buildDeliveryReply(
   hunterName?: string,
 ): Promise<MenuReply> {
   const status = await getAcceptanceStatus(db);
-  const wantsPickup = parseDeliveryNotice(text).eta === PICKUP_LABEL;
-  const places = wantsPickup ? await getFrequentPlaces(db, hunterName, now) : [];
-  const notice = parseDeliveryNotice(text, places);
+  const usual =
+    parseDeliveryNotice(text).way === "pickup" ? await getUsualCatches(db, hunterName, now) : NO_USUAL;
+  const notice = parseDeliveryNotice(text, usual.places);
+  const pickup = notice.way === "pickup";
   // 職員グループには社外の人が入ることがあるので、場所は流さない（ALCO OS の画面で見る）
   const summary = describeDelivery({ ...notice, place: null }) || null;
   if (status.accepting === false) {
-    return { reply: deliveryStoppedReply(status.note), delivery: { summary } };
+    return { reply: deliveryStoppedReply(status.note), delivery: { summary, pickup } };
   }
-  const question = nextDeliveryQuestion(notice, places);
-  if (!question) {
+  const question = nextDeliveryQuestion(notice, usual, text);
+  // 1回の連絡で知らせるのは1度だけ。何が何頭か分かった時点で知らせる（場所を選ぶ前でも）
+  const followUp = isFollowUp(text);
+  const delivery = followUp ? undefined : { summary, pickup };
+  if (question) {
     return {
-      reply: deliveryCompleteReply(notice, status),
-      // 場所のボタンの答えは、1つ前の「引取をたのみたい」で知らせずみ
-      delivery: isPlaceAnswer(text) ? undefined : { summary },
+      reply: deliveryQuestionReply(notice, question),
+      choices: deliveryChoices(notice, question, usual),
+      delivery: question === "place" ? delivery : undefined,
     };
   }
-  // ボタンの答えは「搬入連絡 2頭 …」の形で届く。それ以外は最初の1通なので、
-  // 途中でやめても職員が気づけるよう、先に「これから来る」ことを知らせる
-  const isFirst = !/^搬入連絡\s+\S/.test(text);
-  return {
-    reply: deliveryQuestionReply(notice, question),
-    choices: deliveryChoices(notice, question, places),
-    // 引取の希望は、場所を選ぶ前でも必ず知らせる
-    delivery: isFirst || question === "place" ? { summary } : undefined,
-  };
+  if (followUp && !pickup && notice.eta) return { reply: etaSavedReply(notice.eta) };
+  return { reply: deliveryCompleteReply(notice, status), choices: etaChoices(notice), delivery };
 }
 
 /** 直近の捕獲報告（もう1頭を同じ場所で報告するときの元） */
@@ -488,7 +490,7 @@ export async function intakeHunterEvent(
       menu = {
         reply: captureReportNeedsNameReply(),
         choices: [
-          { label: "搬入を連絡する", text: ["搬入連絡", animals.replace("種類はいろいろ", "種類がちがう")].filter(Boolean).join(" ") },
+          { label: "搬入を連絡する", text: ["搬入連絡", animals.replace("種類はいろいろ", "種類がちがう").replace(" ", "")].filter(Boolean).join(" ") },
         ],
       };
     } else if (menuIntent) {
