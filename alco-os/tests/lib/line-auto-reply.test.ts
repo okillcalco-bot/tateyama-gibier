@@ -14,6 +14,7 @@ describe("捕獲者への即時返信", () => {
         linkId: "l1",
         messageId: "m1",
         isNew: true,
+        menuIntent: null,
         reply: askNameReply(),
       }),
     ).toContain("お名前");

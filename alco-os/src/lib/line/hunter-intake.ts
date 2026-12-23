@@ -85,5 +85,5 @@ export function buildHunterAutoReply(outcome: HunterIntakeOutcome): string | nul
 export function buildHunterReplyChoices(
   outcome: HunterIntakeOutcome,
 ): { label: string; text: string }[] {
-  return outcome.kind === "received" ? (outcome.choices ?? []) : [];
+  return outcome.kind === "received" || outcome.kind === "pending" ? (outcome.choices ?? []) : [];
 }

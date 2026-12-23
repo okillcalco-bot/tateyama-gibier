@@ -49,7 +49,7 @@ export async function getAcceptanceStatus(db: DbPort): Promise<AcceptanceStatus>
 export async function getTodayIntakeCount(db: DbPort, today: string): Promise<number> {
   try {
     const rows = await db.findMany("individuals", { capture_date: today }, 500);
-    return rows.length;
+    return rows.filter((row) => !row.deleted_at).length;
   } catch {
     return 0;
   }
