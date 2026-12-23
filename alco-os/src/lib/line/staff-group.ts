@@ -81,7 +81,7 @@ export async function handleStaffGroupEvent(
  */
 export async function notifyStaffGroupsOfDelivery(
   channel: LineChannel,
-  params: { hunterName: string | null; summary?: string | null; receivedAt?: Date },
+  params: { hunterName: string | null; summary?: string | null; pickup?: boolean; receivedAt?: Date },
 ): Promise<void> {
   if (!channel.accessToken) return;
   try {
@@ -95,6 +95,7 @@ export async function notifyStaffGroupsOfDelivery(
       receivedAt: params.receivedAt ?? new Date(),
       accepting: acceptance.accepting,
       summary: params.summary ?? null,
+      pickup: params.pickup,
     });
 
     for (const group of targets) {

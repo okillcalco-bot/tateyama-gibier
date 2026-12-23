@@ -216,6 +216,8 @@ export interface DeliveryNoticeParams {
   accepting: boolean | null;
   /** 頭数・種類・着くころ（例: イノシシ 2頭・30分くらい）。まだ聞けていなければ null */
   summary?: string | null;
+  /** 引取依頼なら true */
+  pickup?: boolean;
 }
 
 /**
@@ -226,7 +228,7 @@ export interface DeliveryNoticeParams {
  */
 export function buildDeliveryNoticeMessage(params: DeliveryNoticeParams): string {
   const lines = [
-    "【搬入連絡】",
+    params.pickup ? "【引取依頼】" : "【搬入連絡】",
     `捕獲者：${params.hunterName ?? "お名前の確認まちの方"}`,
     ...(params.summary ? [`内容：${params.summary}`] : []),
     `受信：${jstDateTimeLabel(params.receivedAt)}`,

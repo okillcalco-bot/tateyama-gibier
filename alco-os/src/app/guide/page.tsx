@@ -35,41 +35,33 @@ export default function GuidePage() {
       </p>
 
       <div className="mt-5 space-y-4">
-        <Step mark="①" title="これから持っていくとき">
+        <Step mark="①" title="取りに来てほしいとき">
           <p>
-            下のメニューの<strong>「搬入連絡」</strong>を押してください。
-            あとは、出てくる<strong>ボタンを3回押すだけ</strong>です。
-          </p>
-          <p className="rounded-xl bg-amber-50 p-4 font-bold text-amber-900">
-            1回目：何頭ですか
-            <br />
-            2回目：獣の種類
-            <br />
-            3回目：いつごろ着きますか
+            下のメニューの<strong>「引取依頼」</strong>を押してください。
           </p>
           <p>
-            <strong>2頭以上でも、1回の連絡で大丈夫です。</strong>
-            「2頭」のボタンを押してください。種類がちがうときや、捕れた場所がちがうときは、
-            そのあとに文字で送ってください。（例：イノシシ1 シカ1）
+            いつもの場所と獣がボタンで出ます。<strong>1回押せば、依頼が届きます。</strong>
           </p>
+          <p className="rounded-xl bg-amber-50 p-4 font-bold text-amber-900">例：「大井 イノシシ1頭」</p>
           <p>
-            ボタンを使わず、<strong>「イノシシ2頭捕れました」</strong>と文字で送っても受け付けます。
-          </p>
-        </Step>
-
-        <Step mark="②" title="取りに来てほしいとき">
-          <p>
-            <strong>「搬入連絡」</strong>を押して、3回目に
-            <strong>「引取をたのみたい」</strong>を選んでください。
-          </p>
-          <p>
-            つづけて、<strong>よく捕れる地区がボタンで出ます。</strong>押すだけで場所が伝わります。
-            ボタンにない場所は「ほかの場所」を押して、文字で送ってください。
+            2頭以上のときや、ほかの獣のときは「2頭以上・ほかの獣」を、いつもとちがう場所のときは「ほかの場所」を押してください。
           </p>
           <p className="rounded-xl bg-stone-100 p-4">
-            地区のボタンは、お名前の確認が終わった方に出ます。まだの方は、場所を文字で送ってください。
+            いつもの場所のボタンは、お名前の確認が終わった方に出ます。まだの方は、場所を文字で送ってください。
           </p>
           <p>取りに行けるかどうかは、担当者からご連絡します。</p>
+        </Step>
+
+        <Step mark="②" title="これから持っていくとき">
+          <p>
+            下のメニューの<strong>「搬入連絡」</strong>を押して、<strong>何が何頭か</strong>をボタンで選んでください。<strong>これで終わりです。</strong>
+          </p>
+          <p className="rounded-xl bg-amber-50 p-4 font-bold text-amber-900">例：「イノシシ2頭」</p>
+          <p>着く時間が分かれば、そのあとのボタンで教えてください。押さなくても大丈夫です。</p>
+          <p>
+            ボタンを使わず、<strong>「イノシシ2頭持っていきます」</strong>と文字で送っても受け付けます。
+          </p>
+          <p>まちがえたときは、もう一度はじめから押してください。</p>
         </Step>
 
         <Step mark="③" title="今日の受け入れを知りたいとき">

@@ -1,29 +1,31 @@
 import { matchMenuKeyword } from "./hunter-keywords";
 
 /**
- * 搬入連絡を、ボタンを3回押すだけで終わらせる（2026-12-23 沖「使い方がわかりづらい。
- * 2頭捕れてるときとかの対応も考えて」）。
+ * 搬入連絡と引取依頼を、メニューのあとボタン1回で終わらせる
+ * （2026-12-23 沖「やり取りが多いね。初めから搬入なのか引き取りなのかを判断できるように」）。
  *
- *   「搬入連絡」→ 何頭ですか → 獣の種類は → いつごろ着きますか → 受け付けました
+ *   「搬入連絡」→ 何が何頭（イノシシ1頭 など） → 受け付けました（着く時間は任意）
+ *   「引取依頼」→ いつもの地区と獣（出野尾 イノシシ1頭 など） → 受け付けました
  *
+ * ボタンにないときだけ、頭数・種類・場所を1つずつ聞く。
  * 会話の状態はDBに持たない。ボタンを押すと、それまでの答えを足した文
- * （例「搬入連絡 2頭 イノシシ」）が送られるので、その1通を読めば続きが分かる。
- * 途中でやめても壊れず、職員は最後の1通で内容が分かる。
+ * （例「引取依頼 場所：大井 イノシシ1頭」）が送られるので、その1通を読めば続きが分かる。
  * 手で「イノシシ2頭捕れました」と打っても同じ流れに入る。
- * 引取をたのむときは、その人がよく捕れる地区もボタンで選べる（場所：大井）。
  */
 
 export interface DeliveryNotice {
+  /** 持ってくるのか、取りに行くのか。文から分からなければ null（最初に聞く） */
+  way: "bring" | "pickup" | null;
   /** 頭数。分からなければ null */
   count: number | null;
   /** 「4頭以上」のように下限だけ分かっているとき true */
   countIsMinimum: boolean;
   /** 獣の種類。2種類以上は「イノシシ1頭・シカ1頭」のようにまとめる */
   species: string | null;
-  /** 着くころ、または引取の希望 */
+  /** 着くころ（搬入のときだけ・任意） */
   eta: string | null;
-  /** 引取に行く場所（地区名）。引取をたのむときだけ使う */
-  place?: string | null;
+  /** 引取に行く場所（地区名）。引取のときだけ */
+  place: string | null;
 }
 
 export interface Choice {
@@ -31,12 +33,35 @@ export interface Choice {
   text: string;
 }
 
-export const PICKUP_LABEL = "引取をたのみたい";
+/** その人によくある、地区と獣の組 */
+export interface UsualCatch {
+  place: string;
+  species: string;
+}
+
+/** 引取のボタンに使う、その人の過去の捕獲。無ければ空 */
+export interface UsualCatches {
+  places: readonly string[];
+  pairs: readonly UsualCatch[];
+}
+
+export const NO_USUAL: UsualCatches = { places: [], pairs: [] };
+
+export const BRING_TEXT = "搬入連絡";
+export const PICKUP_TEXT = "引取依頼";
 export const MIXED_LABEL = "種類がちがう";
 export const OTHER_PLACE_LABEL = "ほかの場所";
 export const SEVERAL_PLACES_LABEL = "2か所以上";
+/** 「何が何頭」のボタンにないとき。頭数から1つずつ聞く */
+const STEP_BY_STEP = "そのほか";
+/** 「いつもの地区と獣」のボタンにないとき。「何が何頭」から聞く */
+const OTHER_COMBINATION = "ほかの組み合わせ";
+const ETA_LABELS = ["30分くらい", "1時間くらい", "2時間より後"];
 /** 「場所：大井」。ボタンが付ける印 */
 const PLACE_MARK = /場所[:：]\s*([^\s　]+)/;
+
+/** 1回の連絡の97%が入る（2026-12-23 実測・3,130回）。多い順 */
+const USUAL_ANIMALS = ["イノシシ1頭", "イノシシ2頭", "キョン1頭", "アライグマ1頭", "ハクビシン1頭", "シカ1頭"];
 
 const SPECIES: { value: string; words: string[] }[] = [
   { value: "イノシシ", words: ["イノシシ", "いのしし", "猪", "シシ"] },
@@ -58,7 +83,7 @@ function normalizeNumbers(text: string): string {
     .replace(/([頭匹])しか/g, "$1"); // 「1頭しか」をシカと読まない
 }
 
-function findSpecies(text: string): string[] {
+export function findSpecies(text: string): string[] {
   return SPECIES.filter(({ words }) => words.some((word) => text.includes(word))).map((s) => s.value);
 }
 
@@ -81,7 +106,6 @@ const BRINGING = /(持って|連れて|つれて)(い|行)[きく]/;
 const ASKS_PICKUP = /引き?取り?.{0,4}(お願い|おねがい|頼|たの)/;
 
 function readEta(text: string): string | null {
-  if (/引取|引き取り|取りに来/.test(text)) return PICKUP_LABEL;
   const clock = text.match(/(明日|あした)?の?(午前|午後|朝|夕方)?\s*(\d{1,2})時(?!間)(半|\d{1,2}分)?/);
   if (clock) {
     return `${clock[1] ? "明日" : ""}${clock[2] ?? ""}${clock[3]}時${clock[4] ?? ""}ごろ`;
@@ -135,19 +159,27 @@ export function parseDeliveryNotice(
     else if (text.includes("ほかの動物")) species = "ほかの動物";
   }
 
-  const eta = readEta(text);
+  const pickup = /引取|引き取り|取りに来/.test(text);
+  const eta = pickup ? null : readEta(text);
+  const way = pickup ? "pickup" : eta || /搬入|持ち込/.test(text) ? "bring" : null;
   let place = marked?.[1] ?? null;
-  if (!place && eta === PICKUP_LABEL) {
+  if (!place && pickup) {
     // 「和田町黒岩」を「黒岩」と読まないよう、長い名前から探す
     const byLength = [...knownPlaces].sort((a, b) => b.length - a.length);
     place = byLength.find((name) => rawText.includes(name)) ?? null;
   }
-  return { count, countIsMinimum, species, eta, place };
+  return { way, count, countIsMinimum, species, eta, place };
 }
 
-/** 場所のボタンを押した1通か（引取の希望は1つ前の通で受け付けずみ） */
-export function isPlaceAnswer(rawText: string): boolean {
-  return PLACE_MARK.test(rawText);
+/**
+ * もう受け付けた連絡に、場所か着く時間を足しただけの1通か。
+ * 職員グループへ2度知らせないために見る（グループへの送信は人数分の通数がかかる）。
+ */
+export function isFollowUp(rawText: string): boolean {
+  return (
+    /頭(以上)?\s+場所[:：]\S+$/.test(rawText) ||
+    (rawText.startsWith(BRING_TEXT) && /頭/.test(rawText) && ETA_LABELS.some((label) => rawText.endsWith(` ${label}`)))
+  );
 }
 
 /** あいさつと結び。長さや中身の判定に入れない */
@@ -180,7 +212,7 @@ export function describeCount(notice: DeliveryNotice): string {
   return `${notice.count}頭${notice.countIsMinimum ? "以上" : ""}`;
 }
 
-/** 職員が一目で読める1行（例: イノシシ 2頭・30分くらい / イノシシ 1頭・引取をたのみたい・大井） */
+/** 職員が一目で読める1行（例: イノシシ 2頭・30分くらい / イノシシ 1頭・大井） */
 export function describeDelivery(notice: DeliveryNotice): string {
   const animals = /\d頭/.test(notice.species ?? "")
     ? notice.species!
@@ -191,42 +223,80 @@ export function describeDelivery(notice: DeliveryNotice): string {
   return [animals, notice.eta, place].filter(Boolean).join("・");
 }
 
-/** 次に聞くこと。全部そろったら null */
-export type DeliveryQuestion = "count" | "species" | "eta" | "place" | null;
-
 /**
- * @param places その人がよく捕れる地区。無ければ場所のボタンは出せない（文字でたずねる）
+ * 次に聞くこと。全部そろったら null（着く時間は任意なので、ここでは聞かない）
+ *  - way    … 持ってくるのか、取りに行くのか
+ *  - usual  … いつもの地区と獣（引取のとき。ボタン1回で終わる）
+ *  - animals… 何が何頭（ボタン1回で両方答えられる）
+ *  - count / species / place … ボタンになかったときだけ、1つずつ
  */
+export type DeliveryQuestion = "way" | "usual" | "animals" | "count" | "species" | "place" | null;
+
 export function nextDeliveryQuestion(
   notice: DeliveryNotice,
-  places: readonly string[] = [],
+  usual: UsualCatches = NO_USUAL,
+  rawText = "",
 ): DeliveryQuestion {
+  if (!notice.way) return "way";
+  if (notice.count === null && !notice.species) {
+    if (rawText.includes(STEP_BY_STEP)) return "count";
+    const canUseUsual = notice.way === "pickup" && !notice.place && usual.pairs.length > 0;
+    return canUseUsual && !rawText.includes(OTHER_COMBINATION) ? "usual" : "animals";
+  }
+  // 「38kgのメス1頭持って行きます」と自分で書いた人には聞き返さない。着けば分かる
+  const typed = rawText !== "" && !rawText.startsWith(BRING_TEXT) && !rawText.startsWith(PICKUP_TEXT);
+  if (typed && notice.way === "bring") return null;
   if (notice.count === null) return "count";
   if (!notice.species) return "species";
-  if (!notice.eta) return "eta";
-  if (notice.eta === PICKUP_LABEL && !notice.place && places.length > 0) return "place";
+  if (notice.way === "pickup" && !notice.place && usual.places.length > 0) return "place";
   return null;
+}
+
+/** それまでの答えを1つの文にする。これを読めば続きが分かる */
+function answeredText(notice: DeliveryNotice): string {
+  const species = notice.species ?? "";
+  return [
+    notice.way === "pickup" ? PICKUP_TEXT : BRING_TEXT,
+    notice.place ? `場所：${notice.place}` : "",
+    // 「イノシシ1頭・シカ1頭」は種類の側に頭数が入っている
+    /\d頭/.test(species) ? species : `${species}${describeCount(notice)}`,
+    notice.eta ?? "",
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 /** 質問に付けるボタン。押すと、それまでの答えを足した文が送られる */
 export function deliveryChoices(
   notice: DeliveryNotice,
   question: DeliveryQuestion,
-  places: readonly string[] = [],
+  usual: UsualCatches = NO_USUAL,
 ): Choice[] {
-  const speciesText = notice.species ?? "";
-  const answered = [
-    "搬入連絡",
-    // 「イノシシ1頭・シカ1頭」は種類の側に頭数が入っている
-    /\d頭/.test(speciesText) ? "" : describeCount(notice),
-    speciesText,
-    notice.eta ?? "",
-  ].filter(Boolean);
-  const choice = (label: string): Choice => ({ label, text: [...answered, label].join(" ") });
+  const answered = answeredText(notice);
+  const add = (label: string, text = label): Choice => ({ label, text: `${answered} ${text}` });
 
   switch (question) {
+    case "way":
+      return [
+        { label: "これから持っていく", text: answeredText({ ...notice, way: "bring" }) },
+        { label: "取りに来てほしい", text: answeredText({ ...notice, way: "pickup" }) },
+      ];
+    case "usual":
+      return [
+        ...usual.pairs.map(({ place, species }) =>
+          add(`${place} ${species}1頭`, `場所：${place} ${species}1頭`),
+        ),
+        add("2頭以上・ほかの獣", OTHER_COMBINATION),
+        add(OTHER_PLACE_LABEL, `場所：${OTHER_PLACE_LABEL}`),
+      ];
+    case "animals":
+      return [...USUAL_ANIMALS, STEP_BY_STEP].map((label) => add(label));
     case "count":
-      return ["1頭", "2頭", "3頭", "4頭以上"].map(choice);
+      return ["1頭", "2頭", "3頭", "4頭以上"].map((label) => ({
+        label,
+        // 種類が先に分かっているときは「イノシシ2頭」とつなげる
+        text: notice.species ? answered.replace(notice.species, `${notice.species}${label}`) : `${answered} ${label}`,
+      }));
     case "species":
       return [
         "イノシシ",
@@ -234,16 +304,20 @@ export function deliveryChoices(
         "キョン",
         ...((notice.count ?? 1) >= 2 ? [MIXED_LABEL] : []),
         "ほかの動物",
-      ].map(choice);
-    case "eta":
-      return ["30分くらい", "1時間くらい", "2時間より後", PICKUP_LABEL].map(choice);
+      ].map((label) => ({ label, text: answeredText({ ...notice, species: label }) }));
     case "place":
       return [
-        ...places,
+        ...usual.places,
         ...((notice.count ?? 1) >= 2 ? [SEVERAL_PLACES_LABEL] : []),
         OTHER_PLACE_LABEL,
-      ].map((label) => ({ label, text: [...answered, `場所：${label}`].join(" ") }));
+      ].map((label) => add(label, `場所：${label}`));
     default:
       return [];
   }
+}
+
+/** 受け付けたあとに添える、着く時間のボタン（任意）。引取と、もう分かっているときは出さない */
+export function etaChoices(notice: DeliveryNotice): Choice[] {
+  if (notice.way !== "bring" || notice.eta) return [];
+  return ETA_LABELS.map((label) => ({ label, text: `${answeredText(notice)} ${label}` }));
 }
