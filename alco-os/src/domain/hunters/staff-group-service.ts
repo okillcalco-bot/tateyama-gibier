@@ -226,7 +226,7 @@ export interface DeliveryNoticeParams {
  */
 export function buildDeliveryNoticeMessage(params: DeliveryNoticeParams): string {
   const lines = [
-    "【搬入の連絡】",
+    "【搬入連絡】",
     `捕獲者：${params.hunterName ?? "お名前の確認まちの方"}`,
     ...(params.summary ? [`内容：${params.summary}`] : []),
     `受信：${jstDateTimeLabel(params.receivedAt)}`,

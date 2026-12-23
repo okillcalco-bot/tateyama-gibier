@@ -1,6 +1,6 @@
 import type { DbPort, Row } from "@/lib/db/port";
 import { createPendingLink, findLinkByLineUser } from "./hunter-link-service";
-import { matchMenuKeyword, type HunterMenuIntent } from "./hunter-keywords";
+import { matchMenuKeyword, normalizeKeyword, type HunterMenuIntent } from "./hunter-keywords";
 import {
   attachDetail,
   attachLocation,
@@ -28,10 +28,13 @@ import { getAcceptanceStatus, getTodayIntakeCount } from "./gibier-status-servic
 import {
   deliveryChoices,
   describeDelivery,
+  isPlaceAnswer,
   looksLikeCatch,
   nextDeliveryQuestion,
   parseDeliveryNotice,
+  PICKUP_LABEL,
 } from "./delivery-notice";
+import { getFrequentPlaces } from "./frequent-places-service";
 import { jstDate } from "./jst";
 import {
   WEIGHT_MEASURE_CHOICES,
@@ -46,6 +49,7 @@ import {
   ACK_TEXT,
   ANOTHER_HEAD_CHOICES,
   ANOTHER_HEAD_TEXT,
+  CAPTURE_REPORT_MOVED_TEXT,
   acceptanceStatusReply,
   askNameReply,
   askNameShortReply,
@@ -169,6 +173,11 @@ export interface HunterIntakeDeps {
   guideUrl?: string;
   /** 捕獲票の共有リンクを作るための公開URL（例: https://alco-os.vercel.app） */
   siteUrl?: string;
+  /**
+   * LINEでの捕獲報告（写真・型の記入・捕獲票づくり）を受けるか。既定は受ける。
+   * false なら「捕獲報告」も搬入連絡として扱い、写真や位置情報で報告を作らない。
+   */
+  captureReport?: boolean;
   now?: () => Date;
 }
 
@@ -279,10 +288,16 @@ async function buildOpenMenuReply(
   intent: Exclude<HunterMenuIntent, "capture_report">,
   text: string,
   now: Date,
+  hunterName?: string,
 ): Promise<MenuReply> {
   switch (intent) {
-    case "delivery_notice":
-      return buildDeliveryReply(deps.db, text);
+    case "delivery_notice": {
+      const menu = await buildDeliveryReply(deps.db, text, now, hunterName);
+      if (deps.captureReport === false && normalizeKeyword(text) === "捕獲報告") {
+        menu.reply = `${CAPTURE_REPORT_MOVED_TEXT}\n\n${menu.reply}`;
+      }
+      return menu;
+    }
     case "acceptance_status": {
       const [status, todayCount] = await Promise.all([
         getAcceptanceStatus(deps.db),
@@ -298,25 +313,41 @@ async function buildOpenMenuReply(
   }
 }
 
-/** 搬入連絡: 何頭・何が・いつごろ を1つずつ、ボタンで聞く */
-async function buildDeliveryReply(db: DbPort, text: string): Promise<MenuReply> {
+/**
+ * 搬入連絡: 何頭・何が・いつごろ を1つずつ、ボタンで聞く。
+ * 引取をたのまれたら、その人がよく捕れる地区もボタンで聞く（名前の確認が済んだ人だけ）。
+ */
+async function buildDeliveryReply(
+  db: DbPort,
+  text: string,
+  now: Date,
+  hunterName?: string,
+): Promise<MenuReply> {
   const status = await getAcceptanceStatus(db);
-  const notice = parseDeliveryNotice(text);
-  const summary = describeDelivery(notice) || null;
+  const wantsPickup = parseDeliveryNotice(text).eta === PICKUP_LABEL;
+  const places = wantsPickup ? await getFrequentPlaces(db, hunterName, now) : [];
+  const notice = parseDeliveryNotice(text, places);
+  // 職員グループには社外の人が入ることがあるので、場所は流さない（ALCO OS の画面で見る）
+  const summary = describeDelivery({ ...notice, place: null }) || null;
   if (status.accepting === false) {
     return { reply: deliveryStoppedReply(status.note), delivery: { summary } };
   }
-  const question = nextDeliveryQuestion(notice);
+  const question = nextDeliveryQuestion(notice, places);
   if (!question) {
-    return { reply: deliveryCompleteReply(notice, status), delivery: { summary } };
+    return {
+      reply: deliveryCompleteReply(notice, status),
+      // 場所のボタンの答えは、1つ前の「引取をたのみたい」で知らせずみ
+      delivery: isPlaceAnswer(text) ? undefined : { summary },
+    };
   }
   // ボタンの答えは「搬入連絡 2頭 …」の形で届く。それ以外は最初の1通なので、
   // 途中でやめても職員が気づけるよう、先に「これから来る」ことを知らせる
   const isFirst = !/^搬入連絡\s+\S/.test(text);
   return {
     reply: deliveryQuestionReply(notice, question),
-    choices: deliveryChoices(notice, question),
-    delivery: isFirst ? { summary } : undefined,
+    choices: deliveryChoices(notice, question, places),
+    // 引取の希望は、場所を選ぶ前でも必ず知らせる
+    delivery: isFirst || question === "place" ? { summary } : undefined,
   };
 }
 
@@ -424,10 +455,12 @@ export async function intakeHunterEvent(
   const text = (input.text ?? "").trim();
   // ボタンを使わず「イノシシ2頭捕れました」と送ってきた人も、搬入連絡の流れに入れる。
   // ただし捕獲報告の記入中は、報告の続きとして扱う（あとで会話の状態を見て決める）
-  const keywordIntent = text ? matchMenuKeyword(text) : null;
+  const reportsOff = deps.captureReport === false;
+  const matched = text ? matchMenuKeyword(text) : null;
+  const keywordIntent = reportsOff && matched === "capture_report" ? "delivery_notice" : matched;
   const catchText = !keywordIntent && text ? looksLikeCatch(text) : false;
   const inReport =
-    catchText && link.status === "verified"
+    catchText && !reportsOff && link.status === "verified"
       ? (await getConversation(db, input.channelId, input.lineUserId, now)).state !== "idle"
       : false;
   const menuIntent: HunterMenuIntent | null =
@@ -480,7 +513,9 @@ export async function intakeHunterEvent(
   }
 
   const hunterName = await readHunterName(db, link.hunter_id);
-  const conversation = await getConversation(db, input.channelId, input.lineUserId, now);
+  const conversation = reportsOff
+    ? { state: "idle" as const, captureReportId: null }
+    : await getConversation(db, input.channelId, input.lineUserId, now);
 
   let reply = ACK_TEXT;
   let choices: { label: string; text: string }[] | undefined;
@@ -528,13 +563,13 @@ export async function intakeHunterEvent(
           break;
         }
         default: {
-          const menu = await buildOpenMenuReply(deps, menuIntent, text, now);
+          const menu = await buildOpenMenuReply(deps, menuIntent, text, now, hunterName);
           reply = menu.reply;
           choices = menu.choices;
           delivery = menu.delivery;
         }
       }
-    } else if (input.messageType === "image") {
+    } else if (input.messageType === "image" && !reportsOff) {
       // ── 2. 写真 ──
       const report = await ensureCaptureReport(deps, {
         link,
@@ -578,7 +613,7 @@ export async function intakeHunterEvent(
         );
         reply = captureReportPhotoSavedReply(photoRows.length);
       }
-    } else if (hasLocation) {
+    } else if (hasLocation && !reportsOff) {
       // ── 3. 位置情報（原座標を保存。表示時は必ず geo-masking を通す） ──
       const report = await ensureCaptureReport(deps, {
         link,
@@ -830,7 +865,7 @@ export async function intakeHunterEvent(
       }
       reply = freeTextReply();
     } else {
-      // ── 6. スタンプ・音声など ──
+      // ── 6. スタンプ・音声など（捕獲報告を受けないときは写真・位置情報も） ──
       reply = ACK_TEXT;
     }
   } catch (error) {

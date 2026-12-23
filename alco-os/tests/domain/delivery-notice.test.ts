@@ -27,9 +27,11 @@ let db: InMemoryDb;
 let seq = 0;
 const now = new Date("2026-12-23T22:30:00Z"); // 日本時間 12/24 07:30
 
+/** 本番と同じ設定（捕獲報告を受けない）で送る */
+let captureReport = true;
 async function send(text: string | null, extra: Record<string, unknown> = {}) {
   const outcome = await intakeHunterEvent(
-    { db, organizationId: ORG, siteUrl: "https://example.test", guideUrl: "https://example.test/guide", now: () => now },
+    { db, organizationId: ORG, captureReport, siteUrl: "https://example.test", guideUrl: "https://example.test/guide", now: () => now },
     {
       channelId: CHANNEL, channelKey: "hunter", webhookEventId: `evt-${++seq}`, eventType: "message",
       messageType: "text", lineUserId: USER, text, hasLocation: false, ...extra,
@@ -50,7 +52,7 @@ async function verified() {
   await verifyLink(db, ctx, { linkId: link.id as string, hunterId: hunter.id as string });
 }
 
-beforeEach(() => { db = new InMemoryDb(); seq = 0; });
+beforeEach(() => { db = new InMemoryDb(); seq = 0; captureReport = true; });
 
 describe("文の読み取り", () => {
   it.each([
@@ -66,14 +68,25 @@ describe("文の読み取り", () => {
     ["搬入連絡 イノシシ 30分くらい", null, "イノシシ", "30分くらい"],
     ["1頭しか捕れず、これから搬入します", 1, null, "いまから"],
     ["現場引取を相談します", null, null, "引取をたのみたい"],
+    // 実際に届いた書き方
+    ["おはようございます。架空の太郎です。27㎏のメス1頭持って行きますのでよろしくお願いします。", 1, null, "いまから"],
+    ["28㎏メスと38㎏のメス２頭持って行きます", 2, null, "いまから"],
+    ["イノシシ42㎏メス連れていきます", null, "イノシシ", "いまから"],
+    ["シカ1持っていきます", 1, "シカ", "いまから"],
+    ["イノシシ　オス　1", 1, "イノシシ", null],
+    ["明日イノシシ1頭持っていきます", 1, "イノシシ", "明日"],
   ])("%s", (text, count, species, eta) => {
     const n = parseDeliveryNotice(text);
     expect([n.count, n.species, n.eta]).toEqual([count, species, eta]);
   });
 
   it("ボタンを使わない連絡を拾い、質問や関係ない文は職員に回す", () => {
-    for (const t of ["2頭", "イノシシ2頭", "イノシシ2頭捕れました", "2頭かかってた", "２頭獲れた"]) expect(looksLikeCatch(t), t).toBe(true);
-    for (const t of ["2頭まで受け入れできますか？", "昨日は2頭捕れなかった", "あと2頭くらい裏山にいるはず", "ありがとうございます", "先月の2頭の買取はいつですか", "1頭逃げました"]) expect(looksLikeCatch(t), t).toBe(false);
+    for (const t of ["2頭", "イノシシ2頭", "イノシシ2頭捕れました", "2頭かかってた", "２頭獲れた", "シカ1持っていきます", "イノシシ　オス　1", "イノシシオス1です",
+      "あらいぐまオス1頭かかりました", "おはようございます。架空の太郎です。27㎏のメス1頭持って行きますのでよろしくお願いします。",
+      "イノシシ42㎏メス連れていきますのでおねがいします。", "搬入ではなく、引き取りをお願いします。"]) expect(looksLikeCatch(t), t).toBe(true);
+    for (const t of ["2頭まで受け入れできますか？", "昨日は2頭捕れなかった", "あと2頭くらい裏山にいるはず", "ありがとうございます", "先月の2頭の買取はいつですか", "1頭逃げました",
+      "イノシシ1、これから止めます。", "タヌキでした。放獣", "イノシシ♀です。", "大井に1頭、神余に1頭", "公民館の裏",
+      "先週引き取りして頂いた個体の体重が知りたかったのですが、教えてもらえますか？"]) expect(looksLikeCatch(t), t).toBe(false);
   });
 
   it("「種類がちがう」は2頭以上のときだけ出す", () => {
@@ -163,6 +176,117 @@ describe("搬入連絡（お名前の確認まちの人）", () => {
     const a = await send("架空 太郎です");
     expect(a.reply).toContain("受け付けました");
     expect(a.menuIntent).toBeNull();
+  });
+});
+
+describe("引取をたのむ（よく捕れる地区のボタン）", () => {
+  const labels = (o: HunterIntakeOutcome) => buildHunterReplyChoices(o).map((c) => c.label);
+  async function catches(name: string, area: string | null, dates: string[], table = "individuals") {
+    for (const d of dates) await db.insert(table, { hunter_name: name, capture_date: d, [table === "individuals" ? "capture_area" : "area"]: area });
+  }
+  async function untilPickup(count: string) {
+    return tap(await tap(await tap(await send("搬入連絡"), count), "イノシシ"), "引取をたのみたい");
+  }
+
+  it("この1年に多い順に5つまで。過年度も数え、消した行・空欄・ほかの人の地区は出さない", async () => {
+    await verified();
+    await catches("架空 太郎", "甲地区", ["2024-01-01", "2024-01-02", "2024-01-03", "2024-01-04"], "individuals_history");
+    await catches("架空 太郎", "乙地区", ["2026-11-01", "2026-11-02"]);
+    await catches("架空 太郎", "丙地区　", ["2026-12-01"]);
+    for (const [i, a] of ["丁地区", "戊地区", "己地区"].entries()) await catches("架空 太郎", a, [`202${i + 1}-05-01`], "individuals_history");
+    await catches("架空 太郎", null, ["2026-12-02"]);
+    await catches("別の 人", "他人地区", ["2026-12-01", "2026-12-02", "2026-12-03"]);
+    await db.insert("individuals", { hunter_name: "架空 太郎", capture_area: "消した地区", capture_date: "2026-12-05", deleted_at: "2026-12-06" });
+    const a = await untilPickup("1頭");
+    expect(labels(a)).toEqual(["乙地区", "丙地区", "甲地区", "己地区", "戊地区", "ほかの場所"]);
+  });
+
+  it("引取の希望は場所を選ぶ前に職員へ伝わり、選ぶと場所まで受け付ける。グループには場所を流さない", async () => {
+    await verified();
+    await catches("架空 太郎", "甲地区", ["2026-12-01"]);
+    const a = await untilPickup("2頭");
+    expect(a.reply).toContain("引取の希望を受け付けました");
+    expect(a.reply).toContain("場所はどこですか");
+    expect(a.delivery).toEqual({ summary: "イノシシ 2頭・引取をたのみたい" });
+    expect(labels(a)).toEqual(["甲地区", "2か所以上", "ほかの場所"]);
+    const b = await tap(a, "甲地区");
+    expect(b.reply).toContain("【イノシシ 2頭・引取をたのみたい・甲地区】");
+    expect(b.reply).not.toContain("捕れた場所がちがうとき");
+    expect(b.delivery).toBeUndefined(); // 同じ連絡で2度鳴らさない
+    expect(labels(b)).toEqual([]);
+    expect((await tap(a, "2か所以上")).reply).toContain("1頭ずつの場所を、文字で");
+    const other = await tap(a, "ほかの場所");
+    expect(other.reply).toContain("場所を文字で送ってください");
+    expect(other.reply).toContain("【イノシシ 2頭・引取をたのみたい】");
+  });
+
+  it("文の中に知っている地区があれば聞き直さない。長い地区名を優先し、グループには流さない", async () => {
+    await verified();
+    await catches("架空 太郎", "黒岩", ["2026-12-01", "2026-12-02"]);
+    await catches("架空 太郎", "和田町黒岩", ["2026-12-01"]);
+    const a = await send("和田町黒岩で引取お願いします イノシシ1頭");
+    expect(a.reply).toContain("引取をたのみたい・和田町黒岩】");
+    expect(a.delivery).toEqual({ summary: "イノシシ 1頭・引取をたのみたい" });
+  });
+
+  it("お名前の確認まちの人・記録のない人には、地区を出さず文字でたずねる", async () => {
+    const pending = await untilPickup("1頭");
+    expect(labels(pending)).toEqual([]);
+    expect(pending.reply).toContain("場所を文字で送ってください");
+    db = new InMemoryDb();
+    await verified();
+    expect(labels(await untilPickup("1頭"))).toEqual([]);
+  });
+
+  it("持ち込みのときは場所を聞かない", async () => {
+    await verified();
+    await catches("架空 太郎", "甲地区", ["2026-12-01"]);
+    const a = await tap(await tap(await tap(await send("搬入連絡"), "1頭"), "シカ"), "30分くらい");
+    expect(labels(a)).toEqual([]);
+    expect(a.reply).toContain("搬入連絡を受け付けました");
+  });
+
+  it("地区の記録を読めないときも、連絡は受け付ける", async () => {
+    await verified();
+    const original = db.findMany.bind(db);
+    db.findMany = async (table, filter, limit) => {
+      if (table.startsWith("individuals")) throw new Error("読めません");
+      return original(table, filter, limit);
+    };
+    const a = await untilPickup("1頭");
+    expect(a.reply).toContain("引取の希望を受け付けました");
+    expect(a.reply).toContain("場所を文字で");
+  });
+});
+
+describe("捕獲報告を使わない設定（本番）", () => {
+  beforeEach(() => { captureReport = false; });
+
+  it.each([["確認ずみ", true], ["確認まち", false]])("%s: 「捕獲報告」を押しても、搬入連絡として続けられる", async (_name, isVerified) => {
+    if (isVerified) await verified();
+    const a = await send("捕獲報告");
+    expect(a.menuIntent).toBe("delivery_notice");
+    expect(a.reply).toContain("捕獲報告は「搬入連絡」にまとめました");
+    const b = await tap(a, "2頭");
+    expect(b.reply).not.toContain("まとめました");
+    const c = await send("イノシシ2頭捕獲しました");
+    expect(c.reply).toContain("いつごろ");
+    expect(c.reply).not.toContain("まとめました");
+  });
+
+  it("写真・位置情報で報告を作らず、受け付けたことは必ず返す。途中だった報告にも足さない", async () => {
+    await verified();
+    captureReport = true;
+    await send("捕獲報告"); // 止める前に始めていた報告
+    captureReport = false;
+    expect((await send(null, { messageType: "image", messageId: "m1" })).reply).toContain("受け付けました");
+    expect((await send(null, { messageType: "location", hasLocation: true, latitude: 35, longitude: 139.8 })).reply).toContain("受け付けました");
+    expect((await send("公民館の裏です")).reply).toContain("受け付けました");
+    expect((await send("イノシシ2頭捕れました")).menuIntent).toBe("delivery_notice");
+    const reports = db.tables.get("capture_reports")!;
+    expect(reports).toHaveLength(1);
+    expect(reports[0].capture_lat).toBeUndefined();
+    expect(reports[0].raw_text ?? null).toBeNull();
   });
 });
 

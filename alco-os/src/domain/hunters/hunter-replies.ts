@@ -2,7 +2,9 @@ import {
   describeCount,
   describeDelivery,
   MIXED_LABEL,
+  OTHER_PLACE_LABEL,
   PICKUP_LABEL,
+  SEVERAL_PLACES_LABEL,
   type DeliveryNotice,
   type DeliveryQuestion,
 } from "./delivery-notice";
@@ -185,7 +187,7 @@ export interface AcceptanceInfo {
 /** 受け入れを止めている日は、質問をせずにすぐ伝える */
 export function deliveryStoppedReply(note: string): string {
   return [
-    "搬入のご連絡ありがとうございます。",
+    "ご連絡ありがとうございます。",
     "本日は受け入れを止めています。担当者からご連絡します。",
     ...(note ? [note] : []),
     "お急ぎのときは、下のメニューの「電話」からご連絡ください。",
@@ -199,19 +201,39 @@ export function deliveryQuestionReply(
 ): string {
   switch (question) {
     case "count":
-      return ["搬入のご連絡ありがとうございます。", "何頭ですか？下のボタンを押してください。"].join("\n");
+      return ["ご連絡ありがとうございます。", "何頭ですか？下のボタンを押してください。"].join("\n");
     case "species":
       return [`${describeCount(notice)}ですね。`, "獣の種類を、下のボタンから選んでください。"].join("\n");
     case "eta":
       return ["いつごろ着きそうですか？", "下のボタンから選んでください。"].join("\n");
+    case "place":
+      // ここでやめても引取の希望は届いている。先にそれを伝える
+      return [
+        "引取の希望を受け付けました。",
+        `【${describeDelivery(notice)}】`,
+        "行けるかは、担当者からご連絡します。",
+        "",
+        "場所はどこですか？下のボタンから選んでください。",
+      ].join("\n");
   }
 }
 
 /** 搬入連絡がそろったとき。受け付けた内容をそのまま読み返せるようにする */
 export function deliveryCompleteReply(notice: DeliveryNotice, info: AcceptanceInfo): string {
-  const lines = ["搬入の連絡を受け付けました。", `【${describeDelivery(notice)}】`];
-  if (notice.eta === PICKUP_LABEL) {
-    lines.push("引取に行けるかは、担当者からご連絡します。場所を文字で送ってください。");
+  const pickup = notice.eta === PICKUP_LABEL;
+  const lines = [
+    pickup ? "引取の希望を受け付けました。" : "搬入連絡を受け付けました。",
+    `【${describeDelivery(notice)}】`,
+  ];
+  if (pickup) {
+    lines.push("引取に行けるかは、担当者からご連絡します。");
+    if (notice.place === SEVERAL_PLACES_LABEL) {
+      lines.push("1頭ずつの場所を、文字で送ってください。（例：大井に1頭、神余に1頭）");
+    } else if (!notice.place || notice.place === OTHER_PLACE_LABEL) {
+      lines.push("場所を文字で送ってください。（例：大井の公民館の裏）");
+    } else {
+      lines.push("目印があれば、文字で送ってください。（例：公民館の裏）");
+    }
   } else if (info.accepting === true) {
     lines.push("本日は受け入れできます。");
   } else {
@@ -221,12 +243,15 @@ export function deliveryCompleteReply(notice: DeliveryNotice, info: AcceptanceIn
   if (notice.species === MIXED_LABEL) {
     lines.push("何が何頭かを、文字で送ってください。（例：イノシシ1 シカ1）");
   }
-  if ((notice.count ?? 1) >= 2) {
+  if ((notice.count ?? 1) >= 2 && !(pickup && notice.place)) {
     lines.push("捕れた場所がちがうときは、1頭ずつの場所も送ってください。");
   }
   lines.push("まちがえたときは、もう一度「搬入連絡」を押してください。");
   return lines.join("\n");
 }
+
+/** 使わなくなった「捕獲報告」のボタンを押した人へ。続けて搬入連絡の質問をする */
+export const CAPTURE_REPORT_MOVED_TEXT = "捕獲報告は「搬入連絡」にまとめました。";
 
 /** 名前が未確認の人へ。押したボタンの返事のあとに添える */
 export function askNameShortReply(): string {
@@ -321,7 +346,7 @@ export function helpReply(guideUrl: string): string {
     "【館山ジビエセンター LINEの使い方】",
     "下のメニューを押すだけで手続きができます。",
     "・搬入連絡：持ち込むときに。ボタンを3回押すだけです（2頭以上も1回で）",
-    "・捕獲報告：市役所に出す捕獲票を作るとき。1頭ずつ報告します",
+    "　取りに来てほしいときも「搬入連絡」から選べます",
     "・受入状況：本日の受入件数をお知らせします",
     "・買取状況：準備中です",
     "・電話：センターに直接つながります",

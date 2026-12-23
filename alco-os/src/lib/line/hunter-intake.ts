@@ -33,6 +33,9 @@ export async function intakeHunterWebhookEvent(
       guideUrl: env.siteUrl ? `${env.siteUrl}/guide` : "",
       // 捕獲票の共有リンク（/hunter/city-form/<token>）の組み立てに使う
       siteUrl: env.siteUrl,
+      // LINEでの捕獲報告は使わない（2026-12-23 沖「捕獲報告は使わないから不要」）。
+      // 使うときは true に戻し、下のメニューと /guide に「捕獲報告」を足す
+      captureReport: false,
       savePhoto: channel.accessToken
         ? ({ lineMessageId, captureReportId }) =>
             saveLinePhoto({
