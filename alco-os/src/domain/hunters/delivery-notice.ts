@@ -10,6 +10,7 @@ import { matchMenuKeyword } from "./hunter-keywords";
  * （例「搬入連絡 2頭 イノシシ」）が送られるので、その1通を読めば続きが分かる。
  * 途中でやめても壊れず、職員は最後の1通で内容が分かる。
  * 手で「イノシシ2頭捕れました」と打っても同じ流れに入る。
+ * 引取をたのむときは、その人がよく捕れる地区もボタンで選べる（場所：大井）。
  */
 
 export interface DeliveryNotice {
@@ -21,6 +22,8 @@ export interface DeliveryNotice {
   species: string | null;
   /** 着くころ、または引取の希望 */
   eta: string | null;
+  /** 引取に行く場所（地区名）。引取をたのむときだけ使う */
+  place?: string | null;
 }
 
 export interface Choice {
@@ -30,6 +33,10 @@ export interface Choice {
 
 export const PICKUP_LABEL = "引取をたのみたい";
 export const MIXED_LABEL = "種類がちがう";
+export const OTHER_PLACE_LABEL = "ほかの場所";
+export const SEVERAL_PLACES_LABEL = "2か所以上";
+/** 「場所：大井」。ボタンが付ける印 */
+const PLACE_MARK = /場所[:：]\s*([^\s　]+)/;
 
 const SPECIES: { value: string; words: string[] }[] = [
   { value: "イノシシ", words: ["イノシシ", "いのしし", "猪", "シシ"] },
@@ -46,6 +53,7 @@ const KANJI_NUMBERS: Record<string, string> = { 一: "1", 二: "2", 三: "3", �
 function normalizeNumbers(text: string): string {
   return text
     .replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+    .replace(/㎏|ｋｇ|KG|Kg/g, "kg") // 「イノシシ42㎏」を42頭と読まない
     .replace(/([一二三四五六])(?=\s*[頭匹])/g, (c) => KANJI_NUMBERS[c])
     .replace(/([頭匹])しか/g, "$1"); // 「1頭しか」をシカと読まない
 }
@@ -54,12 +62,12 @@ function findSpecies(text: string): string[] {
   return SPECIES.filter(({ words }) => words.some((word) => text.includes(word))).map((s) => s.value);
 }
 
-/** 「イノシシ1頭 シカ1頭」「イノシシ1 シカ1」のような書き方を読む */
+/** 「イノシシ1頭 シカ1頭」「イノシシ1 シカ1」「イノシシ オス 1」のような書き方を読む */
 function readSpeciesCounts(text: string): { species: string; count: number }[] {
   const found: { species: string; count: number }[] = [];
   for (const { value, words } of SPECIES) {
     for (const word of words) {
-      const match = text.match(new RegExp(`${word}\\s*(?:が|を|は)?\\s*(\\d{1,2})(?!\\d|\\s*(?:時|分|kg|キロ))`));
+      const match = text.match(new RegExp(`${word}\\s*(?:の?(?:オス|メス|♂|♀|雄|雌))?\\s*(?:が|を|は)?\\s*(\\d{1,2})(?!\\d|\\s*(?:時|分|kg|キロ))`));
       if (match) {
         found.push({ species: value, count: Number(match[1]) });
         break;
@@ -68,6 +76,9 @@ function readSpeciesCounts(text: string): { species: string; count: number }[] {
   }
   return found.filter((f) => f.count > 0);
 }
+
+const BRINGING = /(持って|連れて|つれて)(い|行)[きく]/;
+const ASKS_PICKUP = /引き?取り?.{0,4}(お願い|おねがい|頼|たの)/;
 
 function readEta(text: string): string | null {
   if (/引取|引き取り|取りに来/.test(text)) return PICKUP_LABEL;
@@ -83,11 +94,20 @@ function readEta(text: string): string | null {
   if (/今から|いまから|これから/.test(text)) return "いまから";
   if (/午後|昼から/.test(text)) return "午後";
   if (/夕方/.test(text)) return "夕方";
+  if (BRINGING.test(text)) return "いまから"; // 「1頭持って行きます」
   return null;
 }
 
-export function parseDeliveryNotice(rawText: string): DeliveryNotice {
-  const text = normalizeNumbers(rawText);
+/**
+ * @param knownPlaces その人がよく捕れる地区。「大井で引取お願いします」の「大井」を読むのに使う
+ */
+export function parseDeliveryNotice(
+  rawText: string,
+  knownPlaces: readonly string[] = [],
+): DeliveryNotice {
+  const marked = rawText.match(PLACE_MARK);
+  // 地区の名前を、頭数や獣の種類と読み違えないよう先に外す
+  const text = normalizeNumbers(marked ? rawText.replace(marked[0], " ") : rawText);
   const pairs = readSpeciesCounts(text);
 
   let count: number | null = null;
@@ -115,24 +135,44 @@ export function parseDeliveryNotice(rawText: string): DeliveryNotice {
     else if (text.includes("ほかの動物")) species = "ほかの動物";
   }
 
-  return { count, countIsMinimum, species, eta: readEta(text) };
+  const eta = readEta(text);
+  let place = marked?.[1] ?? null;
+  if (!place && eta === PICKUP_LABEL) {
+    // 「和田町黒岩」を「黒岩」と読まないよう、長い名前から探す
+    const byLength = [...knownPlaces].sort((a, b) => b.length - a.length);
+    place = byLength.find((name) => rawText.includes(name)) ?? null;
+  }
+  return { count, countIsMinimum, species, eta, place };
 }
 
+/** 場所のボタンを押した1通か（引取の希望は1つ前の通で受け付けずみ） */
+export function isPlaceAnswer(rawText: string): boolean {
+  return PLACE_MARK.test(rawText);
+}
+
+/** あいさつと結び。長さや中身の判定に入れない */
+const GREETINGS =
+  /おはようございます|こんにちは|こんばんは|お世話になっております|お世話になります|(どうぞ)?よろしく(お願い|おねがい)(い?たし|致し|し)ます|ので(お願い|おねがい)(い?たし|致し|し)ます/g;
+
 /**
- * ボタンを使わずに「イノシシ2頭捕れました」「2頭」と送ってきた文か。
+ * ボタンを使わずに「イノシシ2頭捕れました」「38kgのメス1頭持って行きます」と送ってきた文か。
  * 長い文は読み違えやすいので対象にしない（職員が読む）。
  */
 export function looksLikeCatch(rawText: string): boolean {
-  const text = normalizeNumbers(rawText.trim());
+  const text = normalizeNumbers(rawText.trim()).replace(GREETINGS, "");
   if (!text || text.length > 40 || matchMenuKeyword(rawText)) return false;
   // 質問や「捕れなかった」は職員が読む
   if (/ですか|でしょうか|[?？]|ない|なかった|ません|逃げ/.test(text)) return false;
-  if (!/\d{1,2}\s*[頭匹]/.test(text)) return false;
+  if (ASKS_PICKUP.test(text)) return true;
+  const hasSpecies = findSpecies(text).length > 0;
+  if (hasSpecies && BRINGING.test(text)) return true; // 「イノシシ42kgメス連れていきます」
+  if (!/\d{1,2}\s*[頭匹]/.test(text) && readSpeciesCounts(text).length === 0) return false;
   const rest = text
     .replace(/\d{1,2}\s*[頭匹](以上)?/g, "")
+    .replace(/オス|メス|♂|♀|雄|雌|\d+/g, "")
     .replace(new RegExp(SPECIES.flatMap((s) => s.words).join("|"), "g"), "")
-    .replace(/[\s　、。・,.!！がをはとで]|です|ます/g, "");
-  return rest === "" || /[捕獲とト採]れ|掛か|かかっ|入って|入りました|仕留|持って(い|行)/.test(text);
+    .replace(/です|ます|[\s　、。・,.!！がをはとで]/g, "");
+  return rest === "" || /[捕獲とト採]れ|掛か|かか[っり]|入って|入りました|仕留/.test(text) || BRINGING.test(text);
 }
 
 export function describeCount(notice: DeliveryNotice): string {
@@ -140,28 +180,40 @@ export function describeCount(notice: DeliveryNotice): string {
   return `${notice.count}頭${notice.countIsMinimum ? "以上" : ""}`;
 }
 
-/** 職員が一目で読める1行（例: イノシシ 2頭・30分くらい） */
+/** 職員が一目で読める1行（例: イノシシ 2頭・30分くらい / イノシシ 1頭・引取をたのみたい・大井） */
 export function describeDelivery(notice: DeliveryNotice): string {
   const animals = /\d頭/.test(notice.species ?? "")
     ? notice.species!
     : [notice.species === MIXED_LABEL ? "種類はいろいろ" : notice.species, describeCount(notice)]
         .filter(Boolean)
         .join(" ");
-  return [animals, notice.eta].filter(Boolean).join("・");
+  const place = notice.place === OTHER_PLACE_LABEL ? null : notice.place;
+  return [animals, notice.eta, place].filter(Boolean).join("・");
 }
 
 /** 次に聞くこと。全部そろったら null */
-export type DeliveryQuestion = "count" | "species" | "eta" | null;
+export type DeliveryQuestion = "count" | "species" | "eta" | "place" | null;
 
-export function nextDeliveryQuestion(notice: DeliveryNotice): DeliveryQuestion {
+/**
+ * @param places その人がよく捕れる地区。無ければ場所のボタンは出せない（文字でたずねる）
+ */
+export function nextDeliveryQuestion(
+  notice: DeliveryNotice,
+  places: readonly string[] = [],
+): DeliveryQuestion {
   if (notice.count === null) return "count";
   if (!notice.species) return "species";
   if (!notice.eta) return "eta";
+  if (notice.eta === PICKUP_LABEL && !notice.place && places.length > 0) return "place";
   return null;
 }
 
 /** 質問に付けるボタン。押すと、それまでの答えを足した文が送られる */
-export function deliveryChoices(notice: DeliveryNotice, question: DeliveryQuestion): Choice[] {
+export function deliveryChoices(
+  notice: DeliveryNotice,
+  question: DeliveryQuestion,
+  places: readonly string[] = [],
+): Choice[] {
   const speciesText = notice.species ?? "";
   const answered = [
     "搬入連絡",
@@ -185,6 +237,12 @@ export function deliveryChoices(notice: DeliveryNotice, question: DeliveryQuesti
       ].map(choice);
     case "eta":
       return ["30分くらい", "1時間くらい", "2時間より後", PICKUP_LABEL].map(choice);
+    case "place":
+      return [
+        ...places,
+        ...((notice.count ?? 1) >= 2 ? [SEVERAL_PLACES_LABEL] : []),
+        OTHER_PLACE_LABEL,
+      ].map((label) => ({ label, text: [...answered, `場所：${label}`].join(" ") }));
     default:
       return [];
   }
