@@ -1,0 +1,3 @@
+-- 20261225_3_voices_staff_key.sql を戻す: 直前の定義を流し直す
+--   staff_voices_list    … migrations/20261010_menu_voices.sql の該当部分
+--   staff_voice_moderate … migrations/20260827_meal_voice_moderation.sql の該当部分

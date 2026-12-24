@@ -12,7 +12,7 @@
 --bg:#f5f6f2;--surface:#ffffff;--surface2:#eff1ea;
 --border:#dfe3d6;--border2:#c7ccba;
 --gold:#8d6a1d;--gold2:#97772a;--gold-light:#6e5314;
---text:#23271c;--text2:#626854;--text3:#9aa08c;
+--text:#23271c;--text2:#626854;--text3:#6c7260;/* 2026-11-10: #9aa08c は白地で 2.7:1 と薄く、小さい注記が読みにくかった → 4.9:1 */
 --red:#b93d3d;--green:#3d7a34;--blue:#2f66b5;
 --radius:8px;
 }
@@ -50,6 +50,17 @@ header{background:var(--surface);border-bottom:1px solid var(--border);padding:1
 .btn-outline{border:1px solid var(--border2);color:var(--text2)}
 .btn-outline:hover{border-color:var(--gold2);color:var(--text)}
 .btn-sm{padding:5px 10px;font-size:.78rem}
+/* 指で押す端末（タブレット・スマホ）では押せる大きさにする
+   （2026-11-10 実測: スマホで高さ 24px 未満のボタン・選択欄が 278 か所。業務アプリは 2026-09-12 に同じ対応済み） */
+@media(pointer:coarse){
+  .btn{min-height:38px}
+  .btn-sm,select.btn-sm{min-height:34px}
+  input[type=checkbox],input[type=radio]{width:18px;height:18px;min-width:18px;flex:0 0 auto}
+  header a{display:inline-block;padding:7px 4px}
+  select{min-height:34px}
+  summary{min-height:32px;padding:4px 0}
+  .cust-kana-inline{min-height:32px}
+}
 .btn-danger{background:rgba(200,80,80,.15);color:var(--red);border:1px solid var(--red)}
 .btn-blue{background:rgba(90,140,216,.15);color:var(--blue);border:1px solid var(--blue)}
 .btn-green{background:rgba(106,158,90,.15);color:var(--green);border:1px solid var(--green)}
@@ -95,7 +106,16 @@ header{background:var(--surface);border-bottom:1px solid var(--border);padding:1
 .ship-card-title{font-weight:700;color:var(--gold)}
 .ship-card-info{font-size:.85rem;color:var(--text2);margin-bottom:6px}
 .ship-card-items{font-size:.85rem;color:var(--text)}
-.ship-actions{display:flex;gap:8px;margin-top:10px}
+.ship-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.ship-actions .btn{min-height:44px}
+#shippingList .ship-card{overflow-wrap:anywhere}
+.ship-key{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:8px 0 10px;align-items:start}
+.ship-key dt{font-size:.78rem;color:var(--text2);font-weight:700;padding-top:3px}
+.ship-key dd{margin:0;font-size:.95rem}
+.ship-hint{font-size:.8rem;color:var(--text2);margin-top:4px}
+.ship-exception{margin-top:10px;border-top:1px dashed var(--border);padding-top:8px;font-size:.82rem;color:var(--text2)}
+.ship-exception summary{cursor:pointer;min-height:32px}
+.ship-exception p{margin:6px 0}
 
 .doc-section{margin-bottom:20px}
 .doc-section h3{font-size:.95rem;color:var(--gold);margin-bottom:10px}
@@ -134,6 +154,71 @@ header{padding:10px 14px}
 th,td{padding:8px 6px;font-size:.8rem}
 }
 
+/* ══ 請求書作成（2026-10-30 使いやすさ見直し）══
+   freee請求書・Misoca・マネーフォワード クラウド請求書の作成画面にならう:
+   上から順に「種類→取引先→日付→明細→確認」、右に仕上がりのプレビュー、保存・発行ボタンは下に固定。
+   スマホでは1列（以前は2列のまま横にはみ出していた: 画面390pxに対し752px）。 */
+.inv-mode{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.inv-mode button{border:1px solid var(--border2);background:var(--surface);color:var(--text);padding:8px 14px;border-radius:999px;cursor:pointer;font:inherit;font-size:.85rem}
+.inv-mode button.active{background:var(--gold);border-color:var(--gold);color:#fff;font-weight:700}
+.inv-layout{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:20px;align-items:start}
+.inv-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;margin-bottom:12px}
+.inv-step{display:flex;align-items:center;gap:8px;font-weight:700;color:var(--gold);margin-bottom:10px;flex-wrap:wrap}
+.inv-step .no{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--gold);color:#fff;font-size:.75rem}
+.inv-hint{font-size:.75rem;color:var(--text2);margin-top:4px;min-height:1em}
+.inv-hint.ok{color:#2f7a3a}
+.inv-row-name{display:grid;grid-template-columns:minmax(0,1fr) 90px minmax(0,1.4fr);gap:12px}
+.inv-chips{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}
+.inv-chips button{border:1px solid var(--border2);background:var(--surface2);color:var(--text);border-radius:999px;padding:3px 10px;font:inherit;font-size:.72rem;cursor:pointer}
+.inv-chips button:hover,.inv-chips button.on{border-color:var(--gold);color:var(--gold)}
+.inv-pull{border:1px solid var(--border2);border-radius:var(--radius);padding:10px 12px;background:var(--surface2);margin-top:12px}
+.inv-pull-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.inv-pull-head strong{font-size:.88rem}
+.inv-pull-ctl{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:.78rem;color:var(--text2)}
+.inv-pull-ctl label{display:flex;align-items:center;gap:4px}
+.inv-pull-ctl select{width:auto;padding:4px 8px;font-size:.8rem}
+.inv-pull-msg{margin-top:8px;font-size:.8rem;color:var(--text2)}
+.inv-pull-list{max-height:280px;overflow-y:auto;margin-top:6px}
+.inv-line{display:grid;grid-template-columns:minmax(0,1fr) 68px 52px 86px 70px 84px 112px;gap:6px;align-items:center;margin-bottom:6px}
+.inv-line input,.inv-line select{width:100%;min-width:0}
+.inv-line [data-f=qty],.inv-line [data-f=price]{text-align:right;padding:8px 6px}
+.inv-line [data-f=unit]{text-align:center;padding:8px 4px}
+.inv-line [data-f=tax]{padding:8px 2px;font-size:.8rem}
+.inv-line [data-f=amt]{text-align:right;font-size:.85rem;white-space:nowrap}
+.inv-line.warn [data-f=price]{border-color:var(--red);background:rgba(200,60,60,.06)}
+.inv-line.tax10 [data-f=tax]{border-color:#2f66b5}
+.inv-lines-head{font-size:.72rem;color:var(--text2);margin-bottom:4px}
+.inv-line-ops{display:flex;gap:2px;justify-content:center}
+.inv-line-ops button{border:1px solid var(--border);background:var(--surface);color:var(--text2);border-radius:6px;width:28px;height:30px;padding:0;cursor:pointer;font-size:.85rem;line-height:1}
+.inv-line-ops button:hover:not(:disabled){border-color:var(--gold);color:var(--gold)}
+.inv-line-ops button:disabled{opacity:.35;cursor:default}
+.inv-line-ops button.del{color:var(--red)}
+.inv-warn{margin-top:8px;font-size:.8rem;color:var(--red);background:rgba(200,60,60,.06);border:1px solid rgba(200,60,60,.3);border-radius:var(--radius);padding:6px 10px}
+.inv-actionbar{position:sticky;bottom:0;z-index:5;display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:10px 12px;box-shadow:0 -4px 14px rgba(0,0,0,.07)}
+.inv-bar-total{font-size:.75rem;color:var(--text2);margin-right:auto;white-space:nowrap}
+.inv-bar-total strong{display:block;font-size:1.15rem;color:var(--gold)}
+.inv-side{position:sticky;top:12px}
+.inv-preview-frame{position:relative;overflow:hidden;background:#e9e9e4;border-radius:6px;height:560px}
+#invLivePreview{position:absolute;left:0;top:0;width:794px;height:1123px;border:0;background:#fff;transform-origin:0 0;pointer-events:none}
+@media(max-width:1100px){
+  .inv-row-name{grid-template-columns:minmax(0,1fr) 90px}
+  .inv-row-name .inv-addr{grid-column:1 / -1}
+}
+@media(max-width:960px){
+  .inv-layout{grid-template-columns:minmax(0,1fr)}
+  .inv-side{position:static}
+}
+@media(max-width:640px){
+  .inv-lines-head{display:none}
+  .inv-line{grid-template-columns:repeat(12,minmax(0,1fr));grid-template-areas:"name name name name name name name name name name name name" "qty qty qty qty unit unit unit price price price price price" "tax tax tax amt amt amt ops ops ops ops ops ops";border:1px solid var(--border);border-radius:var(--radius);padding:8px;background:var(--surface2)}
+  .inv-line [data-f=name]{grid-area:name}.inv-line [data-f=qty]{grid-area:qty}.inv-line [data-f=unit]{grid-area:unit}
+  .inv-line [data-f=price]{grid-area:price}.inv-line [data-f=tax]{grid-area:tax}.inv-line [data-f=amt]{grid-area:amt}
+  .inv-line [data-f=ops]{grid-area:ops;justify-content:flex-end}
+  .inv-line-ops button{width:34px;height:36px}
+  .inv-row-name{grid-template-columns:minmax(0,1fr) 84px}
+  .inv-row-name .inv-addr{grid-column:1 / -1}
+}
+
 /* ══ 注文サイト設定カード（視認性重視: 本文16px・見出し18px・タップ44px+） ══ */
 .portal-card{border:1px solid var(--border2);border-radius:12px;background:var(--surface2);
   padding:16px;margin:16px 0;display:flex;flex-direction:column;gap:14px}
@@ -164,6 +249,16 @@ th,td{padding:8px 6px;font-size:.8rem}
 .pb-red{background:rgba(185,61,61,.14);color:var(--red);border:1px solid var(--red)}
 .ps-detail{font-size:.85rem;color:var(--text2)}
 .portal-actions{display:flex;gap:10px;flex-wrap:wrap}
+.pst{display:grid;gap:8px;margin:4px 0 2px}
+.pst-row{border:1px solid var(--border);border-radius:8px;padding:8px 10px;background:var(--surface)}
+.pst-hd{display:flex;align-items:center;gap:8px;font-weight:700;font-size:13.5px}
+.pst-no{flex:none;width:24px;height:24px;border-radius:50%;background:var(--surface2);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:12.5px}
+.pst-row.done .pst-no{background:var(--green,#6a9e5a);border-color:var(--green,#6a9e5a);color:#fff}
+.pst-st{font-weight:400;font-size:12px;color:var(--text2);margin-left:auto;text-align:right}
+.pst-row.done .pst-st{color:var(--green,#6a9e5a)}
+.pst-btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.pst-btns .btn{min-height:40px}
+.pst-help{font-size:11.5px;color:var(--text3);margin-top:4px;line-height:1.6}
 .portal-issue-btn{min-height:48px;font-size:1rem;padding:10px 20px;flex:1;min-width:180px}
 .portal-unlock-btn{min-height:48px;font-size:.95rem;padding:10px 18px}
 /* 発行完了モーダル */
@@ -205,6 +300,7 @@ th,td{padding:8px 6px;font-size:.8rem}
       <a href="index.html" style="font-weight:700">&#x2190; 業務トップ</a>
       <a href="index.html?tab=shipping">&#x1F4E4; 出荷処理（割当・スキャン）</a>
       <a href="capture-form.html">捕獲票入力</a>
+      <a href="finance.html">&#x1F4B0; 会計（通帳・消込・領収書）</a>
     </nav>
   </div>
   <div class="header-right">
@@ -215,7 +311,8 @@ th,td{padding:8px 6px;font-size:.8rem}
 </header>
 
 <div style="background:var(--surface2);border-bottom:1px solid var(--border);padding:8px 24px;font-size:12.5px;color:var(--text2);line-height:1.8;">
-  注文の流れ: <strong>受注</strong>（ポータル/手入力）→「確認済にする」→ <a href="index.html?tab=shipping" style="font-weight:700">業務アプリの出荷処理タブ</a>でバーコード割当 → <strong>出荷確定</strong>すると自動で<strong>発送済</strong>に。ここでは注文の受付・確認・請求書類を扱います。
+  <button type="button" class="btn btn-blue" onclick="switchTab('shipping')">未発送の注文を見る</button>
+  通常の流れ: ①注文内容を確認（受注→確認済）→ ②この注文の商品を準備（<a href="index.html?tab=shipping">業務アプリの出荷処理</a>で同じ注文番号に割当）→ ③出荷内容を確認（「出荷確定」で発送済）。手動で発送済にするのは例外です。
 </div>
 <div class="tabs">
   <div class="tab active" data-tab="shipdata" onclick="switchTab('shipdata')">&#x1f4e6; 出荷データ</div>
@@ -272,7 +369,7 @@ th,td{padding:8px 6px;font-size:.8rem}
   <!-- Tab 0: 出荷データ（一次データ：いつ・どこに・何を・どれくらい送ったか） -->
   <div class="tab-content active" id="tab-shipdata">
     <div class="filter-bar">
-      <input class="search-input" type="text" placeholder="顧客名・注文番号で検索..." id="shipDataSearch" oninput="renderShipData()">
+      <input class="search-input" type="text" placeholder="顧客名・請求先・注文番号・備考で検索..." id="shipDataSearch" oninput="renderShipData()">
     </div>
     <div class="table-wrap">
       <table>
@@ -323,7 +420,8 @@ th,td{padding:8px 6px;font-size:.8rem}
 
   <!-- Tab 2: 発送管理 -->
   <div class="tab-content" id="tab-shipping">
-    <h3 style="color:var(--gold);margin-bottom:16px">発送待ち注文</h3>
+    <h3 style="color:var(--gold);margin-bottom:16px">未発送の注文（受注・確認済）</h3>
+    <p style="margin-bottom:12px">直近500件の注文から表示。出荷した記録は「出荷データ」で確認できます。</p>
     <div id="shippingList"><div class="loading">読み込み中...</div></div>
   </div>
 
@@ -350,7 +448,7 @@ th,td{padding:8px 6px;font-size:.8rem}
         <div class="form-group">
           <label>備考検索</label>
           <input type="text" id="docMemoSearch" oninput="renderDocOrders()" placeholder="例: ノブレスオブリージュ">
-          <div style="font-size:.75rem;color:var(--text2);margin-top:2px">注文の備考欄に含まれる文字で絞り込みます（顧客の絞り込みと併用可）。</div>
+          <div style="font-size:.75rem;color:var(--text2);margin-top:2px">注文の備考欄と請求先（顧客台帳の備考に書いた仲卸業者名）に含まれる文字で絞り込みます（顧客の絞り込みと併用可）。</div>
         </div>
       </div>
       <div class="form-row" id="docCustomDates" style="display:none;margin-bottom:12px">
@@ -423,6 +521,7 @@ th,td{padding:8px 6px;font-size:.8rem}
         <option value="name">名前順</option>
       </select>
       <button class="btn btn-gold btn-sm" onclick="openAddCustomer()">+ 顧客追加</button>
+      <button class="btn btn-outline btn-sm" onclick="openMailLabels()" title="請求書を紙で送る先の宛名ラベル（コメリ KML-506・A4 24面）">🏷 宛名ラベル（紙で送る請求先）</button>
       <button class="btn btn-outline btn-sm" onclick="exportCustomersCSV()">⬇ CSVエクスポート</button>
       <button class="btn btn-outline btn-sm" onclick="document.getElementById('custCsvFile').click()">⬆ CSVインポート</button>
       <input type="file" id="custCsvFile" accept=".csv,text/csv" style="display:none" onchange="importCustomersCSV(this)">
@@ -477,136 +576,193 @@ th,td{padding:8px 6px;font-size:.8rem}
 
   <!-- Tab: 請求書作成 -->
   <div class="tab-content" id="tab-invoice">
-    <div style="display:grid;grid-template-columns:1.3fr 1fr;gap:20px;align-items:start">
-      <!-- 左：請求書入力 -->
-      <div>
-        <h3 style="color:var(--gold);margin-bottom:10px">🧾 書類を作成</h3>
-        <div id="invTypeTabs" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px"></div>
-        <div id="invTypeHint" style="font-size:.75rem;color:var(--text2);margin-bottom:12px"></div>
-        <div class="form-row">
+    <!-- 作り方を選ぶ（2026-10-30 使いやすさ見直し: freee・Misoca・マネーフォワードの作成画面にならい、
+         「1枚ずつ作る」と「月まとめ発行」を分け、1枚の作成は 取引先→日付→明細→確認 の順に上から下へ） -->
+    <div class="inv-mode" id="invModeTabs" role="tablist">
+      <button type="button" data-mode="single" class="active" onclick="invSetMode('single')">✏ 1枚ずつ作る</button>
+      <button type="button" data-mode="batch" onclick="invSetMode('batch')">📚 月まとめ発行（顧客ごとに1枚・まとめてPDF）</button>
+    </div>
+
+    <!-- 月まとめ発行（顧客ごとに1枚・まとめてPDF） -->
+    <div id="invBatchPanel" class="inv-card" style="display:none;border-color:var(--gold)">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+        <strong style="font-size:.95rem">📚 月まとめ発行（顧客ごとに1枚・まとめてPDF）</strong>
+        <span style="font-size:.72rem;color:var(--text2)">未請求の注文を請求先ごとに集計し、全員分の請求書を1つのPDFに</span>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-top:8px">
+        <div class="form-group" style="margin:0;min-width:130px"><label>期間</label>
+          <select id="invBatchPeriod" onchange="invBatchSearch()">
+            <option value="0">今月</option>
+            <option value="1" selected>先月</option>
+            <option value="2">2か月前</option>
+            <option value="3">3か月前</option>
+          </select>
+        </div>
+        <div class="form-group" style="margin:0;flex:1;min-width:140px"><label>&nbsp;</label>
+          <button class="btn btn-outline" style="width:100%" onclick="invBatchSearch()">🔍 請求先ごとに集計</button>
+        </div>
+      </div>
+      <div id="invBatchIssued" style="display:none;margin-top:8px"></div>
+      <div id="invBatchResult" style="margin-top:8px;font-size:.8rem;color:var(--text2)">期間を選んで「請求先ごとに集計」を押してください。</div>
+      <div id="invBatchList" style="max-height:420px;overflow-y:auto;margin-top:6px"></div>
+      <div id="invBatchActions" style="display:none;margin-top:8px;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-outline btn-sm" onclick="invBatchPreview()">プレビュー（番号なし）</button>
+        <button class="btn btn-gold btn-sm" onclick="invBatchIssue()">🖨 選んだ請求先の請求書をまとめて発行（PDF）</button>
+        <button class="btn btn-outline btn-sm" onclick="invBatchLabels()" title="顧客マスタで「紙で郵送」にしている請求先の宛名ラベル（コメリ KML-506・A4 24面）">🏷 紙で送る請求先の宛名ラベル（KML-506）</button>
+        <button class="btn btn-outline btn-sm" onclick="invBatchToggleAll(true)">全て選択</button>
+        <button class="btn btn-outline btn-sm" onclick="invBatchToggleAll(false)">選択解除</button>
+      </div>
+    </div>
+
+    <div id="invSinglePanel" class="inv-layout">
+      <!-- 左：入力（上から順に埋めれば書類ができる） -->
+      <div class="inv-form">
+        <div class="inv-card">
+          <div class="inv-step" style="margin-bottom:4px"><span class="no">1</span>書類の種類 <span id="invTypeTabs" style="display:inline-flex;gap:6px;flex-wrap:wrap;font-weight:400"></span></div>
+          <div id="invTypeHint" style="font-size:.75rem;color:var(--text2)"></div>
+          <!-- お肉以外（解体体験・講師料・委託・物販など）も、同じ画面で4種類の書類を出す（2026-12-22 沖） -->
+          <div style="display:flex;gap:6px 10px;flex-wrap:wrap;align-items:center;margin-top:10px;border-top:1px solid var(--border);padding-top:10px">
+            <strong style="font-size:.85rem">内容</strong><span id="invKindTabs" style="display:inline-flex;gap:6px;flex-wrap:wrap"></span>
+            <span id="invDeptBox" style="display:none;align-items:center;gap:6px;flex-wrap:wrap"><strong style="font-size:.85rem">どこから出すか</strong><select id="invDept" onchange="invSetDept(this.value)" style="width:auto"><option value="gibier">館山ジビエセンター</option><option value="alco">合同会社アルコ（本体）</option></select></span>
+          </div>
+          <div id="invKindHint" style="font-size:.75rem;color:var(--text2);margin-top:4px"></div>
+        </div>
+
+        <div class="inv-card">
+          <div class="inv-step"><span class="no">2</span>取引先</div>
           <div class="form-group"><label id="invPartnerLabel">請求先（顧客検索・自由入力可）</label>
-            <input type="text" id="invCustomerInput" list="invCustomerList" placeholder="店舗名・コードで検索、または宛名を直接入力" autocomplete="off" oninput="onInvCustomerInput()">
+            <input type="text" id="invCustomerInput" list="invCustomerList" placeholder="店名・ふりがな・コードで検索（台帳に無ければ宛名をそのまま入力）" autocomplete="off" oninput="onInvCustomerInput()">
             <datalist id="invCustomerList"></datalist>
             <input type="hidden" id="invCustomerId">
+            <div id="invCustomerHint" class="inv-hint"></div>
           </div>
-          <div class="form-group"><label>敬称</label><input type="text" id="invHonorific" value="御中"></div>
-        </div>
-        <div class="form-group"><label>宛名（請求先名）</label><input type="text" id="invName" placeholder="○○店"></div>
-        <div class="form-row">
-          <div class="form-group"><label>件名（任意）</label><input type="text" id="invSubject" placeholder="例: 2026年8月分 ジビエ肉代"></div>
-          <div class="form-group"><label>請求先住所（任意）</label><input type="text" id="invAddress" placeholder="千葉県…"></div>
-        </div>
-        <div class="form-group" id="invProvisoRow" style="display:none"><label>但し書き（領収書に「但し ○○ として」と印字）</label><input type="text" id="invProviso" placeholder="例: ジビエ肉代"></div>
-        <div class="form-row3">
-          <div class="form-group"><label>発行日</label><input type="date" id="invDate" onchange="regenInvNumber()"></div>
-          <div class="form-group"><label id="invDueLabel">お支払期限</label><input type="date" id="invDue"></div>
-          <div class="form-group"><label id="invNumberLabel">請求番号（発行時に確定）</label>
-            <div style="display:flex;gap:6px"><input type="text" id="invNumber" readonly style="flex:1;background:var(--surface2)"><button class="btn btn-outline btn-sm" onclick="regenInvNumber()" title="採番し直す">↻</button></div>
+          <div class="inv-row-name">
+            <div class="form-group"><label>宛名（書類に載る名前）</label><input type="text" id="invName" placeholder="○○店"></div>
+            <div class="form-group"><label>敬称</label><input type="text" id="invHonorific" value="御中" list="invHonorificList"><datalist id="invHonorificList"><option value="御中"><option value="様"><option value="殿"></datalist></div>
+            <div class="form-group inv-addr"><label>請求先住所（任意）</label><input type="text" id="invAddress" placeholder="千葉県…"></div>
           </div>
-        </div>
-        <div id="invEditBanner" style="display:none;background:rgba(240,192,64,.14);border:1px solid #c9a52c;border-radius:var(--radius);padding:8px 12px;font-size:.8rem;margin-bottom:10px"></div>
-        <div id="invLinkedNote" style="display:none;background:rgba(90,140,216,.10);border:1px solid #2f66b5;border-radius:var(--radius);padding:8px 12px;font-size:.8rem;margin-bottom:10px"></div>
-
-        <!-- 月まとめ発行（顧客ごとに1枚・まとめてPDF） -->
-        <div style="border:1px solid var(--gold);border-radius:var(--radius);padding:12px;background:var(--surface2);margin:16px 0">
-          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
-            <strong style="font-size:.9rem">📚 月まとめ発行（顧客ごとに1枚・まとめてPDF）</strong>
-            <span style="font-size:.72rem;color:var(--text2)">未請求の注文を請求先ごとに集計し、全員分の請求書を1つのPDFに</span>
-          </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-top:8px">
-            <div class="form-group" style="margin:0;min-width:130px"><label>期間</label>
-              <select id="invBatchPeriod" onchange="invBatchSearch()">
-                <option value="0">今月</option>
-                <option value="1" selected>先月</option>
-                <option value="2">2か月前</option>
-                <option value="3">3か月前</option>
-              </select>
+          <!-- この取引先の納品記録（2026-10-30 沖「新しくした請求書作成から出てこない。余計わかりづらくなってる」）
+               以前は明細の中に畳まれ、期間の初期値が「今月」・請求済みは隠す設定だったため、8〜10月に出荷のある顧客
+               100件のうち45件で何も出なかった（43件は請求済みで隠れ、2件は先月以前の未請求）。
+               取引先を選んだら自動で、すべての期間を、請求済みも灰色で（請求書番号つき）出す -->
+          <div id="invPullBox" class="inv-pull">
+            <div class="inv-pull-head">
+              <strong>📦 この取引先の納品記録</strong>
+              <span class="inv-pull-ctl">
+                <select id="invPullPeriod" onchange="invPullSearch()" aria-label="期間">
+                  <option value="all" selected>すべての期間</option>
+                  <option value="thisMonth">今月</option>
+                  <option value="lastMonth">先月</option>
+                  <option value="2">2か月前</option>
+                  <option value="3">3か月前</option>
+                </select>
+                <label><input type="checkbox" id="invPullShowBilled" checked onchange="invPullSearch()"> 請求済みも表示</label>
+                <button type="button" class="btn btn-outline btn-sm" onclick="invPullSearch()" title="読み込み直す">↻</button>
+              </span>
             </div>
-            <div class="form-group" style="margin:0;flex:1;min-width:140px"><label>&nbsp;</label>
-              <button class="btn btn-outline" style="width:100%" onclick="invBatchSearch()">🔍 請求先ごとに集計</button>
+            <div id="invPullResult" class="inv-pull-msg">取引先を台帳から選ぶと、ここにその取引先の納品記録（発送済みの注文）が出ます。</div>
+            <!-- ボタンは一覧の上（下に置くと画面下の固定の発行バーに隠れる） -->
+            <div id="invPullActions" style="display:none;margin-top:8px;gap:8px;flex-wrap:wrap">
+              <button class="btn btn-gold btn-sm" onclick="invPullApply()">✓を付けた納品を明細に入れる</button>
+              <button class="btn btn-outline btn-sm" onclick="invPullToggleAll(true)">未請求をすべて選ぶ</button>
+              <button class="btn btn-outline btn-sm" onclick="invPullToggleAll(false)">選択解除</button>
+            </div>
+            <div id="invPullList" class="inv-pull-list"></div>
+          </div>
+          <div class="form-group" id="invProvisoRow" style="display:none"><label>但し書き（領収書に「但し ○○ として」と印字）</label><input type="text" id="invProviso" placeholder="例: ジビエ肉代"></div>
+        </div>
+
+        <div class="inv-card">
+          <div class="inv-step"><span class="no">3</span>日付・番号・件名</div>
+          <div class="form-row3">
+            <div class="form-group"><label>発行日</label><input type="date" id="invDate" onchange="regenInvNumberUI();invRenderSubjectChips()"></div>
+            <div class="form-group"><label id="invDueLabel">お支払期限</label><input type="date" id="invDue"></div>
+            <div class="form-group"><label id="invNumberLabel">請求番号（発行時に確定）</label>
+              <div style="display:flex;gap:6px"><input type="text" id="invNumber" readonly style="flex:1;background:var(--surface2)"><button class="btn btn-outline btn-sm" onclick="regenInvNumberUI()" title="採番し直す">↻</button></div>
             </div>
           </div>
-          <div id="invBatchIssued" style="display:none;margin-top:8px"></div>
-          <div id="invBatchResult" style="margin-top:8px;font-size:.8rem;color:var(--text2)">期間を選んで「請求先ごとに集計」を押してください。</div>
-          <div id="invBatchList" style="max-height:320px;overflow-y:auto;margin-top:6px"></div>
-          <div id="invBatchActions" style="display:none;margin-top:8px;gap:8px;flex-wrap:wrap">
-            <button class="btn btn-outline btn-sm" onclick="invBatchPreview()">プレビュー（番号なし）</button>
-            <button class="btn btn-gold btn-sm" onclick="invBatchIssue()">🖨 選んだ請求先の請求書をまとめて発行（PDF）</button>
-            <button class="btn btn-outline btn-sm" onclick="invBatchLabels()" title="顧客マスタで「紙で郵送」にしている請求先の宛名ラベル（コメリ KML-506・A4 24面）">🏷 紙で送る請求先の宛名ラベル（KML-506）</button>
-            <button class="btn btn-outline btn-sm" onclick="invBatchToggleAll(true)">全て選択</button>
-            <button class="btn btn-outline btn-sm" onclick="invBatchToggleAll(false)">選択解除</button>
+          <div class="inv-chips" id="invDuePresets" style="margin:-6px 0 12px"><span style="font-size:.72rem;color:var(--text2);align-self:center">期限をワンタッチで:</span>
+            <button type="button" data-due-preset="eom" onclick="invSetDue('eom')">当月末</button>
+            <button type="button" data-due-preset="eonm" onclick="invSetDue('eonm')">翌月末</button>
+            <button type="button" data-due-preset="eon2m" onclick="invSetDue('eon2m')">翌々月末</button>
+            <button type="button" data-due-preset="plus30" onclick="invSetDue('plus30')">30日後</button>
+            <button type="button" data-due-preset="none" onclick="invSetDue('none')">なし</button>
           </div>
+          <div class="form-group" style="margin-bottom:0"><label>件名（任意）</label><input type="text" id="invSubject" placeholder="例: 2026年8月分 ジビエ肉代">
+            <div class="inv-chips" id="invSubjectChips"></div>
+          </div>
+          <div id="invEditBanner" style="display:none;background:rgba(240,192,64,.14);border:1px solid #c9a52c;border-radius:var(--radius);padding:8px 12px;font-size:.8rem;margin-top:10px"></div>
+          <div id="invLinkedNote" style="display:none;background:rgba(90,140,216,.10);border:1px solid #2f66b5;border-radius:var(--radius);padding:8px 12px;font-size:.8rem;margin-top:10px"></div>
         </div>
 
-        <!-- 注文から取り込む（締め請求） -->
-        <div style="border:1px dashed var(--border2);border-radius:var(--radius);padding:12px;background:var(--surface2);margin:16px 0">
-          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
-            <strong style="font-size:.9rem">📦 注文から取り込む（締め請求）</strong>
-            <span style="font-size:.72rem;color:var(--text2)">納品済みの注文をまとめて1枚の請求書に</span>
+        <div class="inv-card">
+          <div class="inv-step"><span class="no">4</span>明細 <span id="invLinesHint" style="font-size:.72rem;color:var(--text2);font-weight:400">肉・食品は軽減税率8%、送料・加工賃などは10%（品名に「送料」などと入れると自動で10%・個）</span></div>
+
+          <div class="inv-line inv-lines-head" aria-hidden="true">
+            <div>品名</div><div style="text-align:right">数量</div><div style="text-align:center">単位</div><div style="text-align:right">単価</div><div style="text-align:center">税率</div><div style="text-align:right">金額</div><div style="text-align:center">並べ替え・複製・削除</div>
           </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-top:8px">
-            <div class="form-group" style="margin:0;min-width:130px"><label>期間</label>
-              <select id="invPullPeriod" onchange="invPullSearch()">
-                <option value="thisMonth">今月</option>
-                <option value="lastMonth">先月</option>
-                <option value="2">2か月前</option>
-                <option value="3">3か月前</option>
-                <option value="all">すべて（未請求）</option>
-              </select>
+          <div id="invLinesBox"></div>
+          <datalist id="invItemList"></datalist>
+          <datalist id="invUnitList"><option value="kg"><option value="個"><option value="枚"><option value="式"><option value="頭"><option value="箱"><option value="パック"></datalist>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px">
+            <button class="btn btn-outline btn-sm" onclick="invAddLine(true)">+ 明細を追加</button>
+            <button class="btn btn-outline btn-sm" onclick="invMenuToggle()" title="解体体験・加工品など、肉の価格マスタに無い品目を品名の候補に載せる">📋 品目メニュー</button>
+            <span style="font-size:.72rem;color:var(--text2)">Enter で 数量→単価→次の行（最後の行なら行が増えます）。Excel・スプレッドシートの「品名・数量・単位・単価」の列をコピーして品名欄に貼り付けると、まとめて入ります。</span>
+          </div>
+          <div id="invMenuBox" style="display:none;margin-top:10px;border:1px solid var(--border);border-radius:var(--radius);padding:10px 12px;background:var(--surface2)">
+            <div style="font-weight:600;margin-bottom:4px">📋 品目メニュー（肉の価格マスタに無いもの）</div>
+            <div style="font-size:.75rem;color:var(--text2);margin-bottom:8px">ここに載せた品目は品名の候補に出て、選ぶと単位・単価・税率が入ります（単価が空なら入れません）。解体体験・加工品・損害の請求など。保存すると次回からも出ます。</div>
+            <div id="invMenuRows"></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px">
+              <button class="btn btn-outline btn-sm" onclick="invMenuAdd()">+ 品目を足す</button>
+              <button class="btn btn-primary btn-sm" onclick="invMenuSave()">💾 メニューを保存</button>
+              <span id="invMenuMsg" style="font-size:.78rem;color:var(--text2)"></span>
             </div>
-            <div class="form-group" style="margin:0;flex:1;min-width:140px"><label>&nbsp;</label>
-              <button class="btn btn-outline" style="width:100%" onclick="invPullSearch()">🔍 対象の注文を探す</button>
-            </div>
-            <label style="font-size:.75rem;color:var(--text2);display:flex;align-items:center;gap:4px;padding-bottom:9px">
-              <input type="checkbox" id="invPullShowBilled" onchange="invPullSearch()"> 請求済みも表示
-            </label>
           </div>
-          <div id="invPullResult" style="margin-top:8px;font-size:.8rem;color:var(--text2)">請求先を選んでから「対象の注文を探す」を押してください。</div>
-          <div id="invPullList" style="max-height:230px;overflow-y:auto;margin-top:6px"></div>
-          <div id="invPullActions" style="display:none;margin-top:8px;gap:8px;flex-wrap:wrap">
-            <button class="btn btn-gold btn-sm" onclick="invPullApply()">選んだ注文を明細に入れる</button>
-            <button class="btn btn-outline btn-sm" onclick="invPullToggleAll(true)">全て選択</button>
-            <button class="btn btn-outline btn-sm" onclick="invPullToggleAll(false)">選択解除</button>
+          <div id="invPasteMsg" class="inv-hint ok"></div>
+          <div id="invLineWarn" class="inv-warn" style="display:none"></div>
+
+          <div class="cart-total" style="border-top:1px solid var(--border);margin-top:14px;text-align:right;color:var(--text);font-weight:400;font-size:.95rem">
+            <div>小計（税抜）: <strong id="invSubtotal">¥0</strong></div>
+            <div id="invTaxBreakdown" style="font-size:.8rem;color:var(--text2)"></div>
+            <div>消費税 合計: <strong id="invTax">¥0</strong></div>
+            <div style="font-size:1.2rem;color:var(--gold);font-weight:700;margin-top:4px">合計（税込）: <span id="invTotal">¥0</span></div>
           </div>
+          <div class="form-group" style="margin:12px 0 0"><label>備考（任意）</label><textarea id="invMemo" rows="2" placeholder="お振込手数料は御社にてご負担ください 等"></textarea></div>
         </div>
 
-        <h3 style="color:var(--gold);margin:16px 0 8px">明細 <span style="font-size:.72rem;color:var(--text2);font-weight:400">肉・食品は軽減税率8%、加工賃・送料などは10%</span></h3>
-        <div style="display:grid;grid-template-columns:1fr 64px 56px 88px 78px 88px 26px;gap:6px;font-size:.72rem;color:var(--text2);padding:0 2px 4px">
-          <div>品名</div><div style="text-align:right">数量</div><div style="text-align:center">単位</div><div style="text-align:right">単価</div><div style="text-align:center">税率</div><div style="text-align:right">金額</div><div></div>
-        </div>
-        <div id="invLinesBox"></div>
-        <datalist id="invItemList"></datalist>
-        <button class="btn btn-outline btn-sm" style="margin-top:8px" onclick="invAddLine()">+ 明細を追加</button>
-
-        <div class="cart-total" style="border-top:1px solid var(--border);margin-top:16px;text-align:right;color:var(--text);font-weight:400;font-size:.95rem">
-          <div>小計（税抜）: <strong id="invSubtotal">¥0</strong></div>
-          <div id="invTaxBreakdown" style="font-size:.8rem;color:var(--text2)"></div>
-          <div>消費税 合計: <strong id="invTax">¥0</strong></div>
-          <div style="font-size:1.2rem;color:var(--gold);font-weight:700;margin-top:4px">合計（税込）: <span id="invTotal">¥0</span></div>
-        </div>
-        <div class="form-group" style="margin-top:12px"><label>備考（任意）</label><textarea id="invMemo" rows="2" placeholder="お振込手数料は御社にてご負担ください 等"></textarea></div>
-
-        <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
+        <!-- 操作は画面の下に固定（長い明細でも、上へ戻らずに保存・発行できる） -->
+        <div class="inv-actionbar">
+          <div class="inv-bar-total">合計（税込）<strong id="invBarTotal">¥0</strong></div>
           <button class="btn btn-outline" onclick="invSaveDraft()">💾 下書き保存</button>
-          <button class="btn btn-outline" onclick="invPreview()" title="番号を確定せず内容だけ確認">プレビュー</button>
+          <button class="btn btn-outline" onclick="invPreview()" title="番号を確定せず、印刷する形で別ウィンドウに出す">プレビュー</button>
           <button class="btn btn-gold" style="flex:1;min-width:200px" onclick="invIssue()">🖨 発行する（番号確定・PDF/印刷）</button>
         </div>
         <div style="font-size:.75rem;color:var(--text2);margin-top:8px;line-height:1.7">「発行」で番号を確定し、明細ごと保存して印刷用ウィンドウを開きます。<strong>発行後の編集はできません</strong>（訂正は下の一覧から「取消」→ 複製して再発行）。PDFのファイル名は <code>書類種別_発行日_宛名_番号</code> になります。<br>発行済みの書類は一覧の <strong>「→納品書」「→請求書」「→領収書」</strong> で次の書類に引き継げます（見積書→納品書→請求書→領収書）。</div>
       </div>
 
-      <!-- 右：発行元・振込先・社判 設定 -->
-      <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px">
-        <h3 style="color:var(--gold);margin-bottom:10px">発行元の設定</h3>
-        <div style="font-size:.82rem;color:var(--text2);line-height:1.9;margin-bottom:12px" id="invIssuerView">読み込み中…</div>
-        <div class="form-group"><label>振込先（変更があればここを編集）</label><textarea id="invBank" rows="3"></textarea></div>
-        <div class="form-group">
-          <label>社判（印影画像・PNG/JPG）</label>
-          <input type="file" id="invSealFile" accept="image/*" onchange="onInvSealFile(this)">
-          <div style="margin-top:8px"><img id="invSealPreview" alt="" style="max-width:110px;max-height:110px;display:none;border:1px dashed var(--border);padding:4px;border-radius:6px"></div>
-          <button class="btn btn-outline btn-sm" id="invSealRemove" style="display:none;margin-top:6px;color:var(--red)" onclick="removeInvSeal()">社判を削除</button>
+      <!-- 右：仕上がりのプレビュー（入力するとすぐ反映）と、発行元の設定（変えるときだけ開く） -->
+      <div class="inv-side">
+        <div class="inv-card" style="padding:10px 12px">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px">
+            <strong style="color:var(--gold);font-size:.9rem;white-space:nowrap">プレビュー <span style="font-weight:400;font-size:.72rem;color:var(--text2)">入力すると自動で反映</span></strong>
+            <button class="btn btn-outline btn-sm" style="white-space:nowrap" onclick="invPreview()" title="番号を確定せず、印刷する形で別ウィンドウに出す">別窓で開く</button>
+          </div>
+          <div class="inv-preview-frame" id="invPreviewFrame"><iframe id="invLivePreview" title="書類のプレビュー" tabindex="-1"></iframe></div>
         </div>
-        <button class="btn btn-gold" style="width:100%;margin-top:8px" onclick="saveInvoiceSettings()">発行元・振込先・社判を保存</button>
-        <div style="font-size:.72rem;color:var(--text2);margin-top:8px">ここで保存した振込先・社判は、<strong>これから発行する</strong>請求書に反映されます（発行済みの請求書は発行時の内容のまま変わりません）。</div>
+        <details class="inv-card" id="invIssuerBox">
+          <summary style="cursor:pointer;color:var(--gold);font-weight:700">発行元・振込先・社判の設定 <span style="font-weight:400;font-size:.72rem;color:var(--text2)">（変えるときだけ開く）</span></summary>
+          <div style="font-size:.82rem;color:var(--text2);line-height:1.9;margin:10px 0 12px" id="invIssuerView">読み込み中…</div>
+          <div class="form-group"><label id="invBankLabel">振込先（変更があればここを編集）</label><textarea id="invBank" rows="3"></textarea></div>
+          <div class="form-group">
+            <label>社判（印影画像・PNG/JPG）</label>
+            <input type="file" id="invSealFile" accept="image/*" onchange="onInvSealFile(this)">
+            <div style="margin-top:8px"><img id="invSealPreview" alt="" style="max-width:110px;max-height:110px;display:none;border:1px dashed var(--border);padding:4px;border-radius:6px"></div>
+            <button class="btn btn-outline btn-sm" id="invSealRemove" style="display:none;margin-top:6px;color:var(--red)" onclick="removeInvSeal()">社判を削除</button>
+          </div>
+          <button class="btn btn-gold" style="width:100%;margin-top:8px" onclick="saveInvoiceSettings()">発行元・振込先・社判を保存</button>
+          <div style="font-size:.72rem;color:var(--text2);margin-top:8px">ここで保存した振込先・社判は、<strong>これから発行する</strong>請求書に反映されます（発行済みの請求書は発行時の内容のまま変わりません）。</div>
+        </details>
       </div>
     </div>
 
@@ -691,6 +847,7 @@ th,td{padding:8px 6px;font-size:.8rem}
     <div style="font-size:12.5px;color:var(--text2);background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:8px 12px;margin:22px 0 12px;line-height:1.8;">
       注文ページの一番上に出る<strong>おすすめ掲示板</strong>です。売れ筋・売りたい商品を、ひとことコメント付きで載せられます。商品を選ぶと、お客様は「予約する／商品を見る」ですぐ移動できます。並び順の数字が小さいほど上に出ます。
     </div>
+    <div id="bullStale" role="alert" style="display:none;font-size:13px;background:rgba(192,57,43,.1);border:1px solid var(--red);color:var(--red);border-radius:var(--radius);padding:8px 12px;margin-bottom:10px;line-height:1.7"></div>
     <div class="filter-bar">
       <button class="btn btn-gold btn-sm" onclick="bullOpenEdit('')">+ 掲示を追加</button>
       <button class="btn btn-outline btn-sm" onclick="loadBulletins()">↻ 再読込</button>
@@ -924,6 +1081,31 @@ th,td{padding:8px 6px;font-size:.8rem}
   </div>
 </div>
 
+<!-- 紙で送る請求先の宛名ラベル（KML-506）。顧客編集（custModal）を上に重ねて開けるよう、custModal より前に置く -->
+<div class="modal-overlay" id="mailLabelModal">
+  <div class="modal">
+    <span class="modal-close" onclick="closeModal('mailLabelModal')">&times;</span>
+    <h2>🏷 紙で送る請求先の宛名ラベル</h2>
+    <div style="font-size:.8rem;color:var(--text2);line-height:1.7;margin-bottom:10px">
+      コメリ <strong>KML-506</strong>（A4・24面 70×33.9mm）に印刷します。顧客台帳で「請求書の送り方＝📮 紙で郵送」の請求先が並びます。<br>
+      登録住所と違う所へ送る請求先は ✏️ 編集 の「請求書の郵送先」に宛名・住所を入れると、そちらで印刷します。
+    </div>
+    <div id="mailLabelList" style="max-height:46vh;overflow:auto;margin-bottom:10px"></div>
+    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:12px">
+      <input type="text" id="mailLabelAdd" list="mailLabelCustList" placeholder="請求先を追加（名前・顧客コードで検索）" style="flex:1;min-width:200px">
+      <datalist id="mailLabelCustList"></datalist>
+      <button class="btn btn-outline btn-sm" onclick="mailLabelAddCustomer()">＋ 追加</button>
+    </div>
+    <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--border);padding-top:10px">
+      <label style="font-size:.82rem;display:inline-flex;align-items:center;gap:4px">1件あたり <select id="mailLabelCopies" onchange="mailLabelCount()"><option value="auto">自動（シートを使い切る）</option><option value="1">1枚</option><option value="2">2枚</option><option value="3">3枚</option><option value="4">4枚</option><option value="6">6枚</option><option value="12">12枚</option><option value="24">24枚</option></select></label>
+      <label style="font-size:.82rem;display:inline-flex;align-items:center;gap:4px">使いかけのシートの <input type="number" id="mailLabelStart" min="1" max="24" value="1" style="width:56px" oninput="mailLabelCount()"> 枚目から</label>
+      <label style="font-size:.82rem;display:inline-flex;align-items:center;gap:4px;cursor:pointer"><input type="checkbox" id="mailLabelFrame"> 枠線を試し刷り</label>
+      <button class="btn btn-gold btn-sm" id="mailLabelPrintBtn" onclick="mailLabelPrint()" style="margin-left:auto">🖨 印刷</button>
+    </div>
+    <div id="mailLabelPlan" style="font-size:.8rem;color:var(--text2);margin-top:6px;text-align:right"></div>
+  </div>
+</div>
+
 <!-- Add/Edit Customer Modal -->
 <div class="modal-overlay" id="custModal">
   <div class="modal">
@@ -967,6 +1149,14 @@ th,td{padding:8px 6px;font-size:.8rem}
         <option value="cash">💴 請求なし（その場で現金）</option>
       </select>
     </div>
+    <!-- 請求書の郵送先（2026-11-05）: 登録住所と違う先に紙で送るときだけ入れる。空なら登録住所・顧客名で宛名ラベルを作る -->
+    <div class="form-group" id="cfMailBox"><label>請求書の郵送先（登録住所と違うときだけ）</label>
+      <div class="form-row">
+        <div class="form-group" style="flex:2"><input type="text" id="cfMailName" placeholder="宛名（例: ○○町役場　産業振興課）空なら顧客名"></div>
+        <div class="form-group" style="flex:1"><select id="cfMailHonorific" title="郵送先の敬称"><option value="御中">御中</option><option value="様">様</option><option value="殿">殿</option></select></div>
+      </div>
+      <input type="text" id="cfMailAddress" placeholder="住所（例: 〒000-0000 ○○県○○郡○○町1番地）空なら登録住所">
+    </div>
     <div class="form-group"><label>既定の配送業者（複数可）</label>
       <div id="cfCarriers" style="display:flex;gap:16px;flex-wrap:wrap;padding:6px 0;">
         <label style="font-weight:400;display:flex;gap:6px;align-items:center;"><input type="checkbox" class="cf-carrier" value="ヤマト運輸"> ヤマト運輸</label>
@@ -1009,8 +1199,10 @@ th,td{padding:8px 6px;font-size:.8rem}
       </div>
 
       <!-- アクション（48px以上） -->
+      <!-- お客さんへの案内を3つの手順で（2026-12-03 沖「リンクとパスワード、注文の仕方がわかりづらい」） -->
+      <div class="pst" id="cfSteps"></div>
       <div class="portal-actions">
-        <button type="button" class="btn btn-gold portal-issue-btn" onclick="custReissuePassword()">仮パスワードを発行</button>
+        <button type="button" class="btn btn-outline portal-issue-btn" onclick="custReissuePassword()" title="案内文は作らず、仮パスワードだけ画面に出す">仮パスワードだけ発行</button>
         <button type="button" class="btn btn-outline portal-unlock-btn" id="cfUnlockBtn" style="display:none" onclick="custUnlockPortal()">ロックを解除</button>
       </div>
       <div class="pf-note">仮パスワードは初回ログイン時にお客様がご自身のパスワードへ変更します。管理者は本パスワードを見られません。</div>
@@ -1104,7 +1296,7 @@ async function sbRpc(fn,args){
 }
 
 // ── State ──
-let allOrders=[], allCustomers=[], allProducts=[], allPriceMaster=[], currentFilter='all', currentOrderSearch='';
+let allOrders=[], allCustomers=[], allProducts=[], allPriceMaster=[], allCustomerPrices=[], currentFilter='all', currentOrderSearch='';
 let moCart=[], moSpecies='', docOrders=[];
 const custPage={page:0,size:50};
 const RANK_LABEL={standard:'スタンダード',local:'ローカル',startmember:'スタートメンバー'};
@@ -1120,20 +1312,43 @@ async function init(){
   try{
     // RLS引き締め後は、スタッフキーが無いと顧客・注文が読めない（空になる）ため先に確認する
     if(!staffKeyGet()) await staffKeyEnsure();
-    await Promise.all([loadOrders(),loadCustomers(),loadProducts(),loadInvoiceSettings(),loadOrgInfo(),loadShipData()]);
+    await Promise.all([loadOrders(),loadCustomers(),loadProducts(),loadInvoiceSettings(),loadInvMenu(),loadOrgInfo(),loadShipData()]);
     orderedCustomerIds=new Set(allOrders.map(o=>o.customer_id).filter(Boolean));
+    if(shipData.length) renderShipData();   // 顧客の備考による請求先の印（wholesalerTagOf）は顧客の読み込み後でないと出ないため描き直す（読込エラーの表示は消さない）
     await loadCustomerActivity();   // 発送/請求の実績を集計（スター・カラム用）。allOrders 確定後に呼ぶ
     populateCustomerDropdowns();
     renderCustomers(); // 会社情報・注文実績がそろってから案内文の見本を出し直す
     const h=(location.hash||'').replace('#','');
     if(h && document.querySelector('.tab[data-tab="'+h+'"]')) switchTab(h);
+    // 「事務の仕事」から: order-admin.html?doc=other#invoice ＝ お肉以外の書類を作るところを開く
+    if(h==='invoice' && new URLSearchParams(location.search).get('doc')==='other') invSetKind('other');
     olOpenFromQuery();
-  }catch(e){console.error(e)}
+    loadErrorBanner('');
+    return true;
+  }catch(e){
+    console.error(e);
+    loadErrorBanner('注文・顧客などを読み込めませんでした（'+String(e&&e.message||e).slice(0,120)+'）。いま出ている一覧は最新ではなく、空に見えても「0件」とは限りません。通信を確かめて、もう一度読み込んでください。');
+    return false;
+  }
+}
+/* 最初の読み込みに失敗したら、空の一覧をそのまま見せずに、失敗したことと読み直しボタンを出す（2026-11-10）。
+   以前は console.error だけだったので、通信に失敗しても注文一覧・顧客が空のまま出て、
+   「更新」を押すと失敗していても「データを更新しました」と出ていた */
+function loadErrorBanner(msg){
+  let el=document.getElementById('loadErrBanner');
+  if(!msg){ if(el) el.remove(); return; }
+  if(!el){
+    el=document.createElement('div'); el.id='loadErrBanner'; el.setAttribute('role','alert');
+    el.style.cssText='margin:10px 16px;padding:12px 14px;border:2px solid #b93d3d;border-radius:8px;background:#fdecea;color:#7a1f16;font-weight:600;display:flex;gap:10px;align-items:center;flex-wrap:wrap;line-height:1.6';
+    const anchor=document.querySelector('.tabs');
+    if(anchor&&anchor.parentNode) anchor.parentNode.insertBefore(el,anchor); else document.body.insertBefore(el,document.body.firstChild);
+  }
+  el.innerHTML='<span style="flex:1;min-width:200px">⚠ '+esc(msg)+'</span><button class="btn btn-gold" onclick="refreshAll()">🔄 もう一度読み込む</button>';
 }
 
 async function refreshAll(){
-  await init();
-  alert('データを更新しました');
+  const ok=await init();
+  if(ok) alert('データを更新しました');
 }
 
 // ── Supabase Loaders ──
@@ -1152,7 +1367,7 @@ let shipData=[];
 async function loadShipData(){
   try{
     shipData=await sb('GET','shipments','',
-      `?select=*,orders(order_code,customer_name,customer_id,order_date,order_items(*,inventory(grade,individual_id)))`
+      `?select=*,orders(order_code,customer_name,customer_id,order_date,memo,order_items(*,inventory(grade,individual_id)))`
       +`&order=shipment_date.desc.nullslast,created_at.desc&limit=1000`);
   }catch(e){
     console.error('出荷データの読込エラー',e);
@@ -1185,9 +1400,11 @@ function renderShipData(){
   if(!body) return;
   const search=(document.getElementById('shipDataSearch')?.value||'').toLowerCase();
   let filtered=shipData;
+  // 請求先（仲卸業者・運営会社の印）と備考でも引ける。エフユーアイジャパンあての出荷は店名「植山」で入っているため、
+  // 顧客名だけの検索では見つからず「消えた」と見えていた（2026-10-30）
   if(search) filtered=filtered.filter(s=>{
     const o=s.orders||{};
-    return (o.customer_name||'').toLowerCase().includes(search)||(o.order_code||'').toLowerCase().includes(search);
+    return [o.customer_name,o.order_code,o.memo,wholesalerTagOf(o)].some(v=>(v||'').toLowerCase().includes(search));
   });
   if(shipDataSortKey){
     filtered=filtered.slice().sort((a,b)=>{
@@ -1212,7 +1429,7 @@ function renderShipData(){
     const totalWeight=shipWeightSum(items);
     return `<tr>
       <td>${s.shipment_date||s.delivery_date||'--'}</td>
-      <td style="font-weight:700">${esc(o.customer_name||'--')}</td>
+      <td style="font-weight:700">${esc(o.customer_name||'--')}${(w=>w?`<div style="font-size:.72rem;font-weight:400;color:var(--text2)">請求先: ${esc(w)}</div>`:'')(wholesalerTagOf(o))}</td>
       <td style="max-width:340px;white-space:normal;line-height:1.6">${content||'--'}</td>
       <td style="text-align:right">${totalWeight?totalWeight.toFixed(2)+'kg':'--'}</td>
       <td style="text-align:right">${s.freight!=null?'&yen;'+Number(s.freight).toLocaleString():'<span style="color:var(--text3)">未設定</span>'}</td>
@@ -1222,10 +1439,13 @@ function renderShipData(){
   }).join('');
 }
 
+/* 「請求書の郵送先」の列（migrations/20261105_customer_mail_to.sql）がDBにあるか。select * の返りにキーがあれば有る */
+function custHasMailColumns(){ return allCustomers.some(c=>'mail_address' in c); }
 async function loadCustomers(){
   allCustomers=await sb('GET','customers','','?order=code.asc&limit=2000');
   renderCustomers();
   refreshPortalStatuses();   // 注文サイトの認証状態（状態バッジ用）。キーが無ければ何もしない
+  loadPortalInvites();       // 案内を送った記録（手順②）
 }
 
 /* 各お客様の注文サイト認証状態を取得して portalStatusById に入れる（状態バッジ・詳細に使う）。
@@ -1244,6 +1464,8 @@ async function loadProducts(){
   // バーコード付き＝各部位の代表行（イノシシは上、シカ・中型獣はランク無し）。手動注文の品目候補に使う
   allProducts=await sb('GET','price_master','','?barcode_num=not.is.null&order=species.asc,part_name.asc');
   allPriceMaster=await sb('GET','price_master','','?order=species.asc,part_name.asc,grade.asc');
+  // 取引先ごとの単価（2026-12-03 鹿島興産の枝肉1,200円）。読めなくても画面は止めない
+  try{ allCustomerPrices=await sb('GET','customer_prices','','?select=customer_id,species,part_name,unit_price')||[]; }catch(e){ allCustomerPrices=[]; console.warn('customer_prices',e); }
 }
 
 // ── Tab switching ──
@@ -1411,7 +1633,7 @@ function renderPortalProducts(){
       <td>${pm!=null?'¥'+Number(pm).toLocaleString():'—'}</td>
       <td>${p.portal_visible?'<span style="color:var(--green,#6a9e5a)">公開</span>':'<span style="color:var(--text3)">非公開</span>'}</td>
       <td>${p.is_orderable?(noPrice?'<span style="color:var(--red)" title="価格が無いため注文できません">価格なし</span>':'可'):'<span style="color:var(--text3)">停止</span>'}</td>
-      <td><button class="btn btn-outline btn-sm" onclick="ppOpenEdit('${p.id}')">編集</button></td>
+      <td style="white-space:nowrap"><button class="btn btn-outline btn-sm" onclick="ppOpenEdit('${p.id}')">編集</button> <button class="btn btn-outline btn-sm" data-pick="${p.id}" onclick="bullQuickPick('${p.id}')" title="注文ページの一番上の「おすすめ」に載せます">&#x2b50; いちおし${bullRows.some(b=>b.product_id===p.id&&b.is_active)?'中':''}</button></td>
     </tr>`;
   }).join('');
 }
@@ -1589,13 +1811,41 @@ async function loadBulletins(){
     alert('掲示板の読込みに失敗しました: '+e.message);
   }
 }
+/* 掲示が古くなっていないか（2026-11-20 注文システム見直し）。
+   8月に載せた「今週のおすすめ」が11月まで注文ページの一番上に出たままだった。載せた日と、古いものの知らせを出す。 */
+const BULL_STALE_DAYS=14;
+function bullAgeDays(b){ const t=new Date(b.created_at||'').getTime(); return isNaN(t)?null:Math.floor((Date.now()-t)/86400000); }
+function bullStaleRows(){ return bullRows.filter(b=>b.is_active&&bullAgeDays(b)!=null&&bullAgeDays(b)>=BULL_STALE_DAYS); }
+function renderBullStale(){
+  const el=document.getElementById('bullStale'); if(!el) return;
+  const st=bullStaleRows();
+  if(!st.length){ el.style.display='none'; el.textContent=''; return; }
+  el.style.display='';
+  el.innerHTML='&#x26a0; 載せてから'+BULL_STALE_DAYS+'日以上たった掲示が '+st.length+'件、注文ページの一番上に出たままです（'+st.map(b=>esc(b.title||b.product_name||'無題')+' '+bullAgeDays(b)+'日前').join('、')+'）。いまのおすすめに書き直すか、「表示」を外してください。';
+}
+/* 商品の一覧から、その商品を「いちおし」として掲示板に載せる。すでに載っていればその掲示を開く */
+async function bullQuickPick(pid){
+  if(!bullRows.length){ if(!staffKeyGet()) await staffKeyEnsure(); const k=staffKeyGet(); if(!k) return;
+    try{ bullRows=await sbRpc('admin_list_bulletins',{p_staff_key:k})||[]; }
+    catch(e){ if(String(e.message).includes('スタッフキー')) staffKeyClear(); alert('掲示板の読込みに失敗しました: '+e.message); return; } }
+  const cur=bullRows.find(b=>b.product_id===pid&&b.is_active);
+  if(cur){ bullOpenEdit(cur.id); return; }
+  const p=ppProducts.find(x=>x.id===pid); if(!p) return;
+  bullOpenEdit('');
+  bullFillProductDropdown(pid);
+  document.getElementById('bullfBadge').value='いちおし';
+  document.getElementById('bullfTitle').value=p.display_name;
+  document.getElementById('bullfSort').value=10;
+  document.getElementById('bullfBody').focus();
+}
 function renderBulletins(){
+  renderBullStale();
   const body=document.getElementById('bullBody'); if(!body) return;
   if(!bullRows.length){ body.innerHTML='<tr><td colspan="7" style="color:var(--text3);padding:16px">掲示はまだありません。「+ 掲示を追加」で作成できます。</td></tr>'; return; }
   body.innerHTML=bullRows.map(b=>`<tr style="${b.is_active?'':'opacity:.45;'}">
     <td>${b.sort_order}</td>
     <td>${b.badge?('<span style="background:var(--gold);color:#0d0f0a;border-radius:4px;padding:1px 6px;font-size:11px;font-weight:700">'+esc(b.badge)+'</span>'):'—'}</td>
-    <td style="font-weight:700">${b.image_url?('<img src="'+b.image_url.replace(/"/g,'&quot;')+'" style="width:40px;height:40px;object-fit:cover;border-radius:4px;vertical-align:middle;margin-right:6px">'):''}${esc(b.title||'')}</td>
+    <td style="font-weight:700">${b.image_url?('<img src="'+b.image_url.replace(/"/g,'&quot;')+'" style="width:40px;height:40px;object-fit:cover;border-radius:4px;vertical-align:middle;margin-right:6px">'):''}${esc(b.title||'')}${bullAgeDays(b)!=null?`<div style="font-size:11px;font-weight:400;color:${b.is_active&&bullAgeDays(b)>=BULL_STALE_DAYS?'var(--red)':'var(--text3)'}">${bullAgeDays(b)===0?'今日':bullAgeDays(b)+'日前'}に掲載</div>`:''}</td>
     <td style="font-size:12px;color:var(--text2);max-width:220px">${esc((b.body||'').slice(0,60))}</td>
     <td style="font-size:12px">${esc(b.product_name||'—')}</td>
     <td>${b.is_active?'<span style="color:var(--green,#6a9e5a)">表示</span>':'<span style="color:var(--text3)">非表示</span>'}</td>
@@ -1799,7 +2049,7 @@ function renderOrders(){
     return `<tr>
       <td style="font-weight:700;color:var(--gold)">${esc(o.order_code||'--')}</td>
       <td>${esc(o.customer_name||'--')}</td>
-      <td>${o.delivery_date||'--'}</td>
+      <td>${['受注','確認済'].includes(o.status)?dueBadgeHtml(o.delivery_date)+(o.delivery_time_zone?'<div style="font-size:.72rem;margin-top:2px">'+esc(o.delivery_time_zone)+'</div>':''):(o.delivery_date||'--')}</td>
       <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(summary||'--')}</td>
       <td>${amt}</td>
       <td><span class="badge badge-${o.status||''}">${o.status||'--'}</span>${olBadge(o.id)}</td>
@@ -1951,7 +2201,11 @@ function showOrderDetail(id){
   const o=allOrders.find(x=>x.id===id);
   if(!o) return;
   // モモの部位区分（全体・ウチ・ソト・シンタマ）はまとめ、同じ品種・部位の行は合計重量で1行にする
-  const items=consolidateItemsForBilling(o.order_items||[]);
+  // まだ割り当てていないご希望量だけの行（重量が空）は、請求のまとめに通すと「金額÷単価＝N枚」と出て数を作ってしまう（2026-12-14 実地確認）。
+  // 「ご希望 Xkg」として別に出す。請求書のまとめ方（consolidateItemsForBilling）は変えない
+  const reqOnly=i=>!(Number(i.weight_kg||i.weight||0)>0)&&Number(i.requested_kg)>0;
+  const items=[...consolidateItemsForBilling((o.order_items||[]).filter(i=>!reqOnly(i))),
+    ...(o.order_items||[]).filter(reqOnly).map(i=>({species:i.species,part_name:i.part_name||i.product_name,reqKg:Number(i.requested_kg),unit_price:i.unit_price,subtotal:i.subtotal??i.amount}))];
   const cust=allCustomers.find(c=>c.id===o.customer_id);
   document.getElementById('odTitle').textContent=`注文詳細 - ${o.order_code||''}`;
   let html=`
@@ -1968,15 +2222,16 @@ function showOrderDetail(id){
     ${o.memo?`<div style="margin-bottom:12px;font-size:.85rem"><strong>備考:</strong> ${esc(o.memo)}</div>`:''}
     <div class="table-wrap"><table>
       <thead><tr><th>種別</th><th>部位</th><th>重量(kg)</th><th>単価</th><th>金額</th></tr></thead>
-      <tbody>${items.map(i=>`<tr><td>${esc(i.species||'')}</td><td>${esc(i.part_name||'')}</td><td>${i.weight_kg?i.weight_kg:(i.qty?i.qty+(i.unit||'枚'):'--')}</td><td>${i.unit_price!=null?'&yen;'+Number(i.unit_price).toLocaleString():'未確定'}</td><td>${(i.subtotal??i.amount)!=null?'&yen;'+Number(i.subtotal??i.amount).toLocaleString():'未確定'}</td></tr>`).join('')}</tbody>
+      <tbody>${items.map(i=>`<tr><td>${esc(i.species||'')}</td><td>${esc(i.part_name||'')}</td><td>${i.reqKg?'ご希望 '+i.reqKg+'（未割当）':i.weight_kg?i.weight_kg:(i.qty?i.qty+(i.unit||'枚'):'--')}</td><td>${i.unit_price!=null?'&yen;'+Number(i.unit_price).toLocaleString():'未確定'}</td><td>${(i.subtotal??i.amount)!=null?'&yen;'+Number(i.subtotal??i.amount).toLocaleString():'未確定'}</td></tr>`).join('')}</tbody>
     </table></div>
     <div style="text-align:right;font-size:1.1rem;font-weight:700;color:var(--gold);margin:12px 0">合計: ${o.total_amount!=null?'&yen;'+Number(o.total_amount).toLocaleString():'未確定（出荷時の実重量で決まります）'}</div>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">`;
   const flow={'受注':'確認済','確認済':'発送済','発送済':'納品完了'};
   if(olNeedsReview(o.id)) html+=`<span style="font-size:.82rem;color:var(--red);align-self:center">シーモルト取込の「要確認」です。下の未確認項目を確認するまで確認済・出荷・請求へ進めません</span>`;
+  else if(o.status==='確認済') html+=shipNextAction(o).html.replace('btn-sm','');   // 手動の発送済は下の「例外」へ分ける
   else if(flow[o.status]) html+=`<button class="btn btn-green" onclick="changeStatus('${o.id}','${flow[o.status]}');closeModal('orderDetailModal')">${flow[o.status]}にする</button>`;
   if(o.status!=='キャンセル'&&o.status!=='納品完了') html+=`<button class="btn btn-danger" onclick="changeStatus('${o.id}','キャンセル');closeModal('orderDetailModal')">キャンセル</button>`;
-  html+=`</div><div id="odLink"></div><div id="odAlloc"></div>`;
+  html+=`</div>${shipManualHtml(o).replace("shipManualShipped(","closeModal('orderDetailModal');shipManualShipped(")}<div id="odLink"></div><div id="odAlloc"></div>`;
   document.getElementById('odContent').innerHTML=html;
   openModal('orderDetailModal');
   odLoadAllocations(id);
@@ -2031,25 +2286,87 @@ function csvSafe(s){
 }
 
 // ── Shipping Tab ──
+/* 未発送の一覧（2026-12-14 実地確認）: 「どの注文に、次に何をするか」を先に見せる。
+   1行目 注文番号・状態 → 納品希望日（無ければ「未指定」）→ 注文量 → 次の操作。顧客・住所・備考・明細はその下。
+   通常の流れは 注文内容を確認（受注）→ この注文の商品を準備（確認済・未割当あり）→ 出荷内容を確認（確認済・全行割当済）。
+   手動で発送済にする操作は「例外」に分ける。どのボタンも、開くだけでは状態を変えない。 */
+function shipOrderQty(o){
+  const items=o.order_items||[];
+  let kg=0, other=[];
+  items.forEach(i=>{
+    const r=parseFloat(i.requested_kg), w=parseFloat(i.weight_kg||i.weight);
+    if(isFinite(r)&&r>0) kg+=r; else if(isFinite(w)&&w>0) kg+=w;
+    else if(i.qty) other.push(i.qty+(i.unit||'点'));
+  });
+  if(!items.length) return '明細なし';
+  return `${items.length}品目`+(kg>0?`・計 ${kg.toFixed(1)}kg`:'')+(other.length?`・${other.join('・')}`:'');
+}
+function shipAllocState(o){
+  const items=o.order_items||[];
+  const zeroRest=i=>!i.inventory_id&&i.requested_kg!=null&&parseFloat(i.requested_kg)===0&&!(parseFloat(i.weight_kg||i.weight)>0);
+  const done=items.filter(i=>i.inventory_id||zeroRest(i)).length;
+  return {done,total:items.length,all:items.length>0&&done===items.length};
+}
+function shipNextAction(o){
+  const code=esc(o.order_code||'');
+  if(olNeedsReview(o.id)) return {html:`<button class="btn btn-blue btn-sm" onclick="showOrderDetail('${o.id}')">要確認：未確認項目を見る</button>`,
+    hint:'未確認項目を確認するまで、準備・出荷に進めません'};
+  if(o.status==='受注') return {html:`<button class="btn btn-blue btn-sm" onclick="showOrderDetail('${o.id}')">注文内容を確認</button>`,
+    hint:'内容を確かめて「確認済にする」と、商品の準備に進めます'};
+  const a=shipAllocState(o);
+  // 出荷処理へ注文を引き継ぐ（その注文が割当先として開く。状態は変えない。開けなければ番号を出して選び直してもらう）
+  const href=`index.html?tab=shipping&order=${encodeURIComponent(o.id)}&code=${encodeURIComponent(o.order_code||'')}`;
+  if(a.all) return {html:`<a class="btn btn-blue btn-sm" href="${href}">出荷内容を確認</a>`,
+    hint:`業務アプリの出荷処理で注文番号 <strong>${code}</strong> が開きます。内容を確かめて「出荷確定」を押すと発送済になります`};
+  return {html:`<a class="btn btn-blue btn-sm" href="${href}">この注文の商品を準備</a>`,
+    hint:`業務アプリの出荷処理で注文番号 <strong>${code}</strong> が割当先として開きます。商品を割り当ててください${a.total?`（割当 ${a.done}/${a.total}行）`:''}`};
+}
+function shipManualHtml(o){
+  if(o.status!=='確認済'||olNeedsReview(o.id)) return '';
+  const a=shipAllocState(o);
+  return `<details class="ship-exception"><summary>例外：出荷処理を使わずに発送済にする</summary>
+    <p>出荷処理（割当→出荷確定）を通さずに、状態だけを「発送済」にします。${a.all?'':`<strong>未割当が ${a.total-a.done}行あります。</strong>割り当てていない商品は在庫から減らず、出荷の記録も作られません。`}</p>
+    <button class="btn btn-outline btn-sm" onclick="shipManualShipped('${o.id}')">手動で発送済に変更</button></details>`;
+}
+function shipManualShipped(id){
+  const o=allOrders.find(x=>x.id===id); if(!o) return;
+  const a=shipAllocState(o);
+  if(!confirm(`【例外】注文 ${o.order_code||''} を、出荷処理を使わずに発送済にします。`+
+    (a.all?'':`\n未割当 ${a.total-a.done}行は在庫から減らず、出荷の記録も作られません。`)+
+    '\n通常は業務アプリの出荷処理で「出荷確定」してください。続けますか？')) return;
+  changeStatus(id,'発送済');
+}
 function renderShipping(){
-  const pending=allOrders.filter(o=>o.status==='受注'||o.status==='確認済');
+  const due=o=>o.delivery_date?String(o.delivery_date).slice(0,10):'9999';
+  const pending=allOrders.filter(o=>o.status==='受注'||o.status==='確認済')
+    .sort((a,b)=>due(a).localeCompare(due(b))||String(a.created_at||'').localeCompare(String(b.created_at||'')));
   const el=document.getElementById('shippingList');
-  if(!pending.length){el.innerHTML='<div class="empty">発送待ちの注文はありません</div>';return}
+  if(!pending.length){el.innerHTML='<div class="empty">直近500件に未発送の注文はありません</div>';return}
   el.innerHTML=pending.map(o=>{
     const items=o.order_items||[];
-    const summary=items.map(i=>`${i.species||''} ${i.part_name||''} ${i.weight_kg||i.weight||''}kg`).filter(Boolean).join(' / ');
-    return `<div class="ship-card">
+    const summary=items.map(i=>{
+      const r=parseFloat(i.requested_kg), w=parseFloat(i.weight_kg||i.weight);
+      const q=isFinite(r)&&r>0?r+'kg':(isFinite(w)&&w>0?w+'kg':(i.qty?i.qty+(i.unit||'点'):''));
+      return `${i.species||''} ${i.part_name||i.product_name||''} ${q}`.trim();
+    }).filter(Boolean).join(' / ');
+    const next=shipNextAction(o);
+    return `<div class="ship-card" data-order-id="${o.id}">
       <div class="ship-card-header">
-        <span class="ship-card-title">${esc(o.order_code||'')}</span>
+        <span class="ship-card-title" data-ship-code>${esc(o.order_code||'')}</span>
         <span class="badge badge-${o.status}">${o.status}</span>
       </div>
-      <div class="ship-card-info">${esc(o.customer_name||'')} | 納品: ${o.delivery_date||'未定'} | ${esc(o.delivery_address||'')}</div>
+      <dl class="ship-key">
+        <dt>納品希望日</dt><dd data-ship-due>${o.delivery_date?dueBadgeHtml(o.delivery_date):'<span data-due="none">未指定</span>'}${o.delivery_time_zone?' <strong>'+esc(o.delivery_time_zone)+'</strong>':''}</dd>
+        <dt>注文量</dt><dd data-ship-qty>${esc(shipOrderQty(o))}</dd>
+        <dt>次の操作</dt><dd data-ship-next><div class="ship-actions" style="margin-top:0">${next.html}</div><div class="ship-hint">${next.hint}</div></dd>
+      </dl>
+      <div class="ship-card-info">${esc(o.customer_name||'')}${o.delivery_address?' | '+esc(o.delivery_address):''}</div>
+      ${o.memo?`<div class="ship-card-info" data-order-memo style="white-space:pre-wrap;overflow-wrap:anywhere">&#x1F4DD; ${esc(o.memo)}</div>`:''}
       <div class="ship-card-items">${esc(summary)}</div>
       <div class="ship-actions">
-        ${o.status==='受注'?`<button class="btn btn-blue btn-sm" onclick="changeStatus('${o.id}','確認済')">確認済にする</button>`:''}
-        ${o.status==='確認済'?`<a class="btn btn-blue btn-sm" href="index.html?tab=shipping">&#x1F4E4; 出荷処理で割当</a> <button class="btn btn-green btn-sm" onclick="changeStatus('${o.id}','発送済')">&#x1f69a; 発送処理</button>`:''}
         <button class="btn btn-outline btn-sm" onclick="generateB2CSVFromOrders([allOrders.find(x=>x.id==='${o.id}')])">&#x1f4e6; 送り状CSV</button>
       </div>
+      ${shipManualHtml(o)}
     </div>`}).join('');
 }
 
@@ -2063,9 +2380,11 @@ let docDocsMap={}; // order_id -> Set(doc_type)
 let docCustomerCandidates=[];
 function populateDocCustomerDropdown(){
   const range=docPeriodRange();
-  const shippedIds=new Set(allOrders.filter(o=>SHIP_STATUSES.includes(o.status)
-    && (!range || ((o.order_date||'')>=range.from && (o.order_date||'')<=range.to))
-  ).map(o=>o.customer_id));
+  const inRange=allOrders.filter(o=>SHIP_STATUSES.includes(o.status)
+    && (!range || ((o.order_date||'')>=range.from && (o.order_date||'')<=range.to)));
+  const shippedIds=new Set(inRange.map(o=>o.customer_id));
+  // 仲卸業者・運営会社は自分名義の注文が無いので、印の付いた店の注文があれば候補に出す（2026-10-30）
+  inRange.forEach(o=>{ const w=wholesalerTagOf(o); const wc=w&&allCustomers.find(c=>c.name===w); if(wc) shippedIds.add(wc.id); });
   docCustomerCandidates=allCustomers.filter(c=>shippedIds.has(c.id)).sort((a,b)=>(a.code||'').localeCompare(b.code||''));
   renderDocCustomerOptions();
 }
@@ -2121,9 +2440,12 @@ async function loadDocOrders(){
   el.innerHTML='<div class="empty">読み込み中…</div>';
   try{
     let q=`?status=in.(${SHIP_STATUSES.join(',')})&order_date=gte.${range.from}&order_date=lte.${range.to}&select=*,order_items(*,inventory(grade)),shipments(freight,carrier,size_code,is_cool,package_count,notes)&order=order_date.desc`;
-    if(custIds.length===1) q+=`&customer_id=eq.${custIds[0]}`;
-    else if(custIds.length>1) q+=`&customer_id=in.(${custIds.join(',')})`;
+    // 仲卸業者・運営会社を選んだときは、店名義でその印が付いた注文も出す（期間で読んでから絞る）
+    const pickWs=custIds.some(id=>wholesalerNameOfCustomer(allCustomers.find(c=>c.id===id)));
+    if(!pickWs && custIds.length===1) q+=`&customer_id=eq.${custIds[0]}`;
+    else if(!pickWs && custIds.length>1) q+=`&customer_id=in.(${custIds.join(',')})`;
     docOrders=await sb('GET','orders','',q);
+    if(pickWs) docOrders=docOrders.filter(o=>custIds.some(id=>orderIsBilledTo(o,id)));
     // 発行済み書類を突き合わせ（order_idごとにどの書類が出ているか）。
     // 複数注文をまとめた書類はdocuments.order_idを持たずdocument_ordersの中間テーブルで
     // 対応づけているため、単独注文（documents.order_id）とまとめた注文（document_orders）の
@@ -2142,10 +2464,14 @@ async function loadDocOrders(){
   }catch(e){console.error(e);el.innerHTML='<div class="empty">エラーが発生しました</div>'}
 }
 
+/* 備考検索: 注文の備考欄に加えて、請求先の印（顧客台帳の備考に書いた仲卸業者名＝wholesalerTagOf）でも拾う（2026-11-03）。
+   顧客台帳に「トレタテ」と入れても、注文の備考欄が空だと出てこなかった（10月分で4件: 三茶呑場マルコ・Pizza 4P's・オネスト・六燗）。
+   一覧の「（請求先: …）」・月まとめ発行と同じ判定にそろえる */
+function docMemoMatch(o,q){ return (o.memo||'').includes(q) || (wholesalerTagOf(o)||'').includes(q); }
 function renderDocOrders(){
   const el=document.getElementById('docOrderList');
   const memoQ=(document.getElementById('docMemoSearch')?.value||'').trim();
-  const filtered=memoQ?docOrders.filter(o=>(o.memo||'').includes(memoQ)):docOrders;
+  const filtered=memoQ?docOrders.filter(o=>docMemoMatch(o,memoQ)):docOrders;
   if(!filtered.length){el.innerHTML=`<div class="empty">該当する発送は${memoQ?'（備考の絞り込みでは）':''}ありません</div>`;return}
   // 未発行（発行書類ゼロ）を上に、次に発行数の少ない順、同点は新しい発送順
   const sorted=filtered.slice().sort((a,b)=>{
@@ -2162,7 +2488,7 @@ function renderDocOrders(){
     return `<div class="order-check-item" style="${issued.size?'opacity:.72':''}">
       <input type="checkbox" data-oid="${o.id}">
       <div>
-        <strong>${esc(o.customer_name||'')}</strong> <span style="color:var(--text2);font-size:.8rem">${esc(o.order_code||'')}</span> | ${o.order_date||''} | &yen;${Number(o.total_amount||0).toLocaleString()}<br>
+        <strong>${esc(o.customer_name||'')}</strong>${(w=>w?`<span style="font-size:.72rem;color:var(--text2)">（請求先: ${esc(w)}）</span>`:'')(wholesalerTagOf(o))} <span style="color:var(--text2);font-size:.8rem">${esc(o.order_code||'')}</span> | ${o.order_date||''} | &yen;${Number(o.total_amount||0).toLocaleString()}<br>
         <span style="font-size:.8rem;color:var(--text2)">${esc(items)}</span><br>
         <div style="margin-top:3px">${badges}</div>
       </div>
@@ -2273,7 +2599,8 @@ async function computeDocNumber(type,dateStr){
 // （2026-09-26）新しい仲卸業者が増えたら、この配列に名前を足すだけでよい。
 // 2026-10-06: 仲卸業者のほか、店と請求先の会社が違う場合（植山様＝西麻布ワールドネイチャーファーム→請求は
 // エフユーアイジャパン）も同じ仕組みで請求先を決める。顧客の備考にこの名前を書けばよい。
-const WHOLESALER_NAMES=['トレタテ','ノブレスオブリージュ','エフユーアイジャパン'];
+// 2026-12-20: ほるもん焼肉 大自然 の請求は 奥村そう樹さんあて（沖の指示）。index.html の同じ一覧と揃えること
+const WHOLESALER_NAMES=['トレタテ','ノブレスオブリージュ','エフユーアイジャパン','奥村そう樹'];
 function wholesalerTagOf(o){
   // 2026-10-06: 上のコメントどおり顧客マスタの備考も見る（以前は注文の備考だけを見ていたため、
   // 出荷のあとで顧客の備考に「トレタテ」と書いた店（OTG・味のなかむら等）の注文が店あてに請求されていた）
@@ -2282,15 +2609,147 @@ function wholesalerTagOf(o){
   const c=o.customer_id&&typeof allCustomers!=='undefined'?allCustomers.find(x=>x.id===o.customer_id):null;
   return (c&&WHOLESALER_NAMES.find(w=>(c.notes||'').includes(w)))||null;
 }
+/* 請求先だけの相手（仲卸業者・運営会社）を選んだときの注文（2026-10-30 沖「エフユーアイジャパンの納品記録がなくなってる」）
+   この相手には自分名義の注文が無い（実測: トレタテ・ノブレス・エフユーアイとも0件。注文は店の名義で入り、
+   備考の印でこの相手あてになる＝53件）。そのため請求先として選ぶ・検索すると何も出ず、記録が消えたように見えていた。
+   請求先として選んだときは、店名義でこの名前の印が付いた注文も出す（印の判定は wholesalerTagOf と同じ）。 */
+function wholesalerNameOfCustomer(c){ return c&&WHOLESALER_NAMES.includes(c.name)?c.name:null; }
+// orders を探す条件（PostgREST）。普通の顧客は customer_id だけ。仲卸業者なら、備考か顧客の備考に印がある注文も
+function billToOrderQuery(custId){
+  const w=wholesalerNameOfCustomer(allCustomers.find(c=>c.id===custId));
+  if(!w) return `customer_id=eq.${custId}`;
+  const stores=allCustomers.filter(c=>c.id!==custId&&(c.notes||'').includes(w)).map(c=>c.id);
+  const conds=[`customer_id.eq.${custId}`,`memo.like.*${w}*`];
+  if(stores.length) conds.push(`customer_id.in.(${stores.join(',')})`);
+  return `or=(${conds.join(',')})`;
+}
+// この注文は請求先 custId あてか（上の条件で拾った注文を、印の優先順位どおりに絞り直す）
+function orderIsBilledTo(o,custId){
+  if(o.customer_id===custId) return true;
+  const w=wholesalerNameOfCustomer(allCustomers.find(c=>c.id===custId));
+  return !!w && wholesalerTagOf(o)===w;
+}
 
+/* ── 同じ注文に2枚目の請求書を作らない（2026-11-08）──
+   きっかけ: 蔓山の10/22の注文に、請求書（INV-202611-049）があるのに、書類発行タブで同じ注文の請求書
+   （INV-202611-051）がもう1枚できた。以前は「二重請求になる可能性があります。続けますか？」の確認だけで、
+   押せば作れてしまった。請求書は「確認」ではなく止める。直すときは元の請求書を取消してから作る。
+   発行の直前にデータベースで確かめる（一覧を開いた後に別の端末で発行された分も拾う）。
+   確かめられなかったときも発行しない（黙って作らない）。納品書・見積書・領収書は今までどおり確認だけ。 */
+/* 明細ごとの請求（2026-12-17 沖「請求書の発行もわけたい」。南房企画 12/7 の注文をモモとロースで2枚に分けた）。
+   請求書の控え（documents.snapshot）の order_item_ids に、その請求書に入れた注文明細の id を持つ。
+   注文×請求書ごとの範囲: order_item_ids のうちその注文の明細が1つも無い（または order_item_ids が無い＝以前の請求書）
+   ときは「注文まるごと」。明細の範囲が重ならなければ、同じ注文に2枚目の請求書を出してよい。 */
+function invDocCoversOrder(oii,itemIdsOfOrder){
+  if(!Array.isArray(oii)||!oii.length) return null;
+  const s=new Set(oii); const hit=(itemIdsOfOrder||[]).filter(x=>s.has(x));
+  return hit.length?new Set(hit):null;   // null＝注文まるごと
+}
+// docs: [{doc_number,oii}]（その注文に紐付いた、取消されていない請求書）
+function invOrderCoverage(order,docs){
+  const ids=(order.order_items||[]).map(t=>t.id).filter(Boolean);
+  const billed=new Set(); let whole=false; const nums=[];
+  (docs||[]).forEach(d=>{ const c=invDocCoversOrder(d.oii,ids); if(c===null) whole=true; else c.forEach(x=>billed.add(x)); if(d.doc_number&&!nums.includes(d.doc_number)) nums.push(d.doc_number); });
+  if((docs||[]).length&&(whole||ids.every(x=>billed.has(x)))) return {state:'all',billed:new Set(ids),docs:nums};
+  return {state:billed.size?'part':'none',billed,docs:nums};
+}
+async function invAliveInvoiceConflicts(orderIds,exceptDocId,itemIds){
+  const ids=[...new Set((orderIds||[]).filter(Boolean))];
+  if(!ids.length) return [];
+  // 1つの注文に生きている請求書が2枚以上あることがある（例: モモとロースを分けて請求）。
+  // 以前は注文ごとに1枚しか覚えておらず（Mapのキーが注文）、出し直しで1枚だけ取消→残りと新しい請求書で二重請求になった
+  // （2026-12-17 南房企画: 069が残ったまま071が発行された）。注文×請求書の組をすべて返す。
+  const out=new Map();
+  const add=(order_id,document_id,doc_number,oii)=>{ out.set(order_id+'|'+document_id,{order_id,doc_number:doc_number||'番号不明',document_id,oii:Array.isArray(oii)?oii:null}); };
+  const direct=await sb('GET','documents','',`?order_id=in.(${ids.join(',')})&doc_type=eq.請求書&status=neq.取消&select=id,order_id,doc_number,doc_type,status,oii:snapshot->order_item_ids`);
+  (direct||[]).forEach(d=>{ if(!ids.includes(d.order_id)) return; if(d.id&&d.id===exceptDocId) return; if(d.doc_type&&d.doc_type!=='請求書') return; if(d.status==='取消') return; add(d.order_id,d.id,d.doc_number,d.oii); });
+  // 紐付けの先の請求書は番号で読み直す（控えの order_item_ids を一番外側の列として読むため。埋め込みの中のJSONの道筋は使わない）
+  const links=await sb('GET','document_orders','',`?order_id=in.(${ids.join(',')})&select=order_id,document_id`);
+  const ldIds=[...new Set((links||[]).map(l=>l.document_id).filter(Boolean))];
+  const ldocs=ldIds.length?await sb('GET','documents','',`?id=in.(${ldIds.join(',')})&select=id,doc_type,status,doc_number,oii:snapshot->order_item_ids`):[];
+  const ldMap=new Map((ldocs||[]).map(d=>[d.id,d]));
+  (links||[]).forEach(l=>{ const d=ldMap.get(l.document_id); if(!ids.includes(l.order_id)) return; if(!d||d.doc_type!=='請求書'||d.status==='取消') return; if(exceptDocId&&l.document_id===exceptDocId) return; add(l.order_id,l.document_id,d.doc_number,d.oii); });
+  let conf=[...out.values()];
+  // 明細を選んで出す請求書は、明細の範囲が重なる請求書だけを「同じ注文の請求書」とみなす
+  const want=Array.isArray(itemIds)?itemIds.filter(Boolean):[];
+  if(want.length&&conf.length){
+    const its=await sb('GET','order_items','',`?order_id=in.(${[...new Set(conf.map(c=>c.order_id))].join(',')})&select=id,order_id`);
+    const byOrder={}; (its||[]).forEach(t=>{ (byOrder[t.order_id]=byOrder[t.order_id]||[]).push(t.id); });
+    conf=conf.filter(c=>{
+      const mine=invDocCoversOrder(want,byOrder[c.order_id]||[]);   // 新しい請求書がこの注文のどこまでか
+      const theirs=invDocCoversOrder(c.oii,byOrder[c.order_id]||[]);
+      if(mine===null||theirs===null) return true;
+      return [...mine].some(x=>theirs.has(x));
+    });
+  }
+  return conf.map(({oii,...c})=>c);
+}
+function invConflictMessage(conf,codeOf){
+  return `この注文には、もう請求書があります。同じ注文に2枚目の請求書は作れません。\n\n`
+    +conf.map(c=>`・${codeOf(c.order_id)} → ${c.doc_number}`).join('\n')
+    +`\n\n金額などを直すときは、請求書一覧で元の請求書を「取消」してから作り直してください。`;
+}
+// 確かめて止める。発行してよければ true。
+// 2026-11-14: 宛名を間違えて出したあと、出し直せなかった（沖「宛名を間違えやすい入力方式なのに、もう一度出そうとすると出せない」）。
+//   同じ注文の請求書があるときは、元の請求書を「取消」にして作り直すかを聞く（2枚が同時に生きている状態は作らない）。
+//   入金の記録がある請求書・ほかの注文もまとめた請求書は、ここでは取消さない（請求書一覧で確かめてから）。
+async function invGuardNoDoubleInvoice(orderIds,codeOf,exceptDocId,itemIds){
+  let conf;
+  try{ conf=await invAliveInvoiceConflicts(orderIds,exceptDocId,itemIds); }
+  catch(e){ alert('同じ注文の請求書がもう無いかを確かめられなかったため、発行していません。\n通信を確かめて、もう一度押してください。\n\n'+String(e.message||e)); return false; }
+  if(!conf.length) return true;
+  return await invOfferReissue(conf,orderIds,codeOf);
+}
+async function invOfferReissue(conf,orderIds,codeOf){
+  const docIds=[...new Set(conf.map(c=>c.document_id).filter(Boolean))];
+  let docs=[],pays=[],links=[];
+  try{
+    if(docIds.length!==new Set(conf.map(c=>c.doc_number)).size) throw new Error('元の請求書を特定できません');
+    docs=await sb('GET','documents','',`?id=in.(${docIds.join(',')})&select=id,doc_number,partner_name,billing_status,status,order_id,memo`,{cache:'no-store'});
+    pays=await sb('GET','payments','',`?document_id=in.(${docIds.join(',')})&select=document_id,amount`,{cache:'no-store'});
+    links=await sb('GET','document_orders','',`?document_id=in.(${docIds.join(',')})&select=document_id,order_id`,{cache:'no-store'});
+  }catch(e){ alert(invConflictMessage(conf,codeOf)+'\n\n（元の請求書の状態を確かめられなかったため、出し直しもしていません: '+String(e.message||e).slice(0,100)+'）'); return false; }
+  const sel=new Set(orderIds);
+  const paid=docs.filter(d=>(d.billing_status&&d.billing_status!=='未入金')||pays.some(p=>p.document_id===d.id&&Number(p.amount)>0));
+  const wider=docs.filter(d=>{ const os=new Set(links.filter(l=>l.document_id===d.id).map(l=>l.order_id)); if(d.order_id) os.add(d.order_id); return [...os].some(o=>!sel.has(o)); });
+  if(paid.length||wider.length){
+    alert(invConflictMessage(conf,codeOf)+'\n\n'
+      +(paid.length?`入金の記録がある請求書（${paid.map(d=>d.doc_number).join('・')}）は、ここでは取消しません。`:'')
+      +(wider.length?`ほかの注文もまとめた請求書（${wider.map(d=>d.doc_number).join('・')}）は、ここでは取消しません（取消すとほかの注文も未請求に戻るため）。`:''));
+    return false;
+  }
+  const list=docs.map(d=>`・${d.doc_number}（宛名: ${d.partner_name||'未設定'}）`).join('\n');
+  if(!confirm(`この注文には、もう請求書があります。\n${list}\n\n宛名などを直して出し直しますか？\n\n「OK」で元の請求書を「取消」にして（データは残ります。番号は使い回しません）、新しい番号で作り直します。\n元の請求書をもうお客さんに送っていたら、取消したことを伝えてください（自動では送りません）。`)) return false;
+  try{
+    for(const d of docs){
+      const r=await sb('PATCH','documents',{status:'取消',memo:[d.memo,`${today()} 宛名などの訂正のため取消（同じ注文で作り直し）`].filter(Boolean).join(' ／ ')},`?id=eq.${d.id}&status=neq.取消`);
+      if(!Array.isArray(r)||!r.length) throw new Error(d.doc_number+' を取消できませんでした');
+    }
+  }catch(e){ alert('元の請求書を取消できなかったため、作り直していません。\n'+String(e.message||e)); return false; }
+  return true;
+}
+
+// 画面のボタンから押されたときは連打を防ぐ（「未発行の請求書をまとめて」からの呼び出しは呼び出し側で順に回す）
 async function generateDoc(type,forcedOrders){
+  if(forcedOrders) return generateDocRun(type,forcedOrders);
+  if(invIssueBusy) return false;
+  invIssueBusy=true;
+  try{ return await generateDocRun(type); } finally{ invIssueBusy=false; }
+}
+async function generateDocRun(type,forcedOrders){
   const selected=forcedOrders||getSelectedDocOrders();
   if(!selected.length){alert('注文を選択してください');return}
+  // 請求書は、同じ注文に2枚目を作らせない（上の invGuardNoDoubleInvoice）
+  if(type==='請求書'){
+    const codeOf=id=>{ const o=selected.find(x=>x.id===id); return (o&&(o.order_code||o.id))||id; };
+    if(!(await invGuardNoDoubleInvoice(selected.map(o=>o.id),codeOf))) return;
+  }
   // 既にこの種類の書類が発行済みの注文が含まれていないか確認する（二重請求防止）。
   // 一覧にはバッジで表示されるだけで選択自体はブロックされないため、全選択などで
   // 気づかず発行済みの注文をもう一度発行してしまう事故があった（請求書作成タブの
   // invPullApply()には同種のチェックが元からあったが、こちらには無かった）。
-  const dupOrders=selected.filter(o=>(docDocsMap[o.id]||new Set()).has(type));
+  // 2026-11-08: 請求書は上で止めるので、ここで確認するのは納品書・見積書・領収書だけ
+  const dupOrders=type==='請求書'?[]:selected.filter(o=>(docDocsMap[o.id]||new Set()).has(type));
   if(dupOrders.length){
     const names=dupOrders.map(o=>o.order_code||o.id).join('、');
     if(!confirm(`既に${type}が発行済みの注文が${dupOrders.length}件含まれています（${names}）。\n二重発行になる可能性があります。続けますか？`)) return;
@@ -2352,9 +2811,19 @@ async function generateDoc(type,forcedOrders){
     const ship=(o.shipments||[])[0];
     if(ship && Number(ship.freight)>0){
       // shipments.freightはもともと税抜（現場の送料入力欄も「税抜」表記）なので変換不要
-      lines.push(invFreightLine(ship,tag));
+      lines.push(...invFreightLines(ship,tag).map(fl=>({...fl,_d:d||''})));
     }
   });
+  // 同じ日に2個以上送ったら最高1個分だけ請求する顧客（大和工務店など）は、その日の送料を1行にする
+  if(custFreightOnePerDay(cust)){
+    const m=invFreightOnePerDayMap(lines.filter(l=>'_d' in l));
+    for(let i=lines.length-1;i>=0;i--){
+      if(!m.has(lines[i])) continue;
+      const r=m.get(lines[i]);
+      if(r) lines[i]=r; else lines.splice(i,1);
+    }
+  }
+  lines.forEach(l=>{ delete l._d; });
   if(!lines.length){alert('明細がありません');return}
 
   const shipmentNote=billToDiffersFromCustomer?buildShipmentNote(sorted):'';
@@ -2390,18 +2859,26 @@ async function generateDoc(type,forcedOrders){
       // （以前は注文ごとに同じdoc_numberの行を作っており、2件目で必ずUNIQUE制約違反になっていた＝
       // 複数注文をまとめた請求書が採番リトライを3回しても絶対に保存できない不具合の真因だった）。
       // 注文との対応づけは請求書作成タブ（invIssue）と同じくdocument_ordersの中間テーブルで持つ。
+      // 2026-11-03: 見出しは「下書き」で作り、注文の紐付けが保存できてから「発行済」にする。
+      // 以前は紐付けの保存に失敗すると、発行済みの見出しだけが残って（エラーは出るが）注文は未発行のままになり、二重発行の元になった
       const header={
         doc_type:type,doc_number:docNum,customer_id:billToId,
         order_id:sorted.length===1?sorted[0].id:null,issue_date:p.date,due_date:p.due||null,
-        total_amount:c.total,tax_amount:c.taxTotal,status:'発行済',
+        total_amount:c.total,tax_amount:c.taxTotal,status:'下書き',
         billing_status:type==='請求書'?'未入金':null,
         partner_name:p.name||null,honorific:p.honorific||null,partner_address:p.address||null,
         subject:p.subject||null,memo:shipmentNote||null,source:'doc_ui',snapshot:p
       };
       const created=await sb('POST','documents',header);
       const docId=Array.isArray(created)&&created[0]&&created[0].id;
-      if(docId){
+      if(!docId){ alert('⚠ 書類の保存結果が空でした。発行していません。もう一度お試しください。'); return false; }
+      try{
         await sb('POST','document_orders',sorted.map(o=>({document_id:docId,order_id:o.id})));
+        await sb('PATCH','documents',{status:'発行済'},`?id=eq.${docId}`);
+      }catch(e){
+        console.error('発行の途中で失敗',e);
+        alert('⚠ '+(await invAbortIssue(docId,docNum,e))+'\n\n印刷はしていません。もう一度発行してください。');
+        return false;
       }
       invRenderPrint(p,docNum,{});
       // 一覧を更新（発行済みは下がる）
@@ -2440,7 +2917,7 @@ function docPeriodLabel(){
 // 今の絞り込み（期間・顧客・備考検索）の中で、請求書がまだ出ていない顧客だけを拾う
 function docBatchQueue(){
   const memoQ=(document.getElementById('docMemoSearch')?.value||'').trim();
-  const filtered=memoQ?docOrders.filter(o=>(o.memo||'').includes(memoQ)):docOrders;
+  const filtered=memoQ?docOrders.filter(o=>docMemoMatch(o,memoQ)):docOrders;
   const unissued=filtered.filter(o=>o.customer_id && !(docDocsMap[o.id]||new Set()).has('請求書'));
   const byCust=new Map();
   unissued.forEach(o=>{
@@ -2520,7 +2997,7 @@ function renderCustomers(){
     const rankClass={'standard':'rank-standard','local':'rank-premium','startmember':'rank-wholesale'}[c.price_rank]||'rank-standard';
     const st=custStarState(c);
     const starTitle = st.manual ? '手動スター（クリックで解除）' : (st.auto ? '実績スター：発送/請求あり（クリックで手動でも固定）' : 'クリックでスターを付ける');
-    const starCell = `<td style="text-align:center"><span onclick="toggleCustomerStar('${c.id}')" title="${starTitle}" style="cursor:pointer;font-size:16px;color:${st.on?'var(--gold)':'var(--text3)'};opacity:${(st.auto&&!st.manual)?'0.55':'1'}">${st.on?'★':'☆'}</span></td>`;
+    const starCell = `<td style="text-align:center"><span onclick="toggleCustomerStar('${c.id}')" title="${starTitle}" role="button" style="cursor:pointer;display:inline-block;min-width:32px;line-height:32px;font-size:16px;color:${st.on?'var(--gold)':'var(--text3)'};opacity:${(st.auto&&!st.manual)?'0.55':'1'}">${st.on?'★':'☆'}</span></td>`;
     return `<tr>
       ${starCell}
       <td style="font-weight:700">${esc(c.code||'')}</td>
@@ -2566,6 +3043,28 @@ function wipeIssuedSecrets(rerender){
 const ORDER_URL='https://tateyama-gibier.vercel.app/order.html';
 // ジビエ料理ギャラリー（誰でも見られる・2026-10-05）。注文ページの案内と一緒に送る
 const GALLERY_URL='https://tateyama-gibier.vercel.app/dishes.html';
+// お客様向け「注文のしかた」（誰でも見られる・2026-12-03 沖「注文の仕方がわかりづらい」）。案内文に必ず添える
+const GUIDE_URL='https://tateyama-gibier.vercel.app/order-guide.html';
+/* 納品希望日が「今日・明日・あと何日・過ぎている」かをひと目で分かる印にする（2026-11-20 注文システム見直し）。
+   日付だけだと、今日が何日かを思い出して引き算しないと急ぎかどうか分からなかった。 */
+function dueInfo(dateStr, today) {
+  if (!dateStr || !/^\d{4}-\d{2}-\d{2}/.test(String(dateStr))) return { days: null, label: '納品日 未定', level: 'none' };
+  const p = String(dateStr).slice(0, 10).split('-').map(Number);
+  const t = today || new Date();
+  const days = Math.round((Date.UTC(p[0], p[1] - 1, p[2]) - Date.UTC(t.getFullYear(), t.getMonth(), t.getDate())) / 86400000);
+  const wd = '日月火水木金土'[new Date(p[0], p[1] - 1, p[2]).getDay()];
+  const md = p[1] + '/' + p[2] + '（' + wd + '）';
+  if (days < 0) return { days, label: '⚠ 納品希望日を' + (-days) + '日過ぎています ' + md, level: 'over' };
+  if (days === 0) return { days, label: '🔥 今日が納品希望日 ' + md, level: 'today' };
+  if (days === 1) return { days, label: '⏰ 明日が納品希望日 ' + md, level: 'soon' };
+  return { days, label: '納品希望 ' + md + '・あと' + days + '日', level: days <= 3 ? 'near' : 'later' };
+}
+function dueBadgeHtml(dateStr) {
+  const d = dueInfo(dateStr);
+  const st = { over: 'background:#c0392b;color:#fff', today: 'background:#c0392b;color:#fff', soon: 'background:#d98a00;color:#fff', near: 'background:rgba(217,138,0,.18);color:#d98a00;border:1px solid #d98a00', later: 'background:rgba(127,127,127,.14);color:inherit;border:1px solid rgba(127,127,127,.4)', none: 'background:rgba(127,127,127,.14);color:inherit;border:1px dashed rgba(127,127,127,.6)' }[d.level];
+  return '<span data-due="' + d.level + '" style="display:inline-block;font-size:12px;font-weight:800;border-radius:6px;padding:2px 8px;max-width:100%;overflow-wrap:anywhere;' + st + '">' + d.label + '</span>';
+}
+function dueEsc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 let orgInfo={name:'館山ジビエセンター',address:'千葉県館山市西長田1163-5',phone:'',email:''};
 let custFiltered=[];
 let orderedCustomerIds=new Set();
@@ -2671,6 +3170,7 @@ function buildPortalMsg(c,channel){
       '在庫のない商品は予約もできます。','',
       '▼ご注文ページ',ORDER_URL,'　ログインID：'+id,'　仮パスワード：'+pw,
       '　※はじめのログインで、ご自身のパスワードへの変更をお願いします。','',
+      '▼ご注文のしかた（5つの手順）',GUIDE_URL,'',
       '▼ジビエ料理ギャラリー（お店のみなさんの料理を、獲れた個体の情報つきで紹介しています）',GALLERY_URL,
       '　貴店の料理も、ご注文ページの「🍽 料理」から写真を載せていただけます（掲載はご了承いただいた場合のみ）。','',
       'お電話・SNSでのご注文も、これまでどおり承ります。',
@@ -2683,6 +3183,7 @@ function buildPortalMsg(c,channel){
       '在庫の無い商品は予約もできます。','',
       '【ご注文ページ】'+ORDER_URL,'【ログインID】'+id,'【仮パスワード】'+pw,
       '　※はじめのログインで、ご自身のパスワードへの変更をお願いします。','',
+      '【ご注文のしかた】'+GUIDE_URL,'',
       '【ジビエ料理ギャラリー】'+GALLERY_URL,
       '　お店のみなさんの料理を紹介しています。貴店の料理もご注文ページの「🍽 料理」から掲載できます（ご了承いただいた場合のみ）。','',
       '※このご案内は大切に保管してください。','※お電話・SNSでのご注文もこれまでどおり承ります。','',orgFooter()].join('\n');
@@ -2710,6 +3211,7 @@ function buildPortalMsg(c,channel){
     '在庫のある部位をご覧いただきながら、24時間いつでもご注文いただけます。',
     '在庫の無い商品に関しては予約もできますのでご利用ください。','',
     '■ ご注文ページ','　'+ORDER_URL,'','■ ログイン情報','　ログインID：'+id,'　仮パスワード：'+pw,'',
+    '■ ご注文のしかた（画面の言葉どおりの手順・印刷もできます）','　'+GUIDE_URL,'',
     '■ ご注文の流れ',
     '　1. 上のページを開く\n　2. ログインIDと仮パスワードを入れる\n　3. ご自身のパスワードを設定する\n　4. ご希望の部位と数量を選んで注文する',
     '','はじめのログインで、ご自身のパスワードへの変更をお願いします（以後はそのパスワードでログインいただけます）。','',
@@ -2985,7 +3487,8 @@ async function custNextCode(){
 async function openAddCustomer(){
   document.getElementById('custModalTitle').textContent='顧客追加';
   document.getElementById('custEditId').value='';
-  ['cfName','cfKana','cfPhone','cfAddress','cfBuilding','cfContact','cfEmail','cfCompany1','cfCompany2','cfReqCode','cfReqPhone','cfDefaultItem','cfLoginId','cfAliases'].forEach(id=>document.getElementById(id).value='');
+  ['cfName','cfKana','cfPhone','cfAddress','cfBuilding','cfContact','cfEmail','cfCompany1','cfCompany2','cfReqCode','cfReqPhone','cfDefaultItem','cfLoginId','cfAliases','cfMailName','cfMailAddress'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('cfMailHonorific').value='御中';
   document.querySelectorAll('.cf-carrier').forEach(cb=>cb.checked=false);
   document.getElementById('cfHonorific').value='様';
   document.getElementById('cfTimeZone').value='0000';
@@ -3018,6 +3521,9 @@ function openEditCustomer(id){
   document.getElementById('cfHonorific').value=c.honorific||'様';
   document.getElementById('cfRank').value=c.price_rank||'standard';
   document.getElementById('cfBillingMethod').value=c.billing_method||'';
+  document.getElementById('cfMailName').value=c.mail_name||'';
+  document.getElementById('cfMailHonorific').value=c.mail_honorific||'御中';
+  document.getElementById('cfMailAddress').value=c.mail_address||'';
   document.getElementById('cfActive').value=c.is_active===false?'false':'true';
   document.getElementById('cfDefaultItem').value=c.default_item||'';
   document.getElementById('cfTimeZone').value=c.default_time_zone||'0000';
@@ -3066,6 +3572,7 @@ function renderPortalCard(c){
   }
   document.getElementById('cfPwDetail').textContent=parts.join('　・　');
   document.getElementById('cfUnlockBtn').style.display=(st&&st.locked)?'':'none';
+  renderPortalSteps(c);
 }
 async function copyLoginId(){
   const v=document.getElementById('cfLoginId').value||document.getElementById('cfCode').value||'';
@@ -3074,6 +3581,90 @@ async function copyLoginId(){
     const ta=document.createElement('textarea');ta.value=v;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();
   }
   alert('ログインIDをコピーしました');
+}
+
+/* ══ お客さんへの案内の3手順（2026-12-03） ══
+   ① 案内文を作る（仮パスワードを発行して、注文ページ・ID・パスワード・「注文のしかた」入りの文面をコピー）
+   ② 送ったら押す（いつ・何で送ったかを app_settings の portal_invites に残す。送ったつもりで送っていない／二重に送るを防ぐ）
+   ③ お客さんがログインしたか（注文サイトの最終ログインから自動。押すものは無い）
+   保存に失敗したら必ず画面に出す（サイレント失敗を作らない）。 */
+let portalInvites={}, portalInvitesErr='';
+async function loadPortalInvites(){
+  try{
+    const r=await sb('GET','app_settings','','?key=eq.portal_invites&select=value');
+    portalInvites=(r&&r[0]&&r[0].value&&r[0].value.list)||{}; portalInvitesErr='';
+  }catch(e){ portalInvitesErr='送った記録を読み込めませんでした（'+e.message+'）'; }
+}
+async function savePortalInvite(customerId,rec){
+  // 他の端末の記録を消さないよう、保存の直前に読み直して1件だけ差し替える
+  const r=await sb('GET','app_settings','','?key=eq.portal_invites&select=value');
+  const list=Object.assign({},(r&&r[0]&&r[0].value&&r[0].value.list)||{});
+  list[customerId]=rec;
+  const val={list,updated_at:new Date().toISOString()};
+  if(r&&r.length){
+    const u=await sb('PATCH','app_settings',{value:val},'?key=eq.portal_invites');
+    if(!Array.isArray(u)||!u.length) throw new Error('保存が反映されませんでした');
+  } else {
+    await sb('POST','app_settings',{key:'portal_invites',value:val});
+  }
+  portalInvites=list;
+}
+const PST_VIA={line:'LINE',mail:'メール',card:'郵送・手渡し',phone:'電話'};
+function pstDate(v){ return v?fmtDT(v):''; }
+function renderPortalSteps(c){
+  const box=document.getElementById('cfSteps'); if(!box) return;
+  const saved=!!(c&&c.id);
+  const st=saved?portalStatusById[c.id]:null;
+  const inv=saved?portalInvites[c.id]:null;
+  const issuedAt=st&&st.temp_issued_at;
+  // 送った記録が、いまの仮パスワードより前なら「送り直しが必要」
+  const sentOk=inv&&inv.sent_at&&(!issuedAt||new Date(inv.sent_at)>=new Date(issuedAt));
+  const loggedIn=st&&st.last_login_at;
+  const row=(no,done,title,status,body)=>`<div class="pst-row${done?' done':''}"><div class="pst-hd"><span class="pst-no">${done?'✓':no}</span>${title}<span class="pst-st">${status}</span></div>${body||''}</div>`;
+  if(!saved){ box.innerHTML='<div class="pst-help">先に「保存」を押してお客様を登録すると、ここから案内を送れます。</div>'; return; }
+  const noKey=!staffKeyGet();
+  box.innerHTML=
+    row(1,!!issuedAt,'案内文を作る',issuedAt?'発行 '+pstDate(issuedAt):(noKey?'スタッフキーを入れると状態が出ます':'まだ'),
+      `<div class="pst-btns">
+        <button type="button" class="btn btn-gold btn-sm" onclick="custStepCopy('line')">LINE用にコピー</button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="custStepCopy('mail')">メール用にコピー</button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="custStepCopy('card')">郵送・同梱用にコピー</button>
+      </div><div class="pst-help">押すと新しい仮パスワードを発行し、注文ページ・ログインID・仮パスワード・「注文のしかた」のURLが入った文面をコピーします（前の仮パスワードは使えなくなります）。</div>`)+
+    row(2,!!sentOk,'お客さんに送ったら押す',
+      sentOk?`${pstDate(inv.sent_at)} ${esc(PST_VIA[inv.via]||inv.via||'')}で送付`:(inv&&inv.sent_at?'前回 '+pstDate(inv.sent_at)+' に送付（その後パスワードを発行し直したので、送り直し）':'まだ'),
+      `<div class="pst-btns">
+        <button type="button" class="btn btn-outline btn-sm" onclick="custStepSent('line')">LINEで送った</button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="custStepSent('mail')">メールで送った</button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="custStepSent('card')">郵送・手渡しした</button>
+      </div>${portalInvitesErr?`<div class="pst-help" style="color:var(--red)">⚠ ${esc(portalInvitesErr)}</div>`:''}`)+
+    row(3,!!loggedIn,'お客さんがログインしたか',loggedIn?'最終ログイン '+pstDate(loggedIn):(noKey?'スタッフキーを入れると状態が出ます':'まだ'),
+      `<div class="pst-help">${loggedIn?'ログインできています。':'送ってから2〜3日たってもログインが無ければ、電話で「届いていますか」と声をかけてください。'}
+        お客さん向けの手順は <a href="${GUIDE_URL}" target="_blank" rel="noopener">📄 注文のしかた</a>（印刷するとA4 1枚）。</div>`);
+}
+async function custStepCopy(ch){
+  const id=document.getElementById('custEditId').value;
+  if(!id){ alert('先に「保存」を押してから案内文を作ってください'); return; }
+  const c=allCustomers.find(x=>x.id===id); if(!c) return;
+  if(!confirm(portalAddressee(c)+' あての案内文を作ります。\n新しい仮パスワードを発行するので、前の仮パスワードは使えなくなります。\n\n続けますか？')) return;
+  if(!await portalIssueCredentials([c])) return;
+  let ok=false;
+  try{
+    const text=buildPortalMsg(c,ch);
+    try{ await navigator.clipboard.writeText(text); ok=true; }
+    catch(e){ const ta=document.createElement('textarea'); ta.value=text; document.body.appendChild(ta); ta.select(); ok=document.execCommand('copy'); ta.remove(); }
+  } finally { wipeIssuedSecrets(false); }
+  await refreshPortalStatuses();
+  renderPortalCard(c); renderCustomers();
+  alert(ok?'案内文をコピーしました。\n'+(ch==='line'?'LINE':ch==='mail'?'メール':'文書')+'に貼り付けて送り、送ったら ②「送った」を押してください。'
+         :'コピーできませんでした。もう一度押してください（仮パスワードは発行済みです）。');
+}
+async function custStepSent(via){
+  const id=document.getElementById('custEditId').value; if(!id) return;
+  const c=allCustomers.find(x=>x.id===id); if(!c) return;
+  const rec={sent_at:new Date().toISOString(),via};
+  try{ await savePortalInvite(id,rec); portalInvitesErr=''; }
+  catch(e){ portalInvitesErr='送った記録を保存できませんでした（'+e.message+'）。もう一度押してください'; renderPortalSteps(c); alert('⚠ '+portalInvitesErr); return; }
+  renderPortalSteps(c);
 }
 
 /* 1件だけ仮パスワードを発行しなおす（発行完了モーダルで表示。alertで6桁は出さない） */
@@ -3128,6 +3719,7 @@ function pwiText(kind){
   if(kind==='line'){
     return [p.name+p.honorific,'','▼ご注文ページ',p.url,'　ログインID：'+p.loginId,'　仮パスワード：'+p.pw,
       '　※はじめのログインで、ご自身のパスワードへの変更をお願いします。','',
+      '▼ご注文のしかた（5つの手順）',GUIDE_URL,'',
       '▼ジビエ料理ギャラリー（お店の料理を紹介しています）',GALLERY_URL].join('\n');
   }
   return [p.name+p.honorific+' 注文サイトのご案内','',
@@ -3194,12 +3786,20 @@ async function saveCustomer(){
     default_carriers:Array.from(document.querySelectorAll('.cf-carrier:checked')).map(cb=>cb.value)
   };
   if(!data.name){alert('名前を入力してください');return}
+  // 請求書の郵送先（DBに列があるときだけ送る。列を足す前の本番で保存が失敗しないように）
+  const mailVals={mail_name:document.getElementById('cfMailName').value.trim()||null,
+    mail_honorific:document.getElementById('cfMailHonorific').value||null,
+    mail_address:document.getElementById('cfMailAddress').value.trim()||null};
+  if(custHasMailColumns()) Object.assign(data,mailVals);
+  else if(mailVals.mail_name||mailVals.mail_address){alert('「請求書の郵送先」を保存する欄が、まだデータベースにありません（管理者に連絡してください）。\nほかの項目は保存します。');}
+  if(!data.mail_name&&!data.mail_address&&'mail_honorific' in data) data.mail_honorific=null;
   try{
     if(id){await sb('PATCH','customers',data,`?id=eq.${id}`)}
     else{await sb('POST','customers',[data])}
     closeModal('custModal');
     await loadCustomers();
     populateCustomerDropdowns();
+    if(document.getElementById('mailLabelModal')?.classList.contains('show')) mailLabelRender();
     // 月まとめ発行の「住所未登録」から開いたときは、集計をやり直して注意を消す
     if(typeof invBatchGroups!=='undefined'&&invBatchGroups.length) invBatchSearch();
   }catch(e){alert('保存エラー: '+e.message)}
@@ -3528,7 +4128,33 @@ async function submitManualOrder(){
 
 // ── 請求書作成 v2（Misoca相当：明細スナップショット・税区分・下書き・入金管理） ──
 let invoiceSettings={issuer_name:'',issuer_sub:'',postal:'',address:'',tel:'',email:'',reg_number:'',bank:'',seal_data_url:''};
-function newInvLine(){return {name:'',qty:'',unit:'kg',price:'',tax:8};}
+/* 内容: meat＝お肉（納品記録から） / other＝お肉以外（自由入力。消費税10%・「1式」から始める）
+   部門: gibier＝館山ジビエセンター / alco＝合同会社アルコ本体。振込先と発行元の表記が変わり、会計の部門（documents.department）に入る */
+let invKind='meat', invDept='gibier';
+function newInvLine(){return invKind==='other'?{name:'',qty:1,unit:'式',price:'',tax:10}:{name:'',qty:'',unit:'kg',price:'',tax:8};}
+const invBankKey=()=>invDept==='alco'?'bank_alco':'bank';
+function invApplyKindUI(){
+  const box=document.getElementById('invKindTabs'); if(!box) return;
+  box.innerHTML=[['meat','🥩 お肉（納品記録から）'],['other','📝 お肉以外（自由に入力）']].map(([k,l])=>`<button type="button" class="btn btn-sm ${k===invKind?'btn-gold':'btn-outline'}" data-kind="${k}" onclick="invSetKind('${k}')">${l}</button>`).join('');
+  const other=invKind==='other';
+  document.getElementById('invDeptBox').style.display=other?'inline-flex':'none';
+  document.getElementById('invDept').value=invDept;
+  document.getElementById('invPullBox').style.display=other?'none':'';
+  document.getElementById('invKindHint').textContent=other?'解体体験・講師料・委託・物販など。宛名は台帳に無い相手でもそのまま入力できます。消費税は10%から始まります（食べ物は8%に変えてください）。':'';
+  document.getElementById('invLinesHint').textContent=other?'品名・数量・単位・単価を自由に入力。よく使うものは「📋 品目メニュー」に載せると、次から選べます':'肉・食品は軽減税率8%、送料・加工賃などは10%（品名に「送料」などと入れると自動で10%・個）';
+  document.getElementById('invBankLabel').textContent=`振込先・${invDept==='alco'?'合同会社アルコ（本体）':'館山ジビエセンター'}の口座（変更があればここを編集）`;
+  document.getElementById('invBank').value=invoiceSettings[invBankKey()]||'';
+}
+function invSetKind(k){
+  if(k===invKind) return;
+  if(k==='other'&&invLinkedOrderIds.length&&!confirm('納品記録から入れた明細があります。お肉以外の書類に切り替えると、この明細を空にします。よいですか？')) return;
+  if(k==='other'&&invLinkedOrderIds.length){ invLinkedOrderIds=[]; invLinkedItemIds=[]; invLines=[]; invUpdateLinkedNote(); }
+  invKind=k; if(k==='meat') invDept='gibier';
+  // 入力済みの行は変えず、まだ何も書いていない行だけ、その内容の初期値にする
+  invLines=invLines.filter(l=>(l.name||'').trim()||invLineAmount(l)); if(!invLines.length) invLines=[newInvLine()];
+  invApplyKindUI(); renderInvLines(); invSchedulePreview();
+}
+function invSetDept(d){ invDept=d==='alco'?'alco':'gibier'; invApplyKindUI(); invSchedulePreview(); }
 let invLines=[newInvLine()];
 let invSealBuffer=null;    // 未保存の社判(base64) を一時保持
 let invEditingId=null;     // 下書き編集中の documents.id
@@ -3552,7 +4178,7 @@ function renderInvoiceSettings(){
       `TEL: ${esc(s.tel||'')}　${esc(s.email||'')}<br>`+
       `登録番号: ${esc(s.reg_number||'')}`;
   }
-  const bank=document.getElementById('invBank'); if(bank&&document.activeElement!==bank) bank.value=s.bank||'';
+  const bank=document.getElementById('invBank'); if(bank&&document.activeElement!==bank) bank.value=s[invBankKey()]||'';
   const img=document.getElementById('invSealPreview'), rm=document.getElementById('invSealRemove');
   const seal=invSealBuffer||s.seal_data_url||'';
   if(img){ if(seal){img.src=seal;img.style.display='';} else {img.removeAttribute('src');img.style.display='none';} }
@@ -3568,10 +4194,13 @@ function onInvSealFile(input){
 }
 function removeInvSeal(){ invSealBuffer=''; invoiceSettings.seal_data_url=''; renderInvoiceSettings(); }
 async function saveInvoiceSettings(){
-  const s=Object.assign({},invoiceSettings);
-  s.bank=document.getElementById('invBank').value;
-  if(invSealBuffer!==null) s.seal_data_url=invSealBuffer;
+  const key=invBankKey(), bank=document.getElementById('invBank').value;
   try{
+    // 別の端末で変えた内容を消さないよう、いまの設定を読み直してから、変えた所だけを上書きする
+    const now=await sb('GET','app_settings','',`?key=eq.invoice&select=value`);
+    const s=Object.assign({},invoiceSettings,(now&&now[0]&&now[0].value)||{});
+    s[key]=bank;
+    if(invSealBuffer!==null) s.seal_data_url=invSealBuffer;
     await sb('PATCH','app_settings',{value:s},`?key=eq.invoice`);
     invoiceSettings=s; invSealBuffer=null;
     renderInvoiceSettings();
@@ -3585,9 +4214,12 @@ function populateInvCustomerDatalist(){
   dl.innerHTML=allCustomers.filter(c=>c.is_active!==false).map(c=>
     `<option value="${esc(c.code)} ${esc(c.name)}">${esc(custReadingLabel(c))} / ${esc(c.phone||'')}</option>`).join('');
 }
+const INV_RANK_LABEL={standard:'標準',local:'地元',startmember:'スタートメンバー',premium:'プレミアム',wholesale:'卸'};
 function onInvCustomerInput(){
   const v=(document.getElementById('invCustomerInput').value||'').trim();
-  if(!v){document.getElementById('invCustomerId').value='';return;}
+  const hint=document.getElementById('invCustomerHint');
+  const setHint=(t,ok)=>{ if(hint){ hint.textContent=t; hint.classList.toggle('ok',!!ok); } };
+  if(!v){document.getElementById('invCustomerId').value='';setHint('');invPullAuto('');invSchedulePreview();return;}
   const c=allCustomers.find(x=>`${x.code} ${x.name}`===v)
     || allCustomers.filter(x=>x.is_active!==false).find(x=>custMatches(x,v));
   if(c){
@@ -3595,53 +4227,187 @@ function onInvCustomerInput(){
     document.getElementById('invName').value=c.name||'';
     document.getElementById('invAddress').value=[c.address||'',c.building||''].filter(Boolean).join(' ');
     document.getElementById('invHonorific').value=c.honorific||'御中';
+    // 台帳のどのお客さんにつながったかを、その場で見せる（宛名・敬称・住所を入れたことも）
+    setHint(`✓ 顧客台帳: ${c.code||''} ${c.name||''}（価格ランク: ${INV_RANK_LABEL[c.price_rank]||c.price_rank||'標準'}）。宛名・敬称・住所を入れました`+(c.address?'':'（住所は台帳に未登録）'),true);
+    invPullAuto(c.id);
   }else{
     document.getElementById('invCustomerId').value='';
+    setHint('台帳に無い宛名として作ります（この場合、納品記録からの取り込みはできません）');
+    invPullAuto('');
   }
+  invSchedulePreview();
 }
 
-// 品目datalist（価格マスタから。顧客の価格パターンで単価を初期入力）
+/* 品目メニュー（2026-12-02 沖「解体体験とかでも請求書を出したいからメニューに載せたい」「イレギュラーも作れるように」）
+   肉の価格マスタに無い品目（解体体験・加工品・損害の請求など）を app_settings の invoice_menu に置き、
+   品名の候補に価格マスタより先に出す。選ぶと単位・単価・税率が入る（単価が空の品目は単価を入れない＝毎回打つ）。
+   税率は品目ごとに持つ（体験・サービスは10%、食品は8%軽、損害賠償など消費税の対象外は「対象外」）。 */
+const INV_MENU_DEFAULT=[
+  {name:'解体体験',unit:'人',price:'',tax:10},
+  {name:'味付け肉（みそ）',unit:'パック',price:'',tax:8},
+  {name:'味付け肉（塩ニンニク）',unit:'パック',price:'',tax:8},
+  {name:'味付け肉（うま辛）',unit:'パック',price:'',tax:8},
+  {name:'つくね串',unit:'パック',price:'',tax:8},
+  {name:'ミニバーグ',unit:'パック',price:'',tax:8},
+  {name:'山さんが',unit:'パック',price:'',tax:8},
+];
+let invMenu=INV_MENU_DEFAULT.map(x=>Object.assign({},x)), invMenuFromDb=false;
+async function loadInvMenu(){
+  try{
+    const rows=await sb('GET','app_settings','',`?key=eq.invoice_menu&select=value`);
+    if(rows.length&&rows[0].value&&Array.isArray(rows[0].value.items)){ invMenu=rows[0].value.items; invMenuFromDb=true; }
+  }catch(e){ console.error('品目メニューの読込エラー',e); const m=document.getElementById('invMenuMsg'); if(m) m.textContent='⚠ 品目メニューを読めませんでした（既定の品目を出しています）: '+e.message; }
+  populateInvItemDatalist();
+}
+function invMenuToggle(){ const b=document.getElementById('invMenuBox'); if(!b) return; const on=b.style.display==='none'; b.style.display=on?'':'none'; if(on) invMenuRender(); }
+function invMenuRender(){
+  const box=document.getElementById('invMenuRows'); if(!box) return;
+  box.innerHTML=invMenu.map((m,i)=>`<div class="inv-menu-row" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px">
+    <input type="text" value="${escAttr(m.name||'')}" placeholder="品名（例: 解体体験）" style="flex:2;min-width:160px" oninput="invMenu[${i}].name=this.value" aria-label="品目${i+1}の品名">
+    <input type="text" list="invUnitList" value="${escAttr(m.unit||'')}" placeholder="単位" style="width:70px" oninput="invMenu[${i}].unit=this.value" aria-label="品目${i+1}の単位">
+    <input type="number" min="0" step="1" value="${escAttr(m.price==null?'':m.price)}" placeholder="単価（空なら毎回入力）" style="width:150px" oninput="invMenu[${i}].price=this.value" aria-label="品目${i+1}の単価">
+    <select onchange="invMenu[${i}].tax=parseInt(this.value)" aria-label="品目${i+1}の税率"><option value="8"${m.tax===8?' selected':''}>8%軽</option><option value="10"${m.tax===10?' selected':''}>10%</option><option value="0"${m.tax===0?' selected':''}>対象外</option></select>
+    <button class="btn btn-outline btn-sm" onclick="invMenu.splice(${i},1);invMenuRender()" aria-label="品目${i+1}を削除">×</button></div>`).join('')
+    || '<div style="font-size:.8rem;color:var(--text2)">品目はありません。</div>';
+  const m=document.getElementById('invMenuMsg'); if(m && !m.textContent.startsWith('⚠')) m.textContent=invMenuFromDb?'保存済みのメニュー':'既定のメニュー（未保存）';
+}
+function invMenuAdd(){ invMenu.push({name:'',unit:'個',price:'',tax:10}); invMenuRender(); const rows=document.querySelectorAll('#invMenuRows .inv-menu-row input[type=text]'); const last=document.querySelectorAll('#invMenuRows .inv-menu-row'); if(last.length) last[last.length-1].querySelector('input').focus(); }
+async function invMenuSave(){
+  const msg=document.getElementById('invMenuMsg');
+  const items=invMenu.map(m=>({name:String(m.name||'').trim(),unit:String(m.unit||'').trim(),price:(m.price===''||m.price==null)?'':Number(m.price),tax:[0,8,10].includes(m.tax)?m.tax:8})).filter(m=>m.name);
+  const dup=items.map(m=>m.name).filter((n,i,a)=>a.indexOf(n)!==i);
+  if(dup.length){ msg.textContent='⚠ 同じ品名が2つあります: '+[...new Set(dup)].join('、'); return; }
+  try{
+    const val={items,updated_at:new Date().toISOString().slice(0,10)};
+    const r=await sb('PATCH','app_settings',{value:val},`?key=eq.invoice_menu`);
+    if(!Array.isArray(r)||!r.length) await sb('POST','app_settings',{key:'invoice_menu',value:val});
+    invMenu=items; invMenuFromDb=true; populateInvItemDatalist(); invMenuRender();
+    msg.textContent='✅ 保存しました（品名の候補に出ます）';
+  }catch(e){ msg.textContent='⚠ 保存に失敗: '+e.message; }
+}
+
+// 品目datalist（品目メニュー＋価格マスタ。価格マスタは顧客の価格パターンで単価を初期入力）
+let invMenuMap={};
 function populateInvItemDatalist(){
   const dl=document.getElementById('invItemList');
   if(!dl) return;
-  invItemMap={};
-  dl.innerHTML=allPriceMaster.map(p=>{
+  invItemMap={}; invMenuMap={};
+  const menuOpts=invMenu.filter(m=>m&&m.name).map(m=>{ invMenuMap[m.name]=m; return `<option value="${escAttr(m.name)}">`; }).join('');
+  dl.innerHTML=menuOpts+allPriceMaster.map(p=>{
     const label=`${p.species||''} ${p.part_name||''}${p.grade&&p.grade!=='並'?'（'+p.grade+'）':''}`.trim();
     invItemMap[label]=p;
     return `<option value="${escAttr(label)}">`;
   }).join('');
 }
 function invLineNameInput(i,el){
-  invLines[i].name=el.value;
+  const l=invLines[i];
+  l.name=el.value;
+  const mm=invMenuMap[(el.value||'').trim()];
+  if(mm){
+    if(mm.unit) l.unit=mm.unit;
+    l.tax=[0,8,10].includes(mm.tax)?mm.tax:8; l._taxTouched=true; l._autoTax=false;
+    if(mm.price!==''&&mm.price!=null&&(l.price===''||l.price==null)) l.price=mm.price;
+    renderInvLines(); invFocusLine(i,'qty'); return;
+  }
   const p=invItemMap[(el.value||'').trim()];
-  if(p && (invLines[i].price===''||invLines[i].price==null)){
+  if(p && (l.price===''||l.price==null)){
     const cust=allCustomers.find(c=>c.id===document.getElementById('invCustomerId').value);
     const rank=cust?.price_rank||'standard';
     const price=p['price_'+rank]??p.price_standard;
-    if(price!=null){ invLines[i].price=price; invLines[i].unit='kg'; invLines[i].tax=8; renderInvLines(); }
+    if(price!=null){ l.price=price; l.unit='kg'; l.tax=8; renderInvLines(); invFocusLine(i,'qty'); return; }
   }
+  // 送料・加工賃などは10%・個（自分で税率を選び直した行は変えない）
+  if(!l._taxTouched){
+    const hit=INV_TAX10_RE.test(l.name||'');
+    let changed=false;
+    if(hit && l.tax===8){ l.tax=10; l._autoTax=true; changed=true; if(!l._unitTouched && (l.unit==='kg'||!l.unit)) l.unit='個'; }
+    else if(!hit && l._autoTax && l.tax===10){ l.tax=8; l._autoTax=false; changed=true; if(!l._unitTouched && l.unit==='個') l.unit='kg'; }
+    if(changed){
+      const row=el.closest('.inv-line');
+      if(row){ const t=row.querySelector('[data-f=tax]'), u=row.querySelector('[data-f=unit]'); if(t) t.value=String(l.tax); if(u) u.value=l.unit; row.classList.toggle('tax10',l.tax===10); }
+    }
+  }
+  invRecalc();
 }
 
+/* 明細の行（2026-10-30 使いやすさ見直し）
+   - 行ごとに ↑↓（並べ替え）・⧉（複製）・×（削除）。マネーフォワードの品目の並べ替え・Misocaの行の挿入/移動にならう
+   - Enter で 品名→数量→単価→次の行の品名（最後の行なら行を足す）。表計算ソフトと同じ感覚で続けて打てる
+   - 品名に「送料」「加工賃」などが入ったら税率10%・単位「個」に自動で変える（自分で選び直した行は変えない）
+     以前は「送料（クール120）」も 8%・kg のまま入り、税率を間違えやすかった
+   - 単価が空で金額0円の行は赤枠にし、下に件数を出す（黙って0円の明細にしない） */
+const INV_TAX10_RE=/送料|運賃|配送|配達|手数料|加工賃|加工料|梱包|箱代|保冷|クール便/;
+function invLineNeedsPrice(l){ return (l.name||'').trim()!=='' && (parseFloat(l.qty)||0)>0 && (l.price===''||l.price==null); }
 function renderInvLines(){
   const box=document.getElementById('invLinesBox');
   if(!box) return;
-  box.innerHTML=invLines.map((l,i)=>`<div style="display:grid;grid-template-columns:1fr 64px 56px 88px 78px 88px 26px;gap:6px;margin-bottom:6px;align-items:center">
-    <input type="text" list="invItemList" placeholder="品名（例: イノシシ ロース）" value="${escAttr(l.name)}" oninput="invLineNameInput(${i},this)">
-    <input type="number" min="0" step="0.01" placeholder="数量" value="${escAttr(l.qty)}" style="text-align:right;padding:8px 6px" oninput="invLines[${i}].qty=this.value;invRecalc()">
-    <input type="text" placeholder="単位" value="${escAttr(l.unit)}" style="text-align:center;padding:8px 4px" oninput="invLines[${i}].unit=this.value">
-    <input type="number" min="0" step="0.01" placeholder="単価" value="${escAttr(l.price)}" style="text-align:right;padding:8px 6px" oninput="invLines[${i}].price=this.value;invRecalc()">
-    <select style="padding:8px 2px;font-size:.8rem" onchange="invLines[${i}].tax=parseInt(this.value);invRecalc()">
+  const n=invLines.length;
+  box.innerHTML=invLines.map((l,i)=>`<div class="inv-line${invLineNeedsPrice(l)?' warn':''}${l.tax===10?' tax10':''}" data-i="${i}">
+    <input data-f="name" type="text" list="invItemList" placeholder="品名（例: イノシシ ロース／送料（クール120））" aria-label="${i+1}行目の品名" value="${escAttr(l.name)}" oninput="invLineNameInput(${i},this)" onpaste="invLinePaste(event,${i})" onkeydown="invLineKey(event,${i},'name')">
+    <input data-f="qty" type="number" min="0" step="0.01" placeholder="数量" aria-label="${i+1}行目の数量" value="${escAttr(l.qty)}" oninput="invLines[${i}].qty=this.value;invRecalc()" onkeydown="invLineKey(event,${i},'qty')">
+    <input data-f="unit" type="text" list="invUnitList" placeholder="単位" aria-label="${i+1}行目の単位" value="${escAttr(l.unit)}" oninput="invLines[${i}].unit=this.value;invLines[${i}]._unitTouched=true;invSchedulePreview()" onkeydown="invLineKey(event,${i},'unit')">
+    <input data-f="price" type="number" min="0" step="0.01" placeholder="単価" aria-label="${i+1}行目の単価" value="${escAttr(l.price)}" oninput="invLines[${i}].price=this.value;invRecalc()" onkeydown="invLineKey(event,${i},'price')">
+    <select data-f="tax" aria-label="${i+1}行目の税率" onchange="invLines[${i}].tax=parseInt(this.value);invLines[${i}]._taxTouched=true;invLines[${i}]._autoTax=false;invRecalc()">
       <option value="8"${l.tax===8?' selected':''}>8%軽</option>
       <option value="10"${l.tax===10?' selected':''}>10%</option>
       <option value="0"${l.tax===0?' selected':''}>対象外</option>
     </select>
-    <span id="invAmt${i}" style="text-align:right;font-size:.85rem;white-space:nowrap">¥0</span>
-    <button class="btn btn-sm" style="color:var(--red);padding:2px 4px" onclick="invRemoveLine(${i})" title="削除">×</button>
+    <span data-f="amt" id="invAmt${i}">¥0</span>
+    <div class="inv-line-ops" data-f="ops">
+      <button type="button" data-act="up" title="上へ" aria-label="${i+1}行目を上へ" onclick="invMoveLine(${i},-1)"${i===0?' disabled':''}>↑</button>
+      <button type="button" data-act="down" title="下へ" aria-label="${i+1}行目を下へ" onclick="invMoveLine(${i},1)"${i===n-1?' disabled':''}>↓</button>
+      <button type="button" data-act="dup" title="この行を複製（すぐ下に入ります）" aria-label="${i+1}行目を複製" onclick="invDupLine(${i})">⧉</button>
+      <button type="button" data-act="del" class="del" title="削除" aria-label="${i+1}行目を削除" onclick="invRemoveLine(${i})">×</button>
+    </div>
   </div>`).join('');
   invRecalc();
 }
-function invAddLine(){ invLines.push(newInvLine()); renderInvLines(); }
+function invFocusLine(i,f){ const el=document.querySelector(`#invLinesBox .inv-line[data-i="${i}"] [data-f="${f||'name'}"]`); if(el){ el.focus(); if(el.select) try{el.select();}catch(e){} } }
+function invAddLine(focus){ invLines.push(newInvLine()); renderInvLines(); if(focus) invFocusLine(invLines.length-1,'name'); }
 function invRemoveLine(i){ invLines.splice(i,1); if(!invLines.length) invLines.push(newInvLine()); renderInvLines(); }
+function invMoveLine(i,d){
+  const j=i+d; if(j<0||j>=invLines.length) return;
+  const t=invLines[i]; invLines[i]=invLines[j]; invLines[j]=t;
+  renderInvLines();
+  const b=document.querySelector(`#invLinesBox .inv-line[data-i="${j}"] [data-act="${d<0?'up':'down'}"]`); if(b&&!b.disabled) b.focus();
+}
+function invDupLine(i){ invLines.splice(i+1,0,Object.assign({},invLines[i])); renderInvLines(); invFocusLine(i+1,'qty'); }
+// Enter: 品名→数量→単価→次の行の品名（最後の行なら行を足す）
+function invLineKey(e,i,f){
+  if(e.key!=='Enter'||e.isComposing||e.keyCode===229) return;
+  e.preventDefault();
+  if(f==='name'){ invFocusLine(i,'qty'); return; }
+  if(f==='qty'){ invFocusLine(i,'price'); return; }
+  if(i===invLines.length-1) invAddLine(false);
+  invFocusLine(i+1,'name');
+}
+// 表計算ソフトから「品名・数量・単位・単価（・税率）」の列を貼り付けると、行ごとに明細にする（Misocaの明細一括挿入にならう）
+function invParseNum(v){
+  const s=String(v==null?'':v).replace(/[０-９．，]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/[¥￥,\s円]/g,'');
+  if(s==='') return '';
+  const n=parseFloat(s); return isFinite(n)?n:'';
+}
+function invParsePastedRows(text){
+  const rows=String(text||'').replace(/\r/g,'').split('\n').map(r=>r.split('\t')).filter(c=>c.some(x=>String(x).trim()!==''));
+  return rows.map(c=>{
+    const name=String(c[0]||'').trim();
+    const taxRaw=String(c[4]||'').trim();
+    const tax=/10/.test(taxRaw)?10:/対象外|非課税|^0/.test(taxRaw)?0:/8/.test(taxRaw)?8:(INV_TAX10_RE.test(name)?10:8);
+    return {name,qty:invParseNum(c[1]),unit:String(c[2]||'').trim()||(INV_TAX10_RE.test(name)?'個':'kg'),price:invParseNum(c[3]),tax,_taxTouched:!!taxRaw};
+  });
+}
+function invLinePaste(e,i){
+  const text=(e.clipboardData||window.clipboardData)?.getData('text')||'';
+  if(!/\t|\n./.test(text.replace(/\n+$/,''))) return; // 1つの値だけなら普通に貼り付け
+  e.preventDefault();
+  const rows=invParsePastedRows(text);
+  if(!rows.length) return;
+  const cur=invLines[i];
+  const replaceCur=!(cur.name||'').trim() && !(parseFloat(cur.qty)>0) && (cur.price===''||cur.price==null);
+  invLines.splice(i+(replaceCur?0:1),replaceCur?1:0,...rows);
+  renderInvLines();
+  const m=document.getElementById('invPasteMsg'); if(m){ m.textContent=`✓ ${rows.length}行を貼り付けました`; setTimeout(()=>{ if(m.textContent.startsWith('✓')) m.textContent=''; },4000); }
+}
 function invLineAmount(l){ return Math.round((parseFloat(l.qty)||0)*(parseFloat(l.price)||0)); }
 
 // 税計算（純関数）: 明細→{sub, byRate, taxes, taxTotal, total}。税率ごとに集計して切捨て
@@ -3674,8 +4440,85 @@ function invRecalc(){
   set('invSubtotal','¥'+c.sub.toLocaleString());
   set('invTax','¥'+c.taxTotal.toLocaleString());
   set('invTotal','¥'+c.total.toLocaleString());
+  set('invBarTotal','¥'+c.total.toLocaleString());
+  // 単価が空の行（金額0円）を知らせる
+  const warnRows=[];
+  invLines.forEach((l,i)=>{
+    const need=invLineNeedsPrice(l);
+    const row=document.querySelector(`#invLinesBox .inv-line[data-i="${i}"]`);
+    if(row) row.classList.toggle('warn',need);
+    if(need) warnRows.push(i+1);
+  });
+  const w=document.getElementById('invLineWarn');
+  if(w){
+    w.style.display=warnRows.length?'':'none';
+    w.textContent=warnRows.length?`⚠ 単価が空の行があります（${warnRows.join('・')}行目）。このままだと金額0円で載ります。`:'';
+  }
+  invSchedulePreview();
   return c;
 }
+
+/* ── 右側のプレビュー（入力するとすぐ反映。印刷と同じ invPrintHtml で描くので仕上がりと一致） ── */
+let invPreviewTimer=null;
+function invSchedulePreview(){
+  if(invPreviewTimer) clearTimeout(invPreviewTimer);
+  invPreviewTimer=setTimeout(invRenderLivePreview,120);
+}
+function invRenderLivePreview(){
+  invPreviewTimer=null;
+  const f=document.getElementById('invLivePreview');
+  if(!f || typeof invCollect!=='function') return;
+  try{
+    const p=invCollect();
+    let html=invPrintHtml(p,null,{draft:true});
+    html=html.replace('</head>','<style>.noprint{display:none!important}body{padding:0}</style></head>');
+    if(f.srcdoc!==html) f.srcdoc=html;
+  }catch(e){ console.error('プレビューの描画に失敗',e); }
+  invFitPreview();
+}
+function invFitPreview(){
+  const wrap=document.getElementById('invPreviewFrame'), f=document.getElementById('invLivePreview');
+  if(!wrap||!f||!wrap.clientWidth) return;
+  const s=wrap.clientWidth/794;
+  f.style.transform=`scale(${s})`;
+  wrap.style.height=Math.round(1123*s)+'px';
+}
+window.addEventListener('resize',()=>invFitPreview());
+
+/* ── 作り方の切り替え（1枚ずつ／月まとめ） ── */
+function invSetMode(m){
+  const batch=m==='batch';
+  const bp=document.getElementById('invBatchPanel'), sp=document.getElementById('invSinglePanel');
+  if(bp) bp.style.display=batch?'':'none';
+  if(sp) sp.style.display=batch?'none':'';
+  document.querySelectorAll('#invModeTabs button').forEach(b=>b.classList.toggle('active',b.dataset.mode===(batch?'batch':'single')));
+  if(!batch) setTimeout(invFitPreview,0);
+}
+
+/* ── 支払期限をワンタッチで（当月末・翌月末・翌々月末・30日後・なし） ── */
+function invSetDue(kind){
+  const base=document.getElementById('invDate')?.value||today();
+  const d=new Date(base+'T00:00:00');
+  let v='';
+  if(kind==='eom') v=fmtDate(new Date(d.getFullYear(),d.getMonth()+1,0));
+  else if(kind==='eonm') v=fmtDate(new Date(d.getFullYear(),d.getMonth()+2,0));
+  else if(kind==='eon2m') v=fmtDate(new Date(d.getFullYear(),d.getMonth()+3,0));
+  else if(kind==='plus30'){ d.setDate(d.getDate()+30); v=fmtDate(d); }
+  const due=document.getElementById('invDue'); if(due) due.value=v;
+  document.querySelectorAll('#invDuePresets button').forEach(b=>b.classList.toggle('on',b.dataset.duePreset===kind));
+  invSchedulePreview();
+}
+
+/* ── 件名の候補（発行日の前月分・当月分） ── */
+function invRenderSubjectChips(){
+  const box=document.getElementById('invSubjectChips'); if(!box) return;
+  const base=document.getElementById('invDate')?.value||today();
+  const d=new Date(base+'T00:00:00');
+  const prev=new Date(d.getFullYear(),d.getMonth()-1,1);
+  const lab=x=>`${x.getFullYear()}年${x.getMonth()+1}月分`;
+  box.innerHTML=[prev,d].map(x=>`<button type="button" onclick="invSetSubject('${lab(x)}')">${lab(x)}</button>`).join('');
+}
+function invSetSubject(v){ const s=document.getElementById('invSubject'); if(s){ s.value=v; s.focus(); } invSchedulePreview(); }
 
 /* ── 書類の種類（見積書・納品書・請求書・領収書）──
    4種類とも同じエディタで作り、「変換」で次の書類へ引き継ぐ。 */
@@ -3731,6 +4574,7 @@ function invApplyTypeUI(){
   if(pr) pr.style.display=(invType==='領収書')?'':'none';
   const bankBox=document.getElementById('invBank');
   if(bankBox&&bankBox.closest('.form-group')) bankBox.closest('.form-group').style.display=s.bank?'':'none';
+  invApplyKindUI();
   renderInvTypeTabs();
 }
 function invSetType(t){
@@ -3741,7 +4585,7 @@ function invSetType(t){
   const due=document.getElementById('invDue');
   if(due) due.value=invDueDefault(t);
   invApplyTypeUI();
-  regenInvNumber();
+  regenInvNumberUI();
 }
 function invSetListType(t){
   if(!INV_DOC_SPEC[t]) return;
@@ -3757,6 +4601,13 @@ function invSetListType(t){
   loadInvoiceList();
 }
 
+/* 画面（タブを開く・日付を変える・↻）から呼ぶ用。採番に失敗したら黙らず番号欄に出す（2026-11-10）。
+   以前は通信に失敗すると何も出ないまま番号欄が古い値／空のままだった。発行のときは invIssue が取り直すので、ここでは投げない */
+async function regenInvNumberUI(){
+  const el=document.getElementById('invNumber');
+  try{ await regenInvNumber(); if(el){ el.placeholder=''; el.style.borderColor=''; } }
+  catch(e){ console.error('採番の取得に失敗',e); if(el){ el.value=''; el.placeholder='番号を取れませんでした（通信）。↻ で取り直してください'; el.style.borderColor='#b93d3d'; } }
+}
 async function regenInvNumber(){
   const el=document.getElementById('invNumber'); if(!el) return;
   const dstr=document.getElementById('invDate').value;
@@ -3785,8 +4636,13 @@ function openInvoiceTab(){
   renderInvLines();
   renderInvoiceSettings();
   invApplyTypeUI();
+  invRenderSubjectChips();
   invSetListType(invListType);
-  regenInvNumber();
+  regenInvNumberUI();
+  // 宛名・日付・備考など、どこを変えてもプレビューに反映する（1回だけ登録）
+  const sp=document.getElementById('invSinglePanel');
+  if(sp && !sp._invPreviewBound){ sp._invPreviewBound=true; sp.addEventListener('input',invSchedulePreview); sp.addEventListener('change',invSchedulePreview); }
+  invSchedulePreview();
 }
 
 // フォーム→ペイロード（発行時スナップショットにもなる）
@@ -3803,10 +4659,14 @@ function invCollect(){
     memo:(invGv('invMemo')||'').trim(),
     customer_id:invGv('invCustomerId')||null,
     order_ids:invLinkedOrderIds.slice(),
+    order_item_ids:invLinkedItemIds.length?invLinkedItemIds.slice():undefined,
+    // 取消した書類から複製して出し直すときは、どの番号の差替えかを残す（一覧の「差替え」表示に使う）
+    ...(invCopySource?{replaces:invCopySource}:{}),
     type:invType,
     proviso:invGv('invProviso')||'',
-    bank:invSpec().bank?(invGv('invBank')||s.bank||''):'',
-    issuer:{issuer_name:s.issuer_name,issuer_sub:s.issuer_sub,postal:s.postal,address:s.address,tel:s.tel,email:s.email,reg_number:s.reg_number},
+    kind:invKind==='other'?'other':undefined, department:invKind==='other'?invDept:undefined,
+    bank:invSpec().bank?(invGv('invBank')||s[invBankKey()]||''):'',
+    issuer:{issuer_name:s.issuer_name,issuer_sub:invDept==='alco'?'':s.issuer_sub,postal:s.postal,address:s.address,tel:s.tel,email:s.email,reg_number:s.reg_number},
     seal:(invSealBuffer!==null?invSealBuffer:s.seal_data_url)||'',
     lines:invLines.filter(l=>(l.name||'').trim()!==''||invLineAmount(l)>0).map(l=>({
       name:l.name, qty:l.qty===''||l.qty==null?null:parseFloat(l.qty), unit:l.unit||'',
@@ -3818,6 +4678,8 @@ function invCollect(){
 function invResetForm(){
   invEditingId=null;
   invLinkedOrderIds=[];
+  invLinkedItemIds=[];
+  invCopySource=null;
   ['invCustomerInput','invCustomerId','invName','invSubject','invAddress','invMemo','invProviso'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});
   document.getElementById('invHonorific').value='御中';
   document.getElementById('invDate').value=today();
@@ -3827,8 +4689,12 @@ function invResetForm(){
   renderInvLines();
   invUpdateEditBanner();
   invUpdateLinkedNote();
+  const hint=document.getElementById('invCustomerHint'); if(hint){ hint.textContent=''; hint.classList.remove('ok'); }
+  document.querySelectorAll('#invDuePresets button').forEach(b=>b.classList.remove('on'));
+  invRenderSubjectChips();
+  clearTimeout(invPullTimer); invPullFor='';
   const pr=document.getElementById('invPullResult'), pl=document.getElementById('invPullList'), pa=document.getElementById('invPullActions');
-  if(pr) pr.textContent='請求先を選んでから「対象の注文を探す」を押してください。';
+  if(pr) pr.textContent=INV_PULL_HINT;
   if(pl) pl.innerHTML='';
   if(pa) pa.style.display='none';
 }
@@ -3846,6 +4712,7 @@ function invUpdateEditBanner(){
 // ── 注文から取り込む（締め請求・二重請求防止） ──
 let invPullOrders=[];            // 検索結果
 let invLinkedOrderIds=[];        // この請求書に紐付ける注文ID
+let invLinkedItemIds=[];         // この請求書に入れた注文明細のID（明細を選んで分けて請求するため。snapshot.order_item_ids）
 const INV_BILLABLE=['発送済','納品完了'];
 
 function invPullRange(){
@@ -3857,60 +4724,117 @@ function invPullRange(){
   return null; // all
 }
 
+/* 納品記録（2026-10-30 作り直し）: 取引先を選んだら自動で読む・初期は「すべての期間」・請求済みも灰色で番号つき。
+   以前は「今月」「請求済みは隠す」が初期値で、8〜10月に出荷のある顧客100件のうち45件で何も出なかった。
+   並びは 未請求（古い順＝請求する順）→ 請求済み（新しい順）。請求済みは✓を外しておく（二重請求防止） */
+const INV_PULL_HINT='取引先を台帳から選ぶと、ここにその取引先の納品記録（発送済みの注文）が出ます。';
+let invPullTimer=null, invPullFor='', invPullSeq=0;
+// 取引先が決まったら読む（打っている途中で何度も読まないよう少し待つ・同じ取引先なら読み直さない）
+function invPullAuto(id){
+  if(id===invPullFor) return;
+  invPullFor=id; clearTimeout(invPullTimer);
+  invPullTimer=setTimeout(()=>invPullSearch(),300);
+}
+/* その場で現金で受け取った注文（備考に【現金受領済】）は請求書に載せない（2026-11-05）。
+   平和工業 10/28 は「代金は受領済」と備考にあったのに月まとめで請求書が出ていた（INV-202611-035・取消済み）。
+   BASE（ネットショップ）と同じく、請求の対象から外す。 */
+const CASH_PAID_MARK='【現金受領済】';
+function orderCashPaid(o){ return String((o&&o.notes)||'').includes(CASH_PAID_MARK)||String((o&&o.memo)||'').includes(CASH_PAID_MARK); }
 async function invPullSearch(){
   const res=document.getElementById('invPullResult');
   const list=document.getElementById('invPullList');
   const acts=document.getElementById('invPullActions');
   const custId=document.getElementById('invCustomerId').value;
+  const seq=++invPullSeq;   // 取引先を続けて変えたとき、前の読み込みの結果で上書きしない
+  invPullFor=custId;
   if(!custId){
-    res.textContent='先に「請求先」で顧客を選んでください（自由入力の宛名では注文を取り込めません）。';
+    invPullOrders=[]; res.textContent=INV_PULL_HINT+'（台帳に無い宛名では出せません）';
     list.innerHTML=''; acts.style.display='none'; return;
   }
-  res.textContent='検索中…'; list.innerHTML=''; acts.style.display='none';
+  res.textContent='納品記録を読み込み中…'; list.innerHTML=''; acts.style.display='none';
   try{
-    let q=`?customer_id=eq.${custId}&status=in.(${INV_BILLABLE.join(',')})&select=*,order_items(*),shipments(freight,size_code,is_cool,package_count,notes)&order=delivery_date.asc,order_date.asc`;
+    // 仲卸業者・運営会社を選んだときは、店名義でその印が付いた注文も出す（billToOrderQuery）
+    let q=`?${billToOrderQuery(custId)}&status=in.(${INV_BILLABLE.join(',')})&select=*,order_items(*),shipments(freight,size_code,is_cool,package_count,notes)&order=delivery_date.asc,order_date.asc`;
     const r=invPullRange();
     if(r) q+=`&order_date=gte.${r.from}&order_date=lte.${r.to}`;
-    const orders=await sb('GET','orders','',q);
-    // 既に請求書に紐付いている注文を除外（取消された請求書の分は再請求できる）
-    let billed=new Set();
+    const orders=(await sb('GET','orders','',q)).filter(o=>orderIsBilledTo(o,custId)&&!orderCashPaid(o));   // 現金受領済は出さない
+    if(seq!==invPullSeq) return;
+    // 取消されていない請求書に紐付いている注文＝請求済み（取消された請求書の分は再請求できる）
+    // 明細を選んで出した請求書（snapshot.order_item_ids）は、その明細だけを請求済みにする（残りは「一部請求済」で取り込める）
+    let billed=new Set(); const billedDoc=new Map(); const covMap=new Map();
     if(orders.length){
       const ids=orders.map(o=>o.id);
       const links=await sb('GET','document_orders','',`?order_id=in.(${ids.join(',')})&select=order_id,document_id`);
       if(links.length){
         const docIds=[...new Set(links.map(l=>l.document_id))];
-        const docs=await sb('GET','documents','',`?id=in.(${docIds.join(',')})&select=id,status,doc_number`);
-        const alive=new Map(docs.filter(d=>d.status!=='取消').map(d=>[d.id,d.doc_number]));
-        links.forEach(l=>{ if(alive.has(l.document_id)) billed.add(l.order_id); });
+        const docs=await sb('GET','documents','',`?id=in.(${docIds.join(',')})&select=id,status,doc_number,doc_type,oii:snapshot->order_item_ids`);
+        // 請求済み＝取消されていない「請求書」に入っている注文（納品書だけの注文は未請求。月まとめと同じ判定・2026-11-08）
+        const alive=new Map(docs.filter(d=>d.status!=='取消'&&(d.doc_type||'請求書')==='請求書').map(d=>[d.id,d]));
+        const byOrder=new Map();
+        links.forEach(l=>{ const d=alive.get(l.document_id); if(!d) return; if(!byOrder.has(l.order_id)) byOrder.set(l.order_id,[]); byOrder.get(l.order_id).push({doc_number:d.doc_number,oii:d.oii}); });
+        orders.forEach(o=>{
+          if(!byOrder.has(o.id)) return;
+          const cov=invOrderCoverage(o,byOrder.get(o.id));
+          covMap.set(o.id,cov);
+          if(cov.state==='all'){ billed.add(o.id); billedDoc.set(o.id,cov.docs.join('・')); }
+        });
       }
     }
+    if(seq!==invPullSeq) return;
     const showBilled=document.getElementById('invPullShowBilled').checked;
-    invPullOrders=orders.map(o=>({...o,_billed:billed.has(o.id)})).filter(o=>showBilled||!o._billed);
+    const dkey=o=>String(o.delivery_date||o.order_date||'');
+    invPullOrders=orders.map(o=>{
+      const cov=covMap.get(o.id), part=!!(cov&&cov.state==='part');
+      const rest=part?(o.order_items||[]).filter(t=>!cov.billed.has(t.id)).reduce((a,t)=>a+(Number(t.subtotal!=null?t.subtotal:t.amount)||0),0):null;
+      return {...o,_billed:billed.has(o.id),_doc:billedDoc.get(o.id)||(part?cov.docs.join('・'):''),_part:part,_billedItems:cov?cov.billed:new Set(),_rest:rest};
+    }).filter(o=>showBilled||!o._billed)
+      .sort((a,b)=>(a._billed-b._billed)||(a._billed?dkey(b).localeCompare(dkey(a)):dkey(a).localeCompare(dkey(b))));
+    const docNames=[...new Set(billedDoc.values())];
+    const docText=docNames.slice(0,3).join('・')+(docNames.length>3?` ほか${docNames.length-3}枚`:'');
+    const periodLabel=r?document.getElementById('invPullPeriod').selectedOptions[0].textContent:'すべての期間';
     if(!invPullOrders.length){
-      res.textContent=billed.size?'未請求の注文はありません（請求済みを見るにはチェックを入れてください）。':'対象期間に納品済みの注文がありません。';
+      // 請求済みで隠れているときは、どの請求書に入っているかまで出す（「消えた」と見えないように）
+      res.textContent=billed.size?`未請求の納品はありません。請求済み ${billed.size}件（${docText}）は「請求済みも表示」で見られます。`
+        :`${periodLabel}に納品記録（発送済みの注文）はありません。`+(r?'「すべての期間」にすると前の月も出ます。':'');
       return;
     }
-    const sum=invPullOrders.filter(o=>!o._billed).reduce((s,o)=>s+Number(o.total_amount||0),0);
-    res.innerHTML=`未請求 <strong>${invPullOrders.filter(o=>!o._billed).length}件</strong>（合計 &yen;${sum.toLocaleString()}）${billed.size?` ／ 請求済み ${billed.size}件`:''}`;
+    const un=invPullOrders.filter(o=>!o._billed);
+    const sum=un.reduce((s,o)=>s+(o._part?o._rest:Number(o.total_amount||0)),0);
+    res.innerHTML=(un.length?`未請求 <strong>${un.length}件</strong>（合計 &yen;${sum.toLocaleString()}）に✓を付けました`:'未請求の納品はありません')
+      +(billed.size?` ／ 請求済み ${billed.size}件（${esc(docText)}）${showBilled?'は灰色':'は非表示'}`:'')
+      +(r?`（${esc(periodLabel)}）`:'');
     list.innerHTML=invPullOrders.map((o,i)=>{
-      const items=(o.order_items||[]).map(t=>`${t.species||''} ${t.part_name||''}`).filter(x=>x.trim()).join('、');
-      return `<label style="display:flex;gap:8px;align-items:flex-start;padding:7px 6px;border-bottom:1px solid var(--border);${o._billed?'opacity:.55':''}">
-        <input type="checkbox" class="inv-pull-cb" data-i="${i}" ${o._billed?'':'checked'} style="margin-top:3px;accent-color:var(--gold)">
+      const its=(o.order_items||[]);
+      const items=its.map(t=>`${t.species||''} ${t.part_name||''}`).filter(x=>x.trim()).join('、');
+      // 明細を選ぶ（1つの注文を分けて請求する）。請求済みの明細は選べない
+      const kg=t=>{ const w=Number(t.weight_kg!=null?t.weight_kg:t.weight)||0; return w>0?` ${w}kg`:''; };
+      const pick=(!o._billed&&(its.length>1||o._part))?`<details class="inv-pull-items" style="margin-top:3px" ${o._part?'open':''}>
+          <summary style="font-size:.73rem;color:var(--gold);cursor:pointer">明細を選ぶ（${its.length}点・分けて請求するとき）</summary>
+          ${its.map(t=>{ const done=o._billedItems.has(t.id); return `<label style="display:flex;gap:6px;align-items:center;font-size:.74rem;padding:2px 0 2px 4px;${done?'opacity:.55':''}">
+            <input type="checkbox" class="inv-pull-it" data-i="${i}" data-item="${esc(t.id)}" ${done?'disabled':'checked'} style="accent-color:var(--gold)">
+            <span>${esc(`${t.species||''} ${t.part_name||''}`.trim())}${kg(t)}</span>
+            <span style="margin-left:auto">&yen;${(Number(t.subtotal!=null?t.subtotal:t.amount)||0).toLocaleString()}${done?' ・請求済':''}</span></label>`; }).join('')}
+        </details>`:'';
+      return `<div class="inv-pull-row" style="display:flex;gap:8px;align-items:flex-start;padding:7px 6px;border-bottom:1px solid var(--border);${o._billed?'opacity:.55':''}">
+        <input type="checkbox" class="inv-pull-cb" data-i="${i}" ${o._billed?'disabled title="請求済みのため取り込めません（元の請求書を取消すと取り込めます）"':'checked'} style="margin-top:3px;accent-color:var(--gold)" aria-label="${esc(o.order_code||'')}を取り込む">
         <span style="flex:1;min-width:0">
-          <strong style="font-size:.82rem">${esc(o.order_code||'')}</strong>
-          <span style="color:var(--text2);font-size:.75rem"> ${o.delivery_date||o.order_date||''} ・ ${esc(o.status||'')}</span>
-          ${o._billed?'<span style="font-size:.68rem;background:rgba(106,158,90,.15);color:#3d7a34;border-radius:4px;padding:1px 5px;margin-left:4px">請求済</span>':''}
+          <strong style="font-size:.82rem">${o.delivery_date||o.order_date||''}</strong>
+          <span style="color:var(--text2);font-size:.75rem"> ${esc(o.order_code||'')} ・ ${esc(o.status||'')}${o.customer_id!==custId?' ・ 届け先 '+esc(o.customer_name||''):''}</span>
+          ${o._billed?`<span style="font-size:.68rem;background:rgba(106,158,90,.15);color:#3d7a34;border-radius:4px;padding:1px 5px;margin-left:4px">請求済 ${esc(o._doc)}</span>`:''}
+          ${o._part?`<span style="font-size:.68rem;background:rgba(201,162,39,.15);color:#8a6d00;border-radius:4px;padding:1px 5px;margin-left:4px">一部請求済 ${esc(o._doc)}</span>`:''}
           <br><span style="font-size:.73rem;color:var(--text2)">${esc(items)}</span>
-          <span style="float:right;font-weight:700;font-size:.8rem">&yen;${Number(o.total_amount||0).toLocaleString()}</span>
+          <span style="float:right;font-weight:700;font-size:.8rem">${o._part?'残り ':''}&yen;${Number(o._part?o._rest:(o.total_amount||0)).toLocaleString()}</span>
+          ${pick}
         </span>
-      </label>`;
+      </div>`;
     }).join('');
     acts.style.display='flex';
-  }catch(e){ res.textContent='検索エラー: '+e.message; }
+  }catch(e){ if(seq===invPullSeq) res.textContent='納品記録を読み込めませんでした: '+e.message; }
 }
 
+// 「未請求をすべて選ぶ」は請求済みに✓を付けない（二重請求防止）
 function invPullToggleAll(on){
-  document.querySelectorAll('.inv-pull-cb').forEach(cb=>{cb.checked=on;});
+  document.querySelectorAll('.inv-pull-cb').forEach(cb=>{ const o=invPullOrders[parseInt(cb.dataset.i,10)]; cb.checked=on&&!(o&&o._billed); });
 }
 
 // 品名からサブ部位の丸括弧（モモ（ソト）等）を取り除いた基本部位名を返す。
@@ -3922,8 +4846,9 @@ async function invPullApply(){
   const picked=[];
   document.querySelectorAll('.inv-pull-cb:checked').forEach(cb=>{const o=invPullOrders[parseInt(cb.dataset.i,10)];if(o)picked.push(o);});
   if(!picked.length){alert('取り込む注文を選んでください');return}
+  // 2026-11-08: 請求済みは確認ではなく止める（チェック自体も押せない）。直すときは元の請求書を取消してから
   const dup=picked.filter(o=>o._billed);
-  if(dup.length && !confirm(`請求済みの注文が${dup.length}件含まれています。二重請求になる可能性があります。続けますか？`)) return;
+  if(dup.length){ alert(invConflictMessage(dup.map(o=>({order_id:o.id,doc_number:o._doc||'番号不明'})),id=>{ const o=dup.find(x=>x.id===id); return (o&&(o.order_code||o.id))||id; })); return; }
 
   // 明細の等級（肉ランク）は在庫からまとめて引く（グループ分け・自動単価に使う）
   const invIds=[...new Set(picked.flatMap(o=>(o.order_items||[]).map(it=>it.inventory_id).filter(Boolean)))];
@@ -3932,21 +4857,41 @@ async function invPullApply(){
     const rows=await sb('GET','inventory','',`?id=in.(${invIds.join(',')})&select=id,grade`);
     rows.forEach(r=>{gradeMap[r.id]=r.grade;});
   }
-  picked.forEach(o=>{ if(!invLinkedOrderIds.includes(o.id)) invLinkedOrderIds.push(o.id); });
+  // 明細を選んだ分だけ取り込む（請求済みの明細は入れない）。送料は、その注文で最初の請求書にだけ載せる
+  const use=[]; const skipped=[];
+  picked.forEach(o=>{
+    const idx=invPullOrders.indexOf(o);
+    const boxes=[...document.querySelectorAll(`.inv-pull-it[data-i="${idx}"]`)];
+    let its=(o.order_items||[]).filter(t=>!(o._billedItems&&o._billedItems.has(t.id)));
+    if(boxes.length){ const on=new Set(boxes.filter(b=>b.checked&&!b.disabled).map(b=>b.dataset.item)); its=its.filter(t=>on.has(String(t.id))); }
+    if(!its.length){ skipped.push(o.order_code||o.id); return; }
+    const partial=o._part||its.length<(o.order_items||[]).length;
+    use.push({o,its,partial});
+  });
+  if(!use.length){ alert('取り込む明細がありません（明細のチェックを確かめてください）'+(skipped.length?'\n'+skipped.join('・'):'')); return; }
+  if(skipped.length) alert('明細を1つも選んでいない注文は取り込みませんでした: '+skipped.join('・'));
+  const pickedUse=use.map(u=>({...u.o,order_items:u.its,shipments:u.o._part?[]:u.o.shipments}));
+  use.forEach(u=>{ if(!invLinkedOrderIds.includes(u.o.id)) invLinkedOrderIds.push(u.o.id); });
+  // 明細の範囲を控えに残す（分けて請求したときに、残りの明細をあとで別の請求書に取り込めるように）
+  if(use.some(u=>u.partial)||invLinkedItemIds.length){
+    use.forEach(u=>u.its.forEach(t=>{ if(t.id&&!invLinkedItemIds.includes(t.id)) invLinkedItemIds.push(t.id); }));
+  }
   // 既存の空行を捨てて、まとめた明細を積む
   const keep=invLines.filter(l=>(l.name||'').trim()!==''||invLineAmount(l)>0);
   const _cust=allCustomers.find(c=>c.id===document.getElementById('invCustomerId').value);
-  keep.push(...invBuildLinesFromOrders(picked,gradeMap,_cust?.price_rank||'standard'));
+  keep.push(...invBuildLinesFromOrders(pickedUse,gradeMap,_cust?.price_rank||'standard',_cust));
   invLines=keep.length?keep:[newInvLine()];
   renderInvLines();
 
   // 件名・宛名・期間を補完
   const sub=document.getElementById('invSubject');
   if(sub && !sub.value.trim()){
-    const d=new Date((document.getElementById('invDate').value||today())+'T00:00:00');
-    const pv=document.getElementById('invPullPeriod').value;
-    const m=pv==='all'?d:new Date(d.getFullYear(),d.getMonth()-invMonthsAgo(pv),1);
-    sub.value=`${m.getFullYear()}年${m.getMonth()+1}月分`;
+    // 件名は取り込んだ納品の月から（初期の期間が「すべて」になったため、期間の選択からは決めない）
+    const ms=[...new Set(picked.map(o=>String(o.delivery_date||o.order_date||'').slice(0,7)).filter(x=>/^\d{4}-\d{2}$/.test(x)))].sort();
+    const ym=x=>`${+x.slice(0,4)}年${+x.slice(5,7)}月`;
+    if(ms.length===1) sub.value=`${ym(ms[0])}分`;
+    else if(ms.length>1){ const a=ms[0], b=ms[ms.length-1]; sub.value=`${ym(a)}〜${a.slice(0,4)===b.slice(0,4)?(+b.slice(5,7))+'月':ym(b)}分`; }
+    else{ const d=new Date((document.getElementById('invDate').value||today())+'T00:00:00'); sub.value=`${d.getFullYear()}年${d.getMonth()+1}月分`; }
   }
 
   // 仲卸業者経由の注文だけを取り込んだ場合は、宛名も自動でその仲卸業者にする（2026-09-26）。
@@ -3991,6 +4936,29 @@ async function invPullApply(){
 /* 送料の明細行（2026-10-09）: 個口数（shipments.package_count）があれば 数量＝個口数・単価＝1個あたり。
    以前は送料の合計を常に「1個」で出していて、4箱送った日も 1個×6,960円 になっていた。
    箱ごとにサイズが違い割り切れないときは 1式・品名に「◯個口」 */
+/* 箱ごとの送料（2026-10-30 沖: 9/23 の「送料（クール120）1個 3,040円」が異様に高い→二重計上？）。
+   実際は2箱（100サイズ 1,300円＋120サイズ 1,740円）の合計を1行・1個で出していた。
+   出荷の備考に「（100・1,300円）＋（120・1,740円）」のように箱ごとのサイズと金額があり、合計が送料と一致すれば、
+   箱ごと（同じサイズ・同じ金額はまとめて数量に）の行にする。読めなければ従来の invFreightLine の1行 */
+function invFreightBoxes(ship){
+  const fr=Number(ship.freight)||0;
+  const SIZES=new Set([60,80,100,120,140,160,170,180,200]);
+  const boxes=[...String(ship.notes||'').matchAll(/(?<!\d)(\d{2,3})\s*(?:サイズ)?\s*[・:：]\s*([\d,]+)\s*円/g)]
+    .map(m=>({size:parseInt(m[1],10),price:parseInt(m[2].replace(/,/g,''),10)}))
+    .filter(b=>SIZES.has(b.size)&&b.price>0);
+  if(boxes.length<2) return null;
+  if(boxes.reduce((s,b)=>s+b.price,0)!==fr) return null;
+  const n=parseInt(ship.package_count,10);
+  if(n>0 && n!==boxes.length) return null;
+  return boxes;
+}
+function invFreightLines(ship,prefix){
+  const boxes=invFreightBoxes(ship);
+  if(!boxes) return [invFreightLine(ship,prefix)];
+  const grouped=[];
+  boxes.forEach(b=>{ const g=grouped.find(x=>x.size===b.size&&x.price===b.price); if(g) g.n++; else grouped.push({...b,n:1}); });
+  return grouped.map(g=>({name:(prefix||'')+`送料（${ship.is_cool?'クール':''}${g.size}）`,qty:g.n,unit:'個',price:g.price,tax:10,amount:g.price*g.n}));
+}
 function invFreightLine(ship,prefix){
   const fr=Number(ship.freight)||0, n=Math.max(1,parseInt(ship.package_count,10)||1);
   const label=(prefix||'')+'送料'+(ship.size_code?`（${ship.is_cool?'クール':''}${ship.size_code}）`:'');
@@ -4000,7 +4968,31 @@ function invFreightLine(ship,prefix){
   if(n>1 && !mixed && fr%n===0) return {name:label,qty:n,unit:'個',price:fr/n,tax:10,amount:fr};
   return {name:label+(n>1?`（${n}個口）`:''),qty:1,unit:n>1?'式':'個',price:fr,tax:10,amount:fr};
 }
-function invBuildLinesFromOrders(orders,gradeMap,rank){
+/* 同じ日に2個以上送っても、いちばん高い1個分だけを請求する顧客（2026-11-04 沖: 大和工務店）。
+   顧客台帳の備考に FREIGHT_ONE_PER_DAY_MARK を書いた請求先に効く。運送会社に払った送料（shipments.freight）は変えない。
+   箱ごとの金額が分からない日（サイズ違いで「1式」になる日）は、勝手に決めずにそのまま出す。 */
+const FREIGHT_ONE_PER_DAY_MARK='【送料】同日は最高1個';
+function custFreightOnePerDay(c){ return !!c && String(c.notes||'').includes(FREIGHT_ONE_PER_DAY_MARK); }
+// freightLines: [{_d:納品日, name, qty, unit, price, tax, amount?}] → Map（元の行 → 置き換える行。null は消す）
+function invFreightOnePerDayMap(freightLines){
+  const days=new Map(), m=new Map();
+  freightLines.forEach(l=>{ const k=l._d||''; if(!days.has(k)) days.set(k,[]); days.get(k).push(l); });
+  days.forEach(ls=>{
+    const boxes=ls.reduce((s,l)=>s+(l.unit==='個'?(Number(l.qty)||0):NaN),0);
+    if(!(boxes>=2)) return;
+    const top=ls.reduce((a,b)=>Number(b.price)>Number(a.price)?b:a);
+    ls.forEach(l=>{ if(l!==top) m.set(l,null); });
+    const one={...top,name:`${top.name}（同日${boxes}個のうち1個分）`,qty:1,unit:'個'};
+    if('amount' in top) one.amount=Number(top.price)||0;
+    m.set(top,one);
+  });
+  return m;
+}
+function invFreightOnePerDay(freightLines){
+  const m=invFreightOnePerDayMap(freightLines);
+  return freightLines.flatMap(l=>m.has(l)?(m.get(l)?[m.get(l)]:[]):[l]);
+}
+function invBuildLinesFromOrders(orders,gradeMap,rank,cust){
   gradeMap=gradeMap||{};
   const groups=new Map(), freightLines=[];
   (orders||[]).forEach(o=>{
@@ -4021,8 +5013,7 @@ function invBuildLinesFromOrders(orders,gradeMap,rank){
     if(ship && Number(ship.freight)>0){
       const d=(o.delivery_date||o.order_date)?new Date((o.delivery_date||o.order_date)+'T00:00:00'):null;
       const dLabel=d?`${d.getMonth()+1}/${d.getDate()}納品　`:'';
-      const fl=invFreightLine(ship,dLabel); delete fl.amount;
-      freightLines.push({_d:o.delivery_date||o.order_date||'',...fl});
+      invFreightLines(ship,dLabel).forEach(fl=>{ delete fl.amount; freightLines.push({_d:o.delivery_date||o.order_date||'',...fl}); });
     }
   });
   const lines=[];
@@ -4033,8 +5024,7 @@ function invBuildLinesFromOrders(orders,gradeMap,rank){
     const name=`${dLabel}${[g.species||'',g.base||''].filter(Boolean).join(' ')}${gradeLabel}`||'商品';
     // 金額の入っていない古い注文だけは、価格マスタ（顧客の価格ランク）で補う
     if(!g.amt && g.qty>0){
-      const pm=(typeof allPriceMaster!=='undefined'?allPriceMaster:[]).find(p=>p.species===g.species&&p.part_name===g.base&&(p.grade||'並')===(g.grade||'並'));
-      const pmPrice=pm?(pm['price_'+(rank||'standard')]??pm.price_standard):null;
+      const pmPrice=invMasterPrice(g.species,g.base,g.grade,rank||'standard');
       if(pmPrice!=null) g.amt=Math.round(Math.round(g.qty*100)/100*pmPrice);
     }
     // 注文の金額は税込。invCalcLines()は明細を税抜として税率を上乗せするため、ここで税抜相当に変換する
@@ -4043,8 +5033,9 @@ function invBuildLinesFromOrders(orders,gradeMap,rank){
     const price=qty?Math.round(exclusiveAmount/qty):exclusiveAmount;
     lines.push({_d:g.delivery_date||'',name,qty:qty||1,unit:g.isCount?'枚':'kg',price,tax:8});
   });
+  const fls=custFreightOnePerDay(cust)?invFreightOnePerDay(freightLines):freightLines;
   // 納品日ごとに部位→送料（同じ日の中は部位が先、元の順を保つ）
-  return lines.map((l,i)=>({l,k:0,i})).concat(freightLines.map((l,i)=>({l,k:1,i})))
+  return lines.map((l,i)=>({l,k:0,i})).concat(fls.map((l,i)=>({l,k:1,i})))
     .sort((a,b)=>(a.l._d||'').localeCompare(b.l._d||'')||a.k-b.k||a.i-b.i)
     .map(({l})=>{ const {_d,...rest}=l; return rest; });
 }
@@ -4081,6 +5072,7 @@ async function invChunkedGet(table,col,ids,select){
   return out;
 }
 async function invBatchSearch(){
+  invSetMode('batch');
   const res=document.getElementById('invBatchResult'), list=document.getElementById('invBatchList'), acts=document.getElementById('invBatchActions');
   const r=invBatchRange();
   res.textContent='集計中…'; list.innerHTML=''; acts.style.display='none'; invBatchGroups=[];
@@ -4094,8 +5086,16 @@ async function invBatchSearch(){
       if(links.length){
         const docs=await invChunkedGet('documents','id',[...new Set(links.map(l=>l.document_id))],'id,status,doc_type,doc_number,customer_id,total_amount,snapshot');
         const aliveDocs=docs.filter(d=>d.status!=='取消'&&(d.doc_type||'請求書')==='請求書');
-        const alive=new Set(aliveDocs.map(d=>d.id));
-        links.forEach(l=>{ if(alive.has(l.document_id)) billed.add(l.order_id); });
+        const alive=new Map(aliveDocs.map(d=>[d.id,d]));
+        // 明細を選んで出した請求書（snapshot.order_item_ids）がある注文は、残りの明細だけを月まとめに入れる（送料は最初の請求書で済み）
+        const byOrder=new Map();
+        links.forEach(l=>{ const d=alive.get(l.document_id); if(!d) return; if(!byOrder.has(l.order_id)) byOrder.set(l.order_id,[]); byOrder.get(l.order_id).push({doc_number:d.doc_number,oii:d.snapshot&&d.snapshot.order_item_ids}); });
+        orders.forEach(o=>{
+          if(!byOrder.has(o.id)) return;
+          const cov=invOrderCoverage(o,byOrder.get(o.id));
+          if(cov.state==='all') billed.add(o.id);
+          else if(cov.state==='part'){ o.order_items=(o.order_items||[]).filter(t=>!cov.billed.has(t.id)); o.shipments=[]; o._part=true; }
+        });
         // この期間の発行済みの請求書は「発行した請求書」に出し、何度でもPDF・印刷できるようにする（2026-10-06）。
         // 以前は発行した直後しか出ず、集計し直すと選べなくなっていた。番号はそのまま（発行し直さない＝二重請求にしない）
         issuedDocs=aliveDocs.filter(d=>d.snapshot&&Array.isArray(d.snapshot.lines)).map(d=>{
@@ -4106,7 +5106,8 @@ async function invBatchSearch(){
     }
     // BASE（ネットショップ）の注文はその場で支払い済みのため請求書の対象外
     const baseCount=orders.filter(o=>/^BASE/.test(o.channel||'')).length;
-    const unbilled=orders.filter(o=>!billed.has(o.id)&&!/^BASE/.test(o.channel||''));
+    const cashCount=orders.filter(o=>!/^BASE/.test(o.channel||'')&&orderCashPaid(o)).length;
+    const unbilled=orders.filter(o=>!billed.has(o.id)&&!/^BASE/.test(o.channel||'')&&!orderCashPaid(o));
     const invIds=[...new Set(unbilled.flatMap(o=>(o.order_items||[]).map(it=>it.inventory_id).filter(Boolean)))];
     const gradeMap={};
     if(invIds.length) (await invChunkedGet('inventory','id',invIds,'id,grade')).forEach(x=>{gradeMap[x.id]=x.grade;});
@@ -4121,7 +5122,7 @@ async function invBatchSearch(){
       byKey.get(cust.id).orders.push(o);
     });
     invBatchGroups=[...byKey.values()].map(g=>{
-      const lines=invBuildLinesFromOrders(g.orders,gradeMap,g.cust.price_rank||'standard').map(l=>({...l,amount:invLineAmount(l)}));
+      const lines=invBuildLinesFromOrders(g.orders,gradeMap,g.cust.price_rank||'standard',g.cust).map(l=>({...l,amount:invLineAmount(l)}));
       const c=invCalcLines(lines);
       const warn=[];
       if(!g.cust.address) warn.push('住所未登録');
@@ -4133,6 +5134,7 @@ async function invBatchSearch(){
     res.innerHTML=`${r.label}：未請求 <strong>${unbilled.length}件</strong> → 請求先 <strong>${invBatchGroups.length}件</strong>（合計 &yen;${sum.toLocaleString()} 税込）`+
       (billed.size?` ／ 請求済み ${billed.size}件は除外`:'')+
       (baseCount?` ／ BASEの注文 ${baseCount}件は対象外（支払い済み）`:'')+
+      (cashCount?` ／ 現金受領済 ${cashCount}件は対象外`:'')+
       (noCust.length?`<div style="color:var(--red);margin-top:4px">⚠ 顧客につながっていない注文が ${noCust.length}件あり、集計に入っていません（押すと顧客を選べます）: ${noCust.map((o,k)=>`<button type="button" class="inv-fix-btn" onclick="invFixCustomer(${k})">${esc(o.order_code)}（${esc(o.customer_name||'名前なし')}）</button>`).join(' ')}</div>`:'');
     invBatchRender();
     invBatchIssuedSet(issuedDocs);
@@ -4162,6 +5164,25 @@ function invFixWarn(ev,i,w){
   if(w==='住所未登録'||w==='送り方'){ openEditCustomer(g.cust.id); return; }
   invFixPrices(i);
 }
+/* 価格マスタの単価（税込・円/kg）。骨付きは元の部位の単価から1kgあたり300円引く（2026-12-04 沖。業務アプリの directShipPrice と同じ決まり） */
+const INV_BONE_IN_DISCOUNT=300;
+function invMasterPrice(species,part,grade,rank){
+  const list=(typeof allPriceMaster!=='undefined'?allPriceMaster:[])||[];
+  const g=grade||'並', r=rank||'standard';
+  const nk=v=>invPartBase(v||'').replace(/[\s　]+/g,'');
+  const find=name=>{
+    const base=invPartBase(name);
+    return list.find(p=>p.species===species&&(p.part_name===name||p.part_name===base)&&(p.grade||'並')===g)
+      ||list.find(p=>p.species===species&&nk(p.part_name)===nk(name)&&(p.grade||'並')===g);
+  };
+  const price=pm=>pm?(pm['price_'+r]??pm.price_standard??null):null;
+  if(/骨付/.test(String(part||''))){
+    const base=String(part).replace(/骨付き?/g,'').replace(/[\s　]+/g,' ').trim();
+    const bp=base?price(find(base)):null;
+    return bp==null?null:Math.max(0,bp-INV_BONE_IN_DISCOUNT);
+  }
+  return price(find(part));
+}
 function invFixPrices(i){
   const g=invBatchGroups[i]; if(!g) return;
   const rank=g.cust.price_rank||'standard';
@@ -4169,8 +5190,11 @@ function invFixPrices(i){
   g.orders.forEach(o=>(o.order_items||[]).forEach(it=>{ if(invItemNeedsPrice(it)) rows.push({o,it}); }));
   const pmPrice=it=>{
     const base=invPartBase(it.part_name);
-    const pm=allPriceMaster.find(p=>p.species===it.species&&(p.part_name===it.part_name||p.part_name===base)&&(p.grade||'並')===(it.grade_snapshot||'並'));
-    return pm?(pm['price_'+rank]??pm.price_standard):'';
+    const nk=v=>invPartBase(v||'').replace(/[\s　]+/g,'');
+    const cp=(allCustomerPrices||[]).find(c=>c.customer_id===g.cust.id&&(c.species||'')===(it.species||'')&&(c.part_name===it.part_name||nk(c.part_name)===nk(it.part_name)));
+    if(cp&&cp.unit_price!=null) return Number(cp.unit_price);
+    const v=invMasterPrice(it.species,it.part_name,it.grade_snapshot,rank);
+    return v==null?'':v;
   };
   document.getElementById('invFixTitle').textContent=`単価を入れる — ${g.cust.name}`;
   document.getElementById('invFixContent').innerHTML=`<div style="font-size:.8rem;color:var(--text2);margin-bottom:8px">単価は税込・1kgあたり。価格表に単価がある部位は最初から入れてあります（確認して保存してください）。</div>
@@ -4236,37 +5260,178 @@ const INV_BILLING_LABEL={'':'送り方未設定',pdf:'📧 PDF',paper:'📮 紙�
    業務アプリの捕獲者の宛名ラベル（index.html hunterPrintLabels）と同じ用紙・同じレイアウト。
    対象は月まとめ発行の一覧でチェックが入っていて、顧客マスタの送り方が「紙で郵送」の請求先。 */
 const INV_LABEL_SHEET={cols:3,rows:8,w:70,h:33.9,top:12.9};
-function invLabelSplitAddress(c){
-  const raw=[c.address||'',c.building||''].filter(Boolean).join(' ').trim();
+function invLabelSplitRaw(raw){
+  raw=String(raw||'').trim();
   const m=raw.match(/〒?\s*([0-9０-９]{3})[-－ー]?([0-9０-９]{4})/);
   const toHalf=x=>x.replace(/[０-９]/g,ch=>String.fromCharCode(ch.charCodeAt(0)-0xFEE0));
   const zip=m?toHalf(m[1])+'-'+toHalf(m[2]):'';
   const adr=(m?raw.replace(m[0],''):raw).replace(/^[\s　]+/,'');
   return {zip,adr};
 }
-function invBatchLabels(){
-  const targets=invBatchGroups.filter(g=>g._use&&g.method==='paper');
-  if(!targets.length){alert('チェックの入っている請求先に「紙で郵送」の顧客がいません。\n顧客マスタの「請求書の送り方」で「紙で郵送する」を選んでください（一覧の送り方の札を押すと設定できます）。');return}
+function invLabelSplitAddress(c){
+  return invLabelSplitRaw([c.address||'',c.building||''].filter(Boolean).join(' '));
+}
+/* 宛名ラベル1枚分の中身（2026-11-05）。顧客台帳に「請求書の郵送先」（mail_name・mail_address）があればそちらへ。
+   例: 町の加工施設の請求書は、施設ではなく町役場の担当課（「○○町役場　産業振興課　御中」）へ郵送する。
+   郵送先の宛名だけ・住所だけを入れた場合は、もう片方は登録の顧客名・住所を使う。 */
+function invLabelTarget(c){
+  const mailName=String(c.mail_name||'').trim(), mailAdr=String(c.mail_address||'').trim();
+  const raw=mailAdr||[c.address||'',c.building||''].filter(Boolean).join(' ').trim();
+  const a=invLabelSplitRaw(raw);
+  return {
+    name: mailName||c.name||'',
+    honorific: mailName?(c.mail_honorific||'御中'):(c.honorific||'御中'),
+    zip:a.zip, adr:a.adr, hasAddr:!!raw,
+    mailTo: !!(mailName||mailAdr),
+  };
+}
+/* 1件あたり何枚刷るか（2026-11-05 沖「1回で1枚使い切りになるから、24枚全部使えるように適宜増やして。
+   4件だったら6枚ずつ、1件だったら24枚」）。
+   copies='auto': シート（使いかけなら残りの面）がちょうど埋まるよう同じ宛名を繰り返す。割り切れない分は上から1枚ずつ足す
+   （5件なら 5・5・5・5・4 枚）。件数が残りの面より多いときは1枚ずつ（次のシートへ続く）。
+   copies=数字: 1件あたりその枚数。同じ宛名は続けて並べる（3列なので6枚＝2段）。 */
+function invLabelPlan(n,start=1,copies='auto'){
+  const per=INV_LABEL_SHEET.cols*INV_LABEL_SHEET.rows;
+  start=Math.min(per,Math.max(1,parseInt(start,10)||1));
+  const avail=per-(start-1);
+  let counts;
+  if(copies==='auto'||copies==null||copies===''){
+    if(!n) counts=[];
+    else if(n>=avail) counts=Array(n).fill(1);
+    else { const base=Math.floor(avail/n), rem=avail%n; counts=Array.from({length:n},(_,i)=>base+(i<rem?1:0)); }
+  } else {
+    const k=Math.max(1,parseInt(copies,10)||1); counts=Array(n).fill(k);
+  }
+  const total=counts.reduce((s,x)=>s+x,0);
+  const used=(start-1)+total, sheets=n?Math.ceil(used/per):0, spare=sheets*per-used;
+  return {counts,total,start,avail,sheets,spare,per};
+}
+function invLabelPlanText(p){
+  if(!p.counts.length) return '';
+  const g=new Map(); p.counts.forEach(c=>g.set(c,(g.get(c)||0)+1));
+  const parts=[...g.entries()].sort((a,b)=>b[0]-a[0]);
+  const head=parts.length===1?`${p.counts.length}件 × ${parts[0][0]}枚`:parts.map(([k,c])=>`${k}枚×${c}件`).join('・');
+  return `${head} ＝ ${p.total}枚（シート${p.sheets}枚${p.spare?`・${p.spare}面あまり`:'・使い切り'}）`;
+}
+/* 宛名ラベルの印刷画面（KML-506・A4 24面）。list は顧客の配列。start は使いかけシートの何枚目から（1〜24）。
+   copies は invLabelPlan と同じ（既定は1枚ずつ。画面からは 'auto' でシートを使い切る）。 */
+function invLabelSheetHtml(list,{start=1,frame=false,title='宛名ラベル',copies=1}={}){
   const S=INV_LABEL_SHEET, per=S.cols*S.rows;
-  const ans=prompt(`宛名ラベル ${targets.length}件を印刷します（コメリ KML-506・A4 24面）。\n${targets.map(g=>'・'+g.cust.name).join('\n')}\n\n使いかけのシートなら、何枚目のラベルから使うか（1〜${per}）。\n枠線を試し刷りしたい場合は「枠」と入れてください。`,'1');
-  if(ans==null) return;
-  const frame=/枠/.test(ans); const start=Math.min(per,Math.max(1,parseInt(ans,10)||1));
-  const noAddr=targets.filter(g=>!g.cust.address);
-  if(noAddr.length) alert(`住所が無い請求先 ${noAddr.length}件（${noAddr.map(g=>g.cust.name).join('、')}）はラベルに「住所未登録」と出ます。`);
-  const cells=Array(start-1).fill(null).concat(targets.map(g=>g.cust));
+  start=Math.min(per,Math.max(1,parseInt(start,10)||1));
+  const plan=invLabelPlan(list.length,start,copies);
+  const cells=Array(start-1).fill(null).concat(list.flatMap((c,i)=>Array(plan.counts[i]).fill(c)));
   const sheets=[]; for(let i=0;i<cells.length;i+=per) sheets.push(cells.slice(i,i+per));
   const cell=c=>{
     if(!c) return `<div class="lbl${frame?' f':''}"></div>`;
-    const a=invLabelSplitAddress(c);
-    return `<div class="lbl${frame?' f':''}">${c.address?`<div class="zip">${a.zip?'〒'+esc(a.zip):''}</div><div class="adr">${esc(a.adr)}</div>`:'<div class="zip"></div><div class="adr miss">住所未登録（顧客マスタに登録してください）</div>'}<div class="nm">${esc(c.name||'')}　${esc(c.honorific||'御中')}</div></div>`;
+    const t=invLabelTarget(c);
+    return `<div class="lbl${frame?' f':''}">${t.hasAddr?`<div class="zip">${t.zip?'〒'+esc(t.zip):''}</div><div class="adr">${esc(t.adr)}</div>`:'<div class="zip"></div><div class="adr miss">住所未登録（顧客マスタに登録してください）</div>'}<div class="nm">${esc(t.name)}　${esc(t.honorific)}</div></div>`;
   };
   const css=`@page{size:A4;margin:0} html,body{margin:0;padding:0} body{font-family:"Noto Sans JP","Yu Gothic","Hiragino Sans",sans-serif;color:#000}
     .sheet{width:210mm;height:297mm;box-sizing:border-box;padding-top:${S.top}mm;display:grid;grid-template-columns:repeat(${S.cols},${S.w}mm);grid-auto-rows:${S.h}mm;align-content:start;page-break-after:always;overflow:hidden}
     .sheet:last-child{page-break-after:auto}
     .lbl{box-sizing:border-box;width:${S.w}mm;height:${S.h}mm;padding:3.5mm 6mm 2mm;overflow:hidden;line-height:1.35}
     .lbl.f{outline:.2mm dashed #999;outline-offset:-.2mm}
-    .zip{font-size:9.5pt;min-height:4.4mm} .adr{font-size:9.5pt} .adr.miss{color:#444} .nm{font-size:13pt;font-weight:700;margin-top:1.5mm;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}`;
-  invOpenHtml(`<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><title>宛名ラベル_${esc(invBatchRange().label)}_${targets.length}件</title><style>${css}</style></head><body>${sheets.map(sh=>`<div class="sheet">${sh.map(cell).join('')}</div>`).join('')}<script>window.onload=function(){setTimeout(function(){window.print();},300);};<\/script></body></html>`);
+    .zip{font-size:9.5pt;min-height:4.4mm} .adr{font-size:9.5pt} .adr.miss{color:#444} .nm{font-size:13pt;font-weight:700;margin-top:1.5mm;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .nm.long{font-size:11pt} .nm.xlong{font-size:9.5pt} .nm.wrap{font-size:9.5pt;white-space:normal;text-overflow:clip}`;
+  // 長い宛名（「○○町役場　産業振興課　御中」など）は1行に収まるよう文字を小さくする（「…」で切れて敬称が消えるのを防ぐ）。
+  // 印刷（PDF）は画面より字幅が1〜2%広くなり、画面でぎりぎり収まった宛名が印刷で切れた（2026-11-05 実測）→ 幅の94%に収まる大きさを選ぶ。
+  // 9.5ptでも収まらなければ2行に折り返す（切らない）。幅は箱（scrollWidth）ではなく文字そのもの（Range）で測る。
+  const fit=`<script>document.querySelectorAll('.nm').forEach(function(n){var ok=function(){var r=document.createRange();r.selectNodeContents(n);return r.getBoundingClientRect().width<=n.clientWidth*0.94;};if(ok())return;var cs=['long','xlong','wrap'];for(var i=0;i<cs.length;i++){if(i)n.classList.remove(cs[i-1]);n.classList.add(cs[i]);if(cs[i]==='wrap'||ok())break;}});<\/script>`;
+  return `<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><title>${esc(title)}</title><style>${css}</style></head><body>${sheets.map(sh=>`<div class="sheet">${sh.map(cell).join('')}</div>`).join('')}${fit}<script>window.onload=function(){setTimeout(function(){window.print();},300);};<\/script></body></html>`;
+}
+function invBatchLabels(){
+  const targets=invBatchGroups.filter(g=>g._use&&g.method==='paper');
+  if(!targets.length){alert('チェックの入っている請求先に「紙で郵送」の顧客がいません。\n顧客マスタの「請求書の送り方」で「紙で郵送する」を選んでください（一覧の送り方の札を押すと設定できます）。');return}
+  const S=INV_LABEL_SHEET, per=S.cols*S.rows;
+  const ans=prompt(`宛名ラベル ${targets.length}件を印刷します（コメリ KML-506・A4 24面）。\n${targets.map(g=>'・'+invLabelTarget(g.cust).name).join('\n')}\n\nシートが余らないよう、同じ宛名を繰り返して埋めます（新しいシートなら ${invLabelPlanText(invLabelPlan(targets.length,1,'auto'))}）。\n1件1枚だけにするなら顧客管理の「🏷 宛名ラベル」から刷ってください。\n\n使いかけのシートなら、何枚目のラベルから使うか（1〜${per}）。\n枠線を試し刷りしたい場合は「枠」と入れてください。`,'1');
+  if(ans==null) return;
+  const frame=/枠/.test(ans);
+  const noAddr=targets.filter(g=>!invLabelTarget(g.cust).hasAddr);
+  if(noAddr.length) alert(`住所が無い請求先 ${noAddr.length}件（${noAddr.map(g=>g.cust.name).join('、')}）はラベルに「住所未登録」と出ます。`);
+  invOpenHtml(invLabelSheetHtml(targets.map(g=>g.cust),{start:ans,frame,copies:'auto',title:`宛名ラベル_${invBatchRange().label}_${targets.length}件`}));
+}
+/* 顧客管理の「🏷 宛名ラベル」（2026-11-05 沖「請求書を紙で送付する先をラベルシールKML-506-100で印刷できるようにしたい」）
+   顧客台帳で「請求書の送り方＝紙で郵送」の請求先を一覧にし、チェックしたものを印刷する。
+   ここから請求先を追加すると、その顧客の送り方を「紙で郵送」にする（月まとめ発行の宛名ラベルにも出る）。 */
+let mailLabelSel={};   // 顧客id → 印刷に入れるか（既定は入れる）
+function mailLabelCustomers(){
+  return allCustomers.filter(c=>c.billing_method==='paper'&&c.is_active!==false)
+    .sort((a,b)=>(a.kana||a.name||'').localeCompare(b.kana||b.name||'','ja'));
+}
+function openMailLabels(){
+  mailLabelSel={};
+  const dl=document.getElementById('mailLabelCustList');
+  if(dl) dl.innerHTML=allCustomers.filter(c=>c.is_active!==false).map(c=>`<option value="${esc((c.code||'')+' '+(c.name||''))}"></option>`).join('');
+  document.getElementById('mailLabelAdd').value='';
+  mailLabelRender();
+  openModal('mailLabelModal');
+}
+function mailLabelRender(){
+  const box=document.getElementById('mailLabelList'); if(!box) return;
+  const list=mailLabelCustomers();
+  if(!list.length){ box.innerHTML='<div style="color:var(--text2);font-size:.85rem;padding:10px">紙で郵送する請求先がまだありません。下の「請求先を追加」から入れてください。</div>'; mailLabelCount(); return; }
+  box.innerHTML=list.map(c=>{
+    const t=invLabelTarget(c); const on=mailLabelSel[c.id]!==false;
+    return `<div class="ml-row" data-cid="${esc(c.id)}" style="display:flex;gap:10px;align-items:flex-start;border:1px solid var(--border);border-radius:6px;padding:8px 10px;margin-bottom:6px;background:var(--surface2)">
+      <input type="checkbox" class="ml-use" ${on?'checked':''} onchange="mailLabelSel['${esc(c.id)}']=this.checked;mailLabelCount()" style="margin-top:4px;width:18px;height:18px;flex:none" title="印刷に入れる">
+      <div style="flex:1;min-width:0;font-size:.82rem;line-height:1.5">
+        <div style="color:var(--text2)">${t.hasAddr?(t.zip?'〒'+esc(t.zip)+' ':'')+esc(t.adr):'<span style="color:var(--red)">住所未登録</span>'}</div>
+        <div class="ml-name" style="font-weight:700;font-size:.95rem">${esc(t.name)}　${esc(t.honorific)}</div>
+        ${t.mailTo?`<div style="font-size:.74rem;color:var(--gold)">📮 郵送先を別に登録（顧客: ${esc(c.name||'')}）</div>`:''}
+      </div>
+      <div style="display:flex;flex-direction:column;gap:4px;flex:none">
+        <button class="btn btn-outline btn-sm" onclick="openEditCustomer('${esc(c.id)}')" title="住所・宛名・郵送先を直す">✏️ 編集</button>
+        <button class="btn btn-outline btn-sm" onclick="mailLabelRemove('${esc(c.id)}')" title="請求書の送り方を「紙で郵送」から外す">外す</button>
+      </div>
+    </div>`;
+  }).join('');
+  mailLabelCount();
+}
+function mailLabelCopies(){ const v=(document.getElementById('mailLabelCopies')||{}).value; return v&&v!=='auto'?v:'auto'; }
+function mailLabelCount(){
+  const n=mailLabelCustomers().filter(c=>mailLabelSel[c.id]!==false).length;
+  const p=invLabelPlan(n,(document.getElementById('mailLabelStart')||{}).value,mailLabelCopies());
+  const el=document.getElementById('mailLabelPrintBtn'); if(el) el.textContent=n?`🖨 ${p.total}枚を印刷`:'🖨 印刷';
+  const pl=document.getElementById('mailLabelPlan'); if(pl) pl.textContent=n?invLabelPlanText(p):'印刷する請求先にチェックを入れてください';
+}
+function mailLabelFind(q){
+  q=String(q||'').trim(); if(!q) return null;
+  const code=(q.match(/^(C\d{3,})/i)||[])[1];
+  if(code){ const c=allCustomers.find(x=>String(x.code||'').toUpperCase()===code.toUpperCase()); if(c) return c; }
+  const hits=allCustomers.filter(c=>c.is_active!==false&&((c.name||'').includes(q)||(c.kana||'').includes(q)));
+  return hits.length===1?hits[0]:(hits.find(c=>c.name===q)||null);
+}
+async function mailLabelAddCustomer(){
+  const inp=document.getElementById('mailLabelAdd');
+  const c=mailLabelFind(inp.value);
+  if(!c){ alert('顧客が1件に決まりませんでした。候補から選ぶか、顧客コード（C0001 など）で入れてください。\n名簿に無い送り先は、先に「+ 顧客追加」で登録してください。'); return; }
+  if(c.billing_method==='paper'){ mailLabelSel[c.id]=true; inp.value=''; mailLabelRender(); return; }
+  const cur=INV_BILLING_LABEL[c.billing_method||'']||c.billing_method;
+  if(c.billing_method&&!confirm(`${c.name} の請求書の送り方は今「${cur}」です。\n「📮 紙で郵送」に変えて一覧に入れますか？`)) return;
+  try{
+    await sb('PATCH','customers',{billing_method:'paper'},`?id=eq.${c.id}`);
+    c.billing_method='paper'; mailLabelSel[c.id]=true; inp.value='';
+    mailLabelRender(); renderCustomers();
+  }catch(e){ alert('登録できませんでした（何も変わっていません）: '+String(e.message||e)); }
+}
+async function mailLabelRemove(id){
+  const c=allCustomers.find(x=>x.id===id); if(!c) return;
+  if(!confirm(`${c.name} を「紙で郵送する請求先」から外しますか？\n（請求書の送り方が「未設定」に戻ります。住所・郵送先の登録は消えません）`)) return;
+  try{
+    await sb('PATCH','customers',{billing_method:null},`?id=eq.${c.id}`);
+    c.billing_method=null; delete mailLabelSel[id];
+    mailLabelRender(); renderCustomers();
+  }catch(e){ alert('外せませんでした（何も変わっていません）: '+String(e.message||e)); }
+}
+function mailLabelPrint(){
+  const list=mailLabelCustomers().filter(c=>mailLabelSel[c.id]!==false);
+  if(!list.length){ alert('印刷する請求先にチェックを入れてください。'); return; }
+  const start=document.getElementById('mailLabelStart').value;
+  const frame=document.getElementById('mailLabelFrame').checked;
+  const noAddr=list.filter(c=>!invLabelTarget(c).hasAddr);
+  if(noAddr.length&&!confirm(`住所が無い請求先 ${noAddr.length}件（${noAddr.map(c=>c.name).join('、')}）はラベルに「住所未登録」と出ます。このまま印刷しますか？`)) return;
+  const d=new Date(); const ymd=`${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`;
+  invOpenHtml(invLabelSheetHtml(list,{start,frame,copies:mailLabelCopies(),title:`宛名ラベル_${ymd}_${list.length}件`}));
 }
 /* 発行した請求書を1社ずつPDFにする（2026-10-06）。
    まとめた印刷画面とは別に、請求先ごとのボタンで1枚だけを開く。ファイル名は「請求書_発行日_宛名_番号」。
@@ -4290,15 +5455,43 @@ function invBatchIssuedRender(){
       <span style="flex:1;min-width:0"><strong>${esc(x.p.name||'')}</strong> <span style="color:var(--text2)">${esc(x.number||'')}</span>
         <span class="inv-method-btn m-${x.method||'none'}" style="cursor:default">${INV_BILLING_LABEL[x.method||'']}</span></span>
       <span style="font-weight:700">&yen;${Number(x.total||0).toLocaleString()}</span>
-      <button class="btn btn-gold btn-sm inv-issued-pdf" onclick="invBatchIssuedPdf(${k})">📄 PDF</button>
+      <button class="btn btn-gold btn-sm inv-issued-pdf" onclick="invBatchIssuedPdf(${k},this)" title="この1社の請求書をPDFファイルとして保存">📄 PDF保存</button>
+      <button class="btn btn-outline btn-sm inv-issued-print" onclick="invBatchIssuedPrint(${k})" title="印刷画面で開く">🖨</button>
     </div>`).join('')}
     <div id="invIssuedZipMsg" style="font-size:.75rem;margin-top:6px"></div>
-    <div style="font-size:.72rem;color:var(--text2);margin-top:6px">「📦 全員分を個別PDFで」→ 1社1ファイルのPDF（ファイル名「請求書_発行日_宛名_番号.pdf」）をZIPにまとめてダウンロード。<br>「📄 PDF」→ その1社だけを印刷画面で開く（「印刷 / PDF保存」→ 送信先を「PDFに保存」）。</div>
+    <div style="font-size:.72rem;color:var(--text2);margin-top:6px">「📦 全員分を個別PDFで」→ 1社1ファイルのPDF（ファイル名「請求書_発行日_宛名_番号.pdf」）をZIPにまとめてダウンロード。<br>「📄 PDF保存」→ その1社だけのPDFファイル（同じファイル名）をすぐ保存。「🖨」→ 印刷画面で開く。<br>あとからでも「書類一覧」の各行の「📄」で1枚ずつPDFを保存できます。</div>
   </div>`;
 }
-function invBatchIssuedPdf(k){
+/* 1社ずつPDFファイルとして保存（2026-12-04 沖「個別に保存できないと意味無い。個別にPDFがそもそも始めにできるように」）
+   以前の「📄 PDF」は印刷画面を開くだけで、ファイルにするには印刷ダイアログで「PDFに保存」を選ぶ必要があった。
+   ZIP と同じ作り方（invRenderPdfBlob）で1枚のPDFを作り、そのままダウンロードする。失敗は必ず画面に出す。 */
+function invBatchIssuedPdf(k,btn){
+  const x=invBatchIssued[k]; if(!x) return;
+  return invSavePdf(invPrintHtml(x.p,x.number,{}),btn);
+}
+function invBatchIssuedPrint(k){
   const x=invBatchIssued[k]; if(!x) return;
   invOpenHtml(invPrintHtml(x.p,x.number,{}));
+}
+async function invLoadPdfLibsSingle(){
+  for(const [g,src] of INV_PDF_LIBS){ if(g==='JSZip') continue; if(!window[g]) await invLoadScript(src); }
+  if(!window.html2canvas||!window.jspdf) throw new Error('PDF作成の部品を読み込めませんでした（通信を確認してください）');
+}
+async function invSavePdf(html,btn){
+  const label=btn?btn.textContent:'';
+  if(btn){ btn.disabled=true; btn.textContent='作成中…'; }
+  try{
+    await invLoadPdfLibsSingle();
+    const blob=await invRenderPdfBlob(html);
+    const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+    a.download=invDocFilename(html)+'.pdf'; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+    if(btn) btn.textContent='✅ 保存しました';
+    setTimeout(()=>{ if(btn){ btn.textContent=label; btn.disabled=false; } },2500);
+  }catch(e){
+    if(btn){ btn.textContent=label; btn.disabled=false; }
+    alert('PDFを作れませんでした: '+String(e&&e.message||e));
+  }
 }
 /* 全員分を個別のPDFファイルにしてZIPでダウンロード（2026-10-06）
    ブラウザの印刷機能は1回に1ファイルしか作れないため、請求書の画面を画像として高解像度（3倍）で描き、
@@ -4321,10 +5514,16 @@ async function invRenderPdfBlob(html){
   ifr.style.cssText='position:fixed;left:-10000px;top:0;width:794px;height:1123px;border:0;background:#fff';
   document.body.appendChild(ifr);
   try{
-    const d=ifr.contentDocument; d.open(); d.write(html.replace(/<div class="noprint">[\s\S]*?<\/div>\s*<\/body>/,'</body>')); d.close();
+    // 紙面を縮める処理（.sheet の CSS zoom・2026-11-18）は PDF では止める（2026-12-04 沖「文字が被ってて読めない」）。
+    // html2canvas は zoom を扱えず、文字の位置は縮めた配置・文字の大きさは元のままで描くため、明細が多い
+    // 請求書（トレタテ宛 11月分など）で全部の文字が重なった。PDF はこの下で A4 ごとに切り分けるので縮める必要がない。
+    const pdfHtml=html.replace(/<div class="noprint">[\s\S]*?<\/div>\s*<\/body>/,'</body>')
+      .replace('</head>','<style>.sheet{zoom:1!important}</style></head>');
+    const d=ifr.contentDocument; d.open(); d.write(pdfHtml); d.close();
     await new Promise(r=>setTimeout(r,200));
     if(d.fonts&&d.fonts.ready) await d.fonts.ready;
     const sheet=d.querySelector('.sheet')||d.body;
+    sheet.style.zoom='';
     const canvas=await window.html2canvas(sheet,{scale:3,backgroundColor:'#ffffff',useCORS:true,logging:false});
     const pdf=new window.jspdf.jsPDF({unit:'mm',format:'a4',orientation:'portrait'});
     const W=186, M=12, pageH=297-M*2;                      // 印刷画面（.sheet 186mm・余白12mm）と同じ大きさ
@@ -4383,6 +5582,8 @@ function invBatchPayload(g){
     subject:r.label, date, due:endOfNextMonth(date),
     memo:note?`【出荷内訳】\n${note}`:'',
     customer_id:c.id, order_ids:g.orders.map(o=>o.id), type:'請求書', proviso:'',
+    // 一部請求済の注文が混ざるときは、入れた明細を控えに残す（残りの明細をまた請求しないように）
+    order_item_ids:g.orders.some(o=>o._part)?g.orders.flatMap(o=>(o.order_items||[]).map(t=>t.id).filter(Boolean)):undefined,
     bank:s.bank||'',
     issuer:{issuer_name:s.issuer_name,issuer_sub:s.issuer_sub,postal:s.postal,address:s.address,tel:s.tel,email:s.email,reg_number:s.reg_number},
     seal:s.seal_data_url||'',
@@ -4423,13 +5624,46 @@ async function invNextNumber(type,dateStr){
   rows.forEach(r=>{const m=(r.doc_number||'').match(/-(\d+)$/);if(m){const n=parseInt(m[1],10);if(n>max)max=n;}});
   return prefix+String(max+1).padStart(3,'0');
 }
+/* 発行の途中で失敗したとき（2026-11-03）
+   見出し・明細・注文の紐付けは別々に保存しているため、以前は明細や紐付けだけ失敗しても「発行済」の見出しが残り、
+   印刷にも進んでいた（明細の無い請求書・二重請求防止の記録が無い請求書ができうる）。
+   いまは見出しを「下書き」で先に作り、明細と紐付けがそろってから「発行済」にする。途中で失敗したら、
+   その書類を取消にして（下書きから開いた書類は下書きに戻して）印刷には進まない。取消にも失敗したら番号を出して知らせる。
+   下書きのまま残ったときは、二重請求の番人（invGuardNoDoubleInvoice）が「もう請求書がある」と止めるので、2枚目はできない */
+async function invAbortIssue(docId,number,err,draftNumber){
+  const why=String((err&&err.message)||err||'');
+  try{
+    if(draftNumber) await sb('PATCH','documents',{status:'下書き',doc_number:draftNumber},`?id=eq.${docId}`);
+    else await sb('PATCH','documents',{status:'取消'},`?id=eq.${docId}`);
+    return `${number} は発行できませんでした（${draftNumber?'下書きに戻しました':'途中まで保存された分は取消にしました'}）。\n理由: ${why}`;
+  }catch(e2){
+    return `${number} は発行できませんでした。\n理由: ${why}\n⚠ 途中まで保存された書類（${number}・下書き）を取消にできませんでした。書類の一覧でこの番号を取消してから、もう一度発行してください（残っている間は、同じ注文の請求書を出せません）。`;
+  }
+}
+// 明細と注文の紐付けを入れてから「発行済」にする（どれかが失敗したら投げる）
+async function invFinishIssue(docId,p){
+  await sb('DELETE','document_items','',`?document_id=eq.${docId}`);
+  if(p.lines&&p.lines.length) await sb('POST','document_items',p.lines.map((l,i)=>({document_id:docId,line_no:i+1,name:l.name,quantity:l.qty,unit:l.unit||null,unit_price:l.price,tax_rate:l.tax!=null?l.tax:8,amount:l.amount||0})));
+  if(p.order_ids&&p.order_ids.length){
+    await sb('DELETE','document_orders','',`?document_id=eq.${docId}`);
+    await sb('POST','document_orders',p.order_ids.map(oid=>({document_id:docId,order_id:oid})));
+  }
+  await sb('PATCH','documents',{status:'発行済'},`?id=eq.${docId}`);
+}
+// 連打・二重送信の防止（発行中に同じボタンをもう一度押しても2枚目を作らない）
+let invIssueBusy=false;
 // 1枚発行（番号確定・明細・注文の紐付け）。失敗は投げる（握り潰さない）
 async function invIssuePayloadNow(p){
   const c=invCalcLines(p.lines);
+  // 月まとめでも、集計した後に別の画面で請求書が作られていたら、その請求先は発行しない（2026-11-08）
+  if(p.type==='請求書' && p.order_ids && p.order_ids.length){
+    const conf=await invAliveInvoiceConflicts(p.order_ids,null,p.order_item_ids);
+    if(conf.length) throw new Error(`同じ注文の請求書がもうあります（${[...new Set(conf.map(x=>x.doc_number))].join('・')}）。集計し直してください`);
+  }
   for(let attempt=0;attempt<4;attempt++){
     const number=await invNextNumber(p.type,p.date);
     const header={doc_type:p.type,doc_number:number,customer_id:p.customer_id,issue_date:p.date,due_date:p.due||null,
-      total_amount:c.total,tax_amount:c.taxTotal,status:'発行済',billing_status:p.type==='請求書'?'未入金':null,
+      total_amount:c.total,tax_amount:c.taxTotal,status:'下書き',billing_status:p.type==='請求書'?'未入金':null,
       partner_name:p.name,subject:p.subject||null,honorific:p.honorific,partner_address:p.address||null,
       memo:p.memo||null,source:'invoice_batch',snapshot:p};
     let rows;
@@ -4437,13 +5671,18 @@ async function invIssuePayloadNow(p){
     catch(e){ const m=String(e.message||''); if(m.includes('23505')||m.includes('duplicate')) continue; throw e; }
     const docId=rows[0]&&rows[0].id;
     if(!docId) throw new Error('書類の保存結果が空でした');
-    await sb('POST','document_items',p.lines.map((l,i)=>({document_id:docId,line_no:i+1,name:l.name,quantity:l.qty,unit:l.unit||null,unit_price:l.price,tax_rate:l.tax!=null?l.tax:8,amount:l.amount||0})));
-    if(p.order_ids&&p.order_ids.length) await sb('POST','document_orders',p.order_ids.map(oid=>({document_id:docId,order_id:oid})));
+    try{ await invFinishIssue(docId,p); }
+    catch(e){ throw new Error(await invAbortIssue(docId,number,e)); }
     return {number,docId,total:c.total};
   }
   throw new Error('請求番号の採番が競合しました。もう一度お試しください');
 }
 async function invBatchIssue(){
+  if(invIssueBusy) return;
+  invIssueBusy=true;
+  try{ await invBatchIssueRun(); } finally{ invIssueBusy=false; }
+}
+async function invBatchIssueRun(){
   const chosen=invBatchChosen(); if(!chosen) return;
   const sum=chosen.reduce((s,g)=>s+g.total,0);
   const warn=chosen.filter(g=>g.warn.length);
@@ -4475,10 +5714,10 @@ function invUpdateLinkedNote(){
   if(!el) return;
   if(invLinkedOrderIds.length){
     el.style.display='';
-    el.innerHTML=`🔗 この請求書には <strong>${invLinkedOrderIds.length}件の注文</strong> が紐付いています（発行すると請求済みになり、二重請求を防ぎます）。 <a href="javascript:void(0)" onclick="invClearLinked()" style="font-weight:700">紐付けを外す</a>`;
+    el.innerHTML=`🔗 この請求書には <strong>${invLinkedOrderIds.length}件の注文</strong>${invLinkedItemIds.length?`（選んだ明細 ${invLinkedItemIds.length}点）`:''} が紐付いています（発行すると請求済みになり、二重請求を防ぎます）。 <a href="javascript:void(0)" onclick="invClearLinked()" style="font-weight:700">紐付けを外す</a>`;
   }else{ el.style.display='none'; el.innerHTML=''; }
 }
-function invClearLinked(){ invLinkedOrderIds=[]; invUpdateLinkedNote(); }
+function invClearLinked(){ invLinkedOrderIds=[]; invLinkedItemIds=[]; invUpdateLinkedNote(); }
 
 // ── 印刷（発行・再印刷・プレビュー共通。ペイロードから描画＝発行後はスナップショットで不変） ──
 function invRenderPrint(p,number,opts){
@@ -4567,7 +5806,29 @@ function invPrintHtml(p,number,opts){
   .noprint{text-align:center;margin:18px 0}
   .noprint button{font-size:14px;padding:10px 22px;margin:0 6px;cursor:pointer;border:1px solid #888;border-radius:6px;background:#f7f7f2}
   @media print{.noprint{display:none}body{padding:0}.sheet{max-width:none;padding:10mm 8mm}}
-</style></head><body>
+  /* 1枚に収める（2026-11-18）: まるい向け納品書（明細1行）で、合計（税込）だけが2ページ目に送られた。
+     パソコンによって文字の高さが違い、行が高くなると A4 1枚を超えるため。
+     ・合計の表・明細の行は途中で切らない
+     ・印刷の前に紙面の高さを測り、A4 1枚（上下余白を除く 273mm）を超える分だけ全体を縮める（最小 0.6 倍）
+       それでも収まらないほど明細が多いときは、縮めすぎずに次のページへ送る（合計の表は分けない） */
+  tr{break-inside:avoid}
+  .sums,.totalbox,.bank{break-inside:avoid}
+</style>
+<script>
+(function(){
+  var MM=96/25.4, AVAIL=(297-24)*MM*0.96, MIN=0.6;
+  function fit(){
+    var s=document.querySelector('.sheet'); if(!s) return;
+    s.style.zoom='';
+    var h=s.getBoundingClientRect().height;
+    var z=h>AVAIL?Math.max(MIN,AVAIL/h):1;
+    if(z<1) s.style.zoom=String(Math.floor(z*1000)/1000);
+  }
+  window.__docFit=fit;
+  window.addEventListener('load',fit);
+  window.addEventListener('beforeprint',fit);
+})();
+<\/script></head><body>
 <div class="sheet">
   ${opts.voided?'<div class="void">取消</div>':''}
   <h1>${spec.title}</h1>
@@ -4632,7 +5893,7 @@ async function invSaveDraft(){
     doc_type:invType,customer_id:p.customer_id,issue_date:p.date,due_date:p.due||null,
     total_amount:c.total,tax_amount:c.taxTotal,status:'下書き',partner_name:p.name||null,
     subject:p.subject||null,honorific:p.honorific,partner_address:p.address||null,
-    memo:p.memo||null,source:'invoice_ui',snapshot:p
+    memo:p.memo||null,source:'invoice_ui',snapshot:p,department:p.department||null
   };
   try{
     if(invEditingId){
@@ -4650,11 +5911,28 @@ async function invSaveDraft(){
 
 // ── 発行（番号確定・明細保存・印刷） ──
 async function invIssue(){
+  if(invIssueBusy) return;   // 発行中にもう一度押されても2枚目を作らない
+  invIssueBusy=true;
+  try{ await invIssueRun(); } finally{ invIssueBusy=false; }
+}
+async function invIssueRun(){
   const p=invCollect();
   if(!p.name){alert('宛名（請求先名）を入力してください');return}
   if(!p.lines.length){alert('明細を1行以上入力してください');return}
+  // 取り込んだ注文に、もう請求書が無いかをデータベースで確かめる（編集中の請求書そのものは除く・2026-11-08）
+  if(invType==='請求書' && p.order_ids && p.order_ids.length){
+    if(!(await invGuardNoDoubleInvoice(p.order_ids,id=>id,invEditingId||null,p.order_item_ids))) return;
+  }
   const c=invCalcLines(p.lines);
-  if(!confirm(`${invType}を発行します。\n\n宛名: ${p.name} ${p.honorific}\n合計: ¥${c.total.toLocaleString()}（税込・内消費税 ¥${c.taxTotal.toLocaleString()}）\n\n発行すると${invSpec().numberLabel}が確定し、以後この${invType}は編集できません（訂正は一覧から「取消」→「複製」で再発行）。よろしいですか？`)) return;
+  // 発行前の点検（止めはしないが、確認画面の先頭に出す）
+  const warns=[];
+  const zero=invLines.map((l,i)=>invLineNeedsPrice(l)?i+1:null).filter(Boolean);
+  if(zero.length) warns.push(`⚠ 単価が空の行があります（${zero.join('・')}行目・金額0円）`);
+  if(invType==='請求書' && !String(p.bank||'').trim()) warns.push(`⚠ 振込先が空です（右の「発行元・振込先・社判の設定」に${invDept==='alco'?'アルコの':''}口座を入れてください）`);
+  if(p.due && p.date && p.due<p.date && invType==='請求書') warns.push('⚠ お支払期限が発行日より前になっています');
+  const fr8=invLines.map((l,i)=>(INV_TAX10_RE.test(l.name||'')&&l.tax===8)?i+1:null).filter(Boolean);
+  if(fr8.length) warns.push(`⚠ 送料・手数料などが8%のままの行があります（${fr8.join('・')}行目）`);
+  if(!confirm(`${warns.length?warns.join('\n')+'\n\n':''}${invType}を発行します。\n\n宛名: ${p.name} ${p.honorific}\n合計: ¥${c.total.toLocaleString()}（税込・内消費税 ¥${c.taxTotal.toLocaleString()}）\n\n発行すると${invSpec().numberLabel}が確定し、以後この${invType}は編集できません（訂正は一覧から「取消」→「複製」で再発行）。よろしいですか？`)) return;
 
   for(let attempt=0;attempt<3;attempt++){
     try{
@@ -4665,35 +5943,32 @@ async function invIssue(){
       return;
     }
     const number=document.getElementById('invNumber').value;
+    // 見出しは「下書き」で保存し、明細・注文の紐付けがそろってから「発行済」にする（invFinishIssue）。
+    // 以前は明細・紐付けの保存に失敗しても警告だけ出して印刷に進み、明細の無い／紐付けの無い発行済みが残りえた
     const header={
       doc_type:invType,doc_number:number,customer_id:p.customer_id,issue_date:p.date,due_date:p.due||null,
-      total_amount:c.total,tax_amount:c.taxTotal,status:'発行済',billing_status:invType==='請求書'?'未入金':null,
+      total_amount:c.total,tax_amount:c.taxTotal,status:'下書き',billing_status:invType==='請求書'?'未入金':null,
       partner_name:p.name,subject:p.subject||null,honorific:p.honorific,partner_address:p.address||null,
-      memo:p.memo||null,source:'invoice_ui',snapshot:p
+      memo:p.memo||null,source:'invoice_ui',snapshot:p,department:p.department||null
     };
     try{
       let docId=invEditingId;
+      const draftNumber=docId?((invListRows.find(r=>r.id===docId)||{}).doc_number||('DRAFT-'+Date.now().toString(36).toUpperCase())):null;
       if(docId){
         await sb('PATCH','documents',header,`?id=eq.${docId}`);
       }else{
         const rows=await sb('POST','documents',[header]);
         docId=rows[0]&&rows[0].id;
       }
-      if(docId){
-        try{
-          await sb('DELETE','document_items','',`?document_id=eq.${docId}`);
-          await sb('POST','document_items',p.lines.map((l,i)=>({
-            document_id:docId,line_no:i+1,name:l.name,quantity:l.qty,unit:l.unit||null,
-            unit_price:l.price,tax_rate:l.tax!=null?l.tax:8,amount:l.amount||0
-          })));
-        }catch(e){console.error('明細保存エラー',e); alert('⚠ 明細の保存に失敗しました。請求書ヘッダーは保存済みですが明細が空の可能性があります。もう一度保存し直してください。\n\n'+String(e.message||e));}
-        // 取り込んだ注文を紐付け（二重請求防止）
-        if(p.order_ids && p.order_ids.length){
-          try{
-            await sb('DELETE','document_orders','',`?document_id=eq.${docId}`);
-            await sb('POST','document_orders',p.order_ids.map(oid=>({document_id:docId,order_id:oid})));
-          }catch(e){console.error('注文紐付けエラー',e); alert('⚠ 注文の紐付け保存に失敗しました。二重請求防止の記録が残っていない可能性があります。\n\n'+String(e.message||e));}
-        }
+      if(!docId){ alert('⚠ 書類の保存結果が空でした。発行していません。もう一度お試しください。'); return; }
+      try{ await invFinishIssue(docId,p); }
+      catch(e){
+        console.error('発行の途中で失敗',e);
+        const msg=await invAbortIssue(docId,number,e,draftNumber);
+        if(!draftNumber) invEditingId=null;
+        loadInvoiceList();
+        alert('⚠ '+msg+'\n\n印刷はしていません。入力した内容はそのまま残っています。もう一度「発行する」を押してください。');
+        return;
       }
       invRenderPrint(p,number,{});
       invResetForm();
@@ -4716,7 +5991,9 @@ async function loadInvoiceList(){
   const body=document.getElementById('invListBody');
   if(!body) return;
   try{
-    invListRows=await sb('GET','documents','',`?doc_type=eq.${encodeURIComponent(invListType)}&order_id=is.null&order=created_at.desc&limit=300`);
+    // 書類発行タブで注文から作った書類（documents.order_id あり）も出す。以前は order_id=is.null で除いていて、
+    // そこで作った請求書が一覧に出ず、取消・入金・再印刷ができなかった（2026-12-17 INV-202612-068 の取消が見えなかった）
+    invListRows=await sb('GET','documents','',`?doc_type=eq.${encodeURIComponent(invListType)}&order=created_at.desc&limit=1000`);
     invPayMap={};
     const ids=invListRows.filter(r=>r.status!=='下書き').map(r=>r.id);
     if(ids.length&&invListType==='請求書'){
@@ -4774,17 +6051,23 @@ function renderInvoiceList(){
       // 次の書類へ変換（見積書→納品書/請求書、納品書→請求書、請求書→領収書）
       const conv=isVoid?'':spec.next.map(n=>
         `<button class="btn btn-outline btn-sm" title="この${invListType}の内容を引き継いで${n}を作ります" onclick="invConvert('${r.id}','${n}')">→${n}</button>`).join('');
-      acts=`<button class="btn btn-outline btn-sm" onclick="invReprint('${r.id}')">🖨</button>
+      acts=`<button class="btn btn-outline btn-sm" onclick="invReprint('${r.id}')" title="印刷画面で開く">🖨</button>
+            <button class="btn btn-outline btn-sm inv-row-pdf" onclick="invSavePdfDoc('${r.id}',this)" title="PDFファイルとして保存">📄</button>
             ${!isVoid&&invListType==='請求書'&&st!=='入金済'?`<button class="btn btn-green btn-sm" onclick="invRecordPayment('${r.id}')">💰 入金</button>`:''}
             ${conv}
             <button class="btn btn-outline btn-sm" onclick="invCopy('${r.id}')" title="内容をコピーして新規作成">複製</button>
             ${!isVoid?`<button class="btn btn-sm" style="color:var(--red)" onclick="invVoid('${r.id}')">取消</button>`:''}`;
     }
+    // 差替えの関係（取消した書類を複製して出し直したもの）を番号の下に出す（2026-11-03）
+    const rep=r.snapshot&&r.snapshot.replaces;
+    const repBy=invListRows.find(x=>x.snapshot&&x.snapshot.replaces&&x.snapshot.replaces.doc_id===r.id);
+    const relNote=(rep?`<br><span style="font-size:.68rem;font-weight:400;color:var(--text2)">← ${esc(rep.doc_number||'')} の差替え</span>`:'')
+      +(repBy?`<br><span style="font-size:.68rem;font-weight:400;color:var(--text2)">→ ${esc(repBy.doc_number||'')} に差替え</span>`:'');
     return `<tr style="${isVoid?'opacity:.55':''}">
-      <td style="font-weight:700;color:var(--gold);white-space:nowrap">${esc(isDraft?'（下書き）':r.doc_number||'')}</td>
+      <td style="font-weight:700;color:var(--gold);white-space:nowrap">${esc(isDraft?'（下書き）':r.doc_number||'')}${relNote}</td>
       <td>${r.issue_date||'--'}</td>
       <td>${r.due_date||'--'}</td>
-      <td>${esc(r.partner_name||'--')}${r.subject?`<br><span style="font-size:.72rem;color:var(--text2)">${esc(r.subject)}</span>`:''}</td>
+      <td>${esc(r.partner_name||'--')}${r.source==='doc_ui'?'<br><span style="font-size:.72rem;color:var(--text2)">書類発行タブで作成</span>':''}${r.subject?`<br><span style="font-size:.72rem;color:var(--text2)">${esc(r.subject)}</span>`:''}${r.snapshot&&r.snapshot.kind==='other'?`<br><span style="font-size:.72rem;color:var(--gold)">お肉以外${r.department==='alco'?'・アルコ本体':''}</span>`:''}</td>
       <td style="white-space:nowrap">&yen;${Number(r.total_amount||0).toLocaleString()}</td>
       <td><span class="badge" style="${INV_BADGE[st]||''}">${st}</span></td>
       <td style="white-space:nowrap;font-size:.8rem">${paid?'&yen;'+paid.toLocaleString():'--'}</td>
@@ -4795,7 +6078,9 @@ function renderInvoiceList(){
 
 function invFillFormFrom(r,asCopy,forceType){
   const p=r.snapshot||{};
+  invCopySource=null;   // 差替え元は invCopy（取消した書類の複製）のときだけ付け直す
   invType=forceType||p.type||r.doc_type||'請求書';
+  invKind=p.kind==='other'?'other':'meat'; invDept=invKind==='other'&&p.department==='alco'?'alco':'gibier';
   invApplyTypeUI();
   const pv=document.getElementById('invProviso');
   if(pv) pv.value=(invType==='領収書')?(p.proviso||p.subject||''):'';
@@ -4808,12 +6093,16 @@ function invFillFormFrom(r,asCopy,forceType){
   document.getElementById('invMemo').value=p.memo||r.memo||'';
   document.getElementById('invDate').value=asCopy?today():(p.date||r.issue_date||today());
   document.getElementById('invDue').value=asCopy?invDueDefault(invType):(p.due||r.due_date||'');
-  invLines=(p.lines&&p.lines.length?p.lines:[]).map(l=>({name:l.name||'',qty:l.qty!=null?l.qty:'',unit:l.unit||'',price:l.price!=null?l.price:'',tax:l.tax!=null?l.tax:8}));
+  // 保存済みの税率・単位は、品名を直しても自動で変えない（_taxTouched/_unitTouched）
+  invLines=(p.lines&&p.lines.length?p.lines:[]).map(l=>({name:l.name||'',qty:l.qty!=null?l.qty:'',unit:l.unit||'',price:l.price!=null?l.price:'',tax:l.tax!=null?l.tax:8,_taxTouched:true,_unitTouched:true}));
   if(!invLines.length) invLines=[newInvLine()];
   // 複製時は注文の紐付けを引き継がない（同じ注文を二重請求しないため）
   invLinkedOrderIds=asCopy?[]:((p.order_ids||[]).slice());
+  invLinkedItemIds=asCopy?[]:((p.order_item_ids||[]).slice());
   renderInvLines();
   invUpdateLinkedNote();
+  // 納品記録も開いた書類の取引先のものに読み直す（前の取引先の一覧が残らないように）
+  invPullAuto(document.getElementById('invCustomerId').value);
 }
 /* 未入金サマリー（請求書のみ）：期限超過と未入金合計を一覧の上に出す */
 function invRenderUnpaidBar(){
@@ -4847,10 +6136,11 @@ function invConvert(id,toType){
   invUpdateEditBanner();
   // 変換元の注文紐付けは請求書のときだけ引き継ぐ（二重請求の判定に使うため）
   invLinkedOrderIds=(toType==='請求書'&&r.snapshot&&r.snapshot.order_ids)?r.snapshot.order_ids.slice():[];
+  invLinkedItemIds=(toType==='請求書'&&r.snapshot&&Array.isArray(r.snapshot.order_item_ids))?r.snapshot.order_item_ids.slice():[];
   invUpdateLinkedNote();
   const due=document.getElementById('invDue');
   if(due) due.value=invDueDefault(toType);
-  regenInvNumber();
+  regenInvNumberUI();
   window.scrollTo({top:0,behavior:'smooth'});
   alert(`${r.doc_type||'書類'} ${r.doc_number||''} の内容を ${toType} に引き継ぎました。\n内容を確認して「発行する」を押してください。`);
 }
@@ -4864,15 +6154,37 @@ function invEdit(id){
   invUpdateEditBanner();
   window.scrollTo({top:0,behavior:'smooth'});
 }
+/* 複製（2026-11-03）
+   - 取消した書類を複製したとき（＝訂正して出し直す）: 元の注文の紐付けも引き継ぎ、「どの番号の差替えか」を書類に残す。
+     以前は紐付けを引き継がなかったため、出し直した請求書の注文が「未請求」に見え、月まとめでもう一度請求されうる状態だった
+   - 有効な書類を複製したとき: 紐付けは引き継がない（同じ注文の二重請求を防ぐ）。元が有効なままであることを知らせる */
+let invCopySource=null;
 function invCopy(id){
   const r=invListRows.find(x=>x.id===id);
   if(!r) return;
   invFillFormFrom(r,true);
   invEditingId=null;
+  const voided=r.status==='取消';
+  const oids=(r.snapshot&&Array.isArray(r.snapshot.order_ids))?r.snapshot.order_ids.slice():[];
+  invCopySource=voided?{doc_id:r.id,doc_number:r.doc_number}:null;
+  if(voided&&oids.length){
+    invLinkedOrderIds=oids;
+    // 明細を選んで出した請求書（モモとロースを分けた等）は、選んだ明細もそのまま引き継ぐ（注文まるごとにしない）
+    invLinkedItemIds=Array.isArray(r.snapshot.order_item_ids)?r.snapshot.order_item_ids.slice():[];
+  }
+  invUpdateLinkedNote();
   invUpdateEditBanner();
-  regenInvNumber();
+  regenInvNumberUI();
   window.scrollTo({top:0,behavior:'smooth'});
-  alert('内容をコピーしました。確認して「発行する」で新しい番号で発行されます。');
+  alert(voided
+    ? `取消済みの ${r.doc_number} の内容をコピーしました（差替えとして記録します${oids.length?`・注文${oids.length}件の紐付けも引き継ぎました`:''}）。\n直して「発行する」を押すと新しい番号で発行されます。`
+    : `内容をコピーしました。確認して「発行する」で新しい番号で発行されます。\n⚠ 元の ${r.doc_number||'書類'} は有効なままです。訂正して出し直すときは、先に元の書類を「取消」してから複製してください（二重請求を防ぐため、有効な書類からの複製は注文の紐付けを引き継ぎません）。`);
+}
+function invSavePdfDoc(id,btn){
+  const r=invListRows.find(x=>x.id===id);
+  if(!r) return;
+  if(!r.snapshot){alert('この書類には再印刷用データがありません');return}
+  return invSavePdf(invPrintHtml(r.snapshot,r.doc_number,{voided:r.status==='取消'}),btn);
 }
 function invReprint(id){
   const r=invListRows.find(x=>x.id===id);

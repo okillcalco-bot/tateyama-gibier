@@ -82,6 +82,8 @@ const invOthers = (h, me) => !['A食堂', 'B商店', 'トレタテ', 'ノブレ�
     }
     if (/\/document_items\b/.test(url)) { if (m === 'POST') docItems.push(...body()); return J([], 201); }
     if (/\/documents\b/.test(url)) {
+      // 本番と同じく「発行済」への更新（PATCH id=eq.）を保存済みの行に反映する（2026-11-03 見出しは下書き→明細・紐付け→発行済の順になった）
+      if (m === 'PATCH') { const id = (url.match(/id=eq\.([^&]+)/) || [])[1]; const row = docs.find(d => d.id === id); if (row) Object.assign(row, JSON.parse(req.postData() || '{}')); return J(row ? [row] : []); }
       if (m === 'POST') { const h = body()[0]; const row = { id: 'd' + (docs.length + 1), ...h }; docs.push(row); return J([row], 201); }
       if (/doc_number=like/.test(url)) return J(docs.map(d => ({ doc_number: d.doc_number })));
       const ids = (url.match(/id=in\.\(([^)]*)\)/) || [])[1];
@@ -153,6 +155,23 @@ const invOthers = (h, me) => !['A食堂', 'B商店', 'トレタテ', 'ノブレ�
   ck('送料: 4個口・6,960円 → 4個×1,740円', fl.some(l => /9\/28納品　送料（クール120）$/.test(l.name) && l.qty === 4 && l.unit === '個' && l.price === 1740), JSON.stringify(fl));
   ck('送料: 箱のサイズ違いで割り切れない（2個口・2,430円）→ 1式・品名に「2個口」', fl.some(l => /送料（2個口）$/.test(l.name) && l.qty === 1 && l.unit === '式' && l.price === 2430), JSON.stringify(fl));
   ck('送料: 個口数が無い出荷は従来どおり 1個', fl.some(l => /9\/29納品　送料（クール140）$/.test(l.name) && l.qty === 1 && l.price === 1450), JSON.stringify(fl));
+  // 5d. 箱ごとのサイズと金額が備考にある出荷（2026-10-30 沖: 9/23 の「送料（クール120）1個 3,040円」が二重計上に見えた。
+  //     実際は 100サイズ 1,300円＋120サイズ 1,740円 の2箱）→ 箱ごとの行。日付の並びは 肉→送料 のまま
+  const box = await page.evaluate(() => invBuildLinesFromOrders([
+    { delivery_date: '2026-09-23', order_items: [{ species: 'キョン', part_name: '枝肉（全体）', weight_kg: 10.15, subtotal: 30453 }], shipments: [{ freight: 3040, size_code: 120, is_cool: true, package_count: 2, notes: '直販（注文なし） 植山 ／ 送料: ヤマト 2箱 391151252306（100・1,300円）＋391152050100（120・1,740円）の合計' }] },
+    { delivery_date: '2026-09-15', order_items: [{ species: 'キョン', part_name: '枝肉（全体）', weight_kg: 9.65, subtotal: 28953 }], shipments: [{ freight: 1740, size_code: 120, is_cool: true, package_count: 1, notes: '送料: ヤマト 391094896942（クール120・1,740円）' }] },
+    { delivery_date: '2026-09-25', order_items: [{ species: 'イノシシ', part_name: 'ロース', weight_kg: 5, subtotal: 19000 }], shipments: [{ freight: 3480, size_code: 120, is_cool: true, package_count: 2, notes: '2箱（120・1,740円）＋（120・1,740円）' }] },
+    { delivery_date: '2026-09-26', order_items: [{ species: 'イノシシ', part_name: 'ロース', weight_kg: 5, subtotal: 19000 }], shipments: [{ freight: 3000, size_code: 120, is_cool: true, package_count: 2, notes: '2箱（100・1,300円）＋（120・1,740円）' }] },
+  ], {}, 'standard').map(l => [l.name, l.qty, l.unit, l.price]));
+  const boxNames = box.map(b => b[0]);
+  ck('送料: 2箱（100・1,300円＋120・1,740円）→ 箱ごとに2行（クール100 1個 1,300円・クール120 1個 1,740円）',
+    box.some(b => b[0] === '9/23納品　送料（クール100）' && b[1] === 1 && b[3] === 1300) && box.some(b => b[0] === '9/23納品　送料（クール120）' && b[1] === 1 && b[3] === 1740) && !box.some(b => /9\/23/.test(b[0]) && b[3] === 3040 || /9\/23/.test(b[0]) && b[3] === 1520), JSON.stringify(box));
+  ck('送料: 箱ごとに分けても日付ごとの 肉→送料 の並び（9/15 枝肉・送料 → 9/23 枝肉・送料100・送料120）',
+    boxNames.indexOf('9/15納品　キョン 枝肉') < boxNames.indexOf('9/15納品　送料（クール120）') && boxNames.indexOf('9/15納品　送料（クール120）') < boxNames.indexOf('9/23納品　キョン 枝肉')
+      && boxNames.indexOf('9/23納品　キョン 枝肉') < boxNames.indexOf('9/23納品　送料（クール100）') && boxNames.indexOf('9/23納品　送料（クール100）') < boxNames.indexOf('9/23納品　送料（クール120）'), JSON.stringify(boxNames));
+  ck('送料: 1箱の出荷の備考（クール120・1,740円）は従来どおり1行・1個', box.filter(b => /9\/15納品　送料/.test(b[0])).length === 1 && box.some(b => b[0] === '9/15納品　送料（クール120）' && b[1] === 1 && b[3] === 1740), JSON.stringify(box));
+  ck('送料: 同じサイズ・同じ金額の2箱はまとめて 2個×1,740円', box.some(b => b[0] === '9/25納品　送料（クール120）' && b[1] === 2 && b[3] === 1740), JSON.stringify(box));
+  ck('送料: 箱の金額の合計が送料と合わないときは分けない（従来の1行。黙って金額を変えない）', box.filter(b => /9\/26納品　送料/.test(b[0])).length === 1 && box.some(b => /9\/26納品　送料/.test(b[0]) && b[1] * b[3] === 3000), JSON.stringify(box));
   ck('明細の行に内部用の日付キー（_d）が残らない', await page.evaluate(() => invBuildLinesFromOrders([{ delivery_date: '2026-09-11', order_items: [{ species: 'イノシシ', part_name: 'ロース', weight_kg: 1, subtotal: 3800 }], shipments: [{ freight: 800, size_code: 60, is_cool: true }] }], {}, 'standard').every(l => !('_d' in l))), '');
 
   // 10. 請求書の送り方
@@ -165,6 +184,9 @@ const invOthers = (h, me) => !['A食堂', 'B商店', 'トレタテ', 'ノブレ�
   const lbl = await page.evaluate(() => window.__lbl ? window.__lbl.document._h : '');
   ck('宛名ラベルは「紙で郵送」の請求先だけ（A食堂・B商店。現金・未設定は出さない）', /A食堂　御中/.test(lbl) && /B商店　様/.test(lbl) && !/K現金/.test(lbl) && !/ノブレスオブリージュ/.test(lbl), '');
   ck('郵便番号と住所を分けて載せ、建物名も付ける', /〒123-4567/.test(lbl) && /東京都A区1-1 Aビル2F/.test(lbl), '');
+  // シートを使い切る（2026-11-05 沖「1回で1枚使い切りになるから、24枚全部使えるように」）: 2枚目から＝残り23面を2件で 12・11
+  const nA = (lbl.match(/A食堂　御中/g) || []).length, nB = (lbl.match(/B商店　様/g) || []).length;
+  ck('宛名ラベルはシートを使い切る（残り23面を2件で12枚・11枚）', nA + nB === 23 && [nA, nB].sort().join(',') === '11,12', nA + ',' + nB);
   ck('住所の無い請求先は「住所未登録」と出して知らせる', /住所未登録/.test(lbl) && /B商店/.test(await page.evaluate(() => window.__alert || '')), '');
   // 実寸: KML-506（A4・70×33.9mm・3列×8段・上余白12.9mm）に合っているか測る
   const lp = await ctx.newPage();
@@ -237,11 +259,12 @@ const invOthers = (h, me) => !['A食堂', 'B商店', 'トレタテ', 'ノブレ�
   ck('発行後に「発行した請求書」の一覧が出て、1社ずつ「📄 PDF」ボタンがある', /2026年9月分の発行済み請求書 4件/.test(issued) && nBtn === 4 && /INV-202610-001/.test(issued), issued.slice(0, 160));
   await page.evaluate(() => { window.__one = []; window.open = () => { const w = { document: { _h: '', open() {}, write(h) { this._h += h; }, close() {} }, close() {} }; window.__one.push(w); return w; }; });
   const firstName = await page.evaluate(() => invBatchIssued[0].p.name);
-  await page.evaluate(() => document.querySelector('#invBatchIssued .inv-issued-pdf').click());
+  // 2026-12-04: 「📄 PDF保存」はファイルを直接保存する（invoice-pdf-single-save で測る）。印刷画面は「🖨」で開く
+  await page.evaluate(() => document.querySelector('#invBatchIssued .inv-issued-print').click());
   const one = await page.evaluate(() => window.__one[0] ? window.__one[0].document._h : '');
   const sheetsInOne = (one.match(/<div class="sheet">/g) || []).length;
   const title = (one.match(/<title>([^<]*)<\/title>/) || [])[1] || '';
-  ck('「📄 PDF」で、その請求先1社だけの請求書が開く', sheetsInOne === 1 && one.includes(firstName) && invOthers(one, firstName), title);
+  ck('「🖨」で、その請求先1社だけの請求書が開く', sheetsInOne === 1 && one.includes(firstName) && invOthers(one, firstName), title);
   ck('PDFのファイル名は「請求書_発行日_宛名_番号」', new RegExp('^請求書_20261006_' + firstName + '_INV-202610-00[1-4]$').test(title), title);
   const op = await ctx.newPage(); await op.setContent(one, { waitUntil: 'load' });
   const onePdf = (await op.pdf({ format: 'A4', preferCSSPageSize: true })).toString('latin1');

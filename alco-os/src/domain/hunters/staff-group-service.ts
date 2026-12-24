@@ -1,6 +1,7 @@
 import type { DbPort, Row } from "@/lib/db/port";
 import { writeAuditLog, type AuditContext } from "@/domain/audit/audit-log-service";
 import { normalizeKeyword } from "./hunter-keywords";
+import { jstDateTimeLabel } from "./jst";
 
 /**
  * スタッフのLINEグループへの通知（0028）。
@@ -213,13 +214,10 @@ export interface DeliveryNoticeParams {
   receivedAt: Date;
   /** 本日の受入可否（org_settings） */
   accepting: boolean | null;
-}
-
-function formatTime(date: Date): string {
-  return `${date.getMonth() + 1}月${date.getDate()}日 ${String(date.getHours()).padStart(
-    2,
-    "0",
-  )}:${String(date.getMinutes()).padStart(2, "0")}`;
+  /** 頭数・種類・着くころ（例: イノシシ 2頭・30分くらい）。まだ聞けていなければ null */
+  summary?: string | null;
+  /** 引取依頼なら true */
+  pickup?: boolean;
 }
 
 /**
@@ -230,9 +228,10 @@ function formatTime(date: Date): string {
  */
 export function buildDeliveryNoticeMessage(params: DeliveryNoticeParams): string {
   const lines = [
-    "【搬入の連絡】",
+    params.pickup ? "【引取依頼】" : "【搬入連絡】",
     `捕獲者：${params.hunterName ?? "お名前の確認まちの方"}`,
-    `受信：${formatTime(params.receivedAt)}`,
+    ...(params.summary ? [`内容：${params.summary}`] : []),
+    `受信：${jstDateTimeLabel(params.receivedAt)}`,
   ];
   if (params.accepting === false) {
     lines.push("本日は受け入れを止めています。対応をお願いします。");
