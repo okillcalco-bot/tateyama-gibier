@@ -7,6 +7,7 @@
 <meta name="apple-mobile-web-app-title" content="納品">
 <title>道の駅 納品・店頭在庫 | 館山ジビエセンター</title>
 <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+<script src="product-label.js?v=20261225"></script>
 <style>
 :root {
   --bg: #f5f6f2; --surface: #ffffff; --surface2: #eff1ea;
@@ -610,6 +611,9 @@ function productByCode(code) {
 // 袋（在庫表の行）→ 小売の商品。厚み（2mm等）とグラムが商品名に入っているものを探す
 function packToProductAuto(inv) {
   const name = String(inv.process_type || inv.part_name || '');
+  // 惣菜・小売ラインの袋は、商品名をそのまま持っている（実際に量った重さなのでグラムでは当てられない）
+  const same = products.filter(p => p.name === name);
+  if (same.length === 1) return same[0];
   const g = Math.round((parseFloat(inv.weight_kg != null ? inv.weight_kg : inv.weight) || 0) * 1000);
   if (!g) return null;
   const mm = (name.match(/(\d+(?:\.\d+)?)\s*mm/) || [])[1];
@@ -859,120 +863,7 @@ async function productLabelsLoad() {
   productLabels = (await settingGet('product_labels')) || {};
   return productLabels;
 }
-function labelExpiry(item, base) {
-  const d = new Date(base || Date.now());
-  if (item.days) d.setDate(d.getDate() + item.days);
-  else {
-    const day = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + (item.months || 0));
-    d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));   // 8/31+6か月→2/28
-  }
-  return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`;
-}
-// プラスチック製容器包装の識別マーク（簡略。正式な版下が届いたら差し替える）
-const PLA_MARK_SVG = '<svg viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg"><g fill="none" stroke="#000" stroke-width="6"><path d="M12 22 V14 Q12 8 18 8 H44"/><path d="M48 38 V46 Q48 52 42 52 H16"/></g><path d="M40 1 L54 8 L40 15 Z"/><path d="M20 45 L6 52 L20 59 Z"/><text x="30" y="38" font-size="20" font-weight="bold" text-anchor="middle" font-family="sans-serif">プラ</text></svg>';
-function barcodeSvg(code, h) {
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  // 13桁はJAN（EAN-13）で刷る。道の駅のレジでも読める。8桁（自前の番号）はCODE128のまま
-  const isJan = /^\d{13}$/.test(code);
-  JsBarcode(svg, code, isJan ? { format: 'EAN13', width: 2, height: h || 70, displayValue: false, margin: 0, marginLeft: 24, marginRight: 16, flat: true }
-                             : { format: 'CODE128', width: 2, height: 60, displayValue: false, margin: 0 });
-  // JsBarcode のSVGには viewBox が無く、CSSで縮めると端が切れていた。viewBox を付けて全体を縮める
-  svg.setAttribute('viewBox', `0 0 ${parseFloat(svg.getAttribute('width'))} ${parseFloat(svg.getAttribute('height'))}`);
-  svg.setAttribute('preserveAspectRatio', 'none');
-  return svg.outerHTML;
-}
-function skuLabelHtml(list, labels, today) {
-  labels = labels || {};
-  const items = labels.items || {}, mk = labels.maker || {}, fc = labels.factory || {};
-  const body = list.map(({ product, n }) => {
-    const code = productCodes[product.id];
-    const it = items[product.id];
-    const m = String(product.name).match(/^(.*?)\s*(\d+\s*g)$/);
-    const nm = m ? m[1] : product.name, amt = m ? m[2] : '';
-    let one;
-    if (it) {
-      one = `<div class="lb full" data-pid="${esc(product.id)}"><div class="t">${esc(it.title || nm)}</div><div class="tb">
-        <div class="r"><b>名称</b> ${esc(it.kind || '')}</div>
-        <div class="r"><b>原材料名</b> ${esc(it.raw || '')}</div>
-        ${(it.extra || []).map(([k, v]) => `<div class="r"><b>${esc(k)}</b> ${esc(v)}</div>`).join('')}
-        <div class="r"><b>内容量</b> <span class="big">${esc(it.amount || amt)}</span>　<b class="nw">保存方法</b> <span class="nw">${esc(it.storage || '−18℃以下')}</span></div>
-        <div class="r"><b>賞味期限</b> <span class="big">${labelExpiry(it, today)}</span></div>
-        <div class="r"><b>製造者</b> ${esc([mk.name, mk.addr, mk.tel ? 'TEL' + mk.tel : ''].filter(Boolean).join(' '))}</div>
-        ${fc.name || fc.addr ? `<div class="r"><b>製造所</b> ${esc([fc.name, fc.addr].filter(Boolean).join(' '))}</div>` : ''}</div>
-        <div class="note"><span>${esc(it.note || '中心まで十分加熱してください')}</span></div>
-        <div class="sp"></div><div class="foot"><div class="fb"><div class="bc">${barcodeSvg(code, 60)}</div><div class="bct">${esc(code)}</div></div><div class="pm">${PLA_MARK_SVG}</div></div></div>`;
-    } else {
-      one = `<div class="lb"><div class="o">館山産　ジビエ</div><div class="p">${esc(nm)}</div>${amt ? `<div class="w">${esc(amt)}</div>` : ''}
-        <div class="sp"></div><div class="bc">${barcodeSvg(code)}</div><div class="bct">${esc(code)}</div><div class="mk">館山ジビエセンター</div></div>`;
-    }
-    return one.repeat(Math.max(0, n));
-  }).join('');
-  const css = `@page { size: 40mm 60mm; margin: 0; } * { box-sizing:border-box; margin:0; padding:0; }
-    .lb { width:40mm; height:60mm; font-family:'Meiryo','Yu Gothic',sans-serif; padding:3mm .5mm 3mm 4.5mm; display:flex; flex-direction:column; overflow:hidden; page-break-after:always; }
-    .o { font-size:8.5pt; font-weight:bold; border-bottom:.5pt solid #000; padding-bottom:.4mm; white-space:nowrap; }
-    .p { font-size:12pt; font-weight:bold; margin-top:1mm; line-height:1.25; }
-    .w { font-size:15pt; font-weight:bold; margin-top:.5mm; }
-    .sp { flex:1 1 auto; }
-    .bc { flex:0 0 17mm; display:flex; align-items:center; justify-content:center; }
-    .bc svg { display:block; width:34mm !important; height:16mm !important; }
-    .bct { font-size:8pt; font-weight:bold; text-align:center; font-family:monospace; letter-spacing:.5px; }
-    .mk { font-size:5pt; color:#444; text-align:center; margin-top:.5mm; }
-    .lb.full { padding:1mm .5mm 1mm 4.5mm; }
-    .full .t { font-size:8pt; font-weight:bold; line-height:1.1; border-bottom:.5pt solid #000; padding-bottom:.4mm; }
-    .full .tb { margin-top:.5mm; border:.4pt solid #000; padding:.4mm .6mm; }
-    .full .r { font-size:5.5pt; line-height:1.22; }
-    .full .big { font-size:6.5pt; font-weight:bold; }
-    .full .nw { white-space:nowrap; }
-    .full .note { font-size:5.5pt; line-height:1.2; margin-top:.4mm; }
-    .full .foot { display:flex; align-items:flex-end; justify-content:space-between; gap:.6mm; }
-    .full .fb { flex:0 0 29mm; }
-    .full .pm svg { display:block; width:5.5mm; height:5.5mm; }
-    .full .bc { flex:none; height:8mm; }
-    .full .bc svg { width:29mm !important; height:8mm !important; }
-    .full .bct { font-size:6pt; }`;
-  return `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>商品ラベル</title><style>${css}</style></head><body>${body}</body></html>`;
-}
-// 大きい紙のラベル（80×110mm）。中身は小さいラベルと同じ app_settings.product_labels から作る。
-//   文字は7.5pt、JANは基本寸法（1モジュール0.33mm・バーの高さ22.85mm）で刷る。小さい紙ではバーが29×8mmまで縮んでいる
-//   表のデザインラベルは別にあるので、これは裏に貼る表示用（2026-12-11 沖「表ラベルはあるから裏だけ」）
-function skuLabelHtmlLarge(list, labels, today) {
-  const items = labels.items || {}, mk = labels.maker || {}, fc = labels.factory || {};
-  const row = (k, v) => `<tr><th>${esc(k)}</th><td>${v}</td></tr>`;
-  const body = list.map(({ product, n }) => {
-    const code = productCodes[product.id], it = items[product.id];
-    const m = String(product.name).match(/(\d+\s*g)$/), title = it.title || product.name;
-    return `<div class="lb full lg" data-pid="${esc(product.id)}"><div class="t${title.length > 15 ? ' s' : ''}">${esc(title)}</div><table class="tb">
-      ${row('名称', esc(it.kind || ''))}
-      ${row('原材料名', esc(it.raw || ''))}
-      ${(it.extra || []).map(([k, v]) => row(k, esc(v))).join('')}
-      ${row('内容量', `<b class="big">${esc(it.amount || (m ? m[1] : ''))}</b>`)}
-      ${row('賞味期限', `<b class="big">${labelExpiry(it, today)}</b>`)}
-      ${row('保存方法', esc(it.storage || '−18℃以下'))}
-      ${row('製造者', [mk.name, mk.addr, mk.tel ? 'TEL ' + mk.tel : ''].filter(Boolean).map(x => `<span class="nw">${esc(x)}</span>`).join(' '))}
-      ${fc.name || fc.addr ? row('製造所', [fc.name, fc.addr].filter(Boolean).map(x => `<span class="nw">${esc(x)}</span>`).join(' ')) : ''}</table>
-      <div class="note">${esc(it.note || '中心まで十分加熱してください')}</div>
-      <div class="sp"></div>
-      <div class="foot"><div class="pm">${PLA_MARK_SVG}</div><div class="fb"><div class="bc">${barcodeSvg(code, 140)}</div><div class="bct">${esc(code)}</div></div></div></div>`.repeat(Math.max(0, n));
-  }).join('');
-  const css = `@page { size: 80mm 110mm; margin: 0; } * { box-sizing:border-box; margin:0; padding:0; }
-    .lb { width:80mm; height:110mm; font-family:'Meiryo','Yu Gothic','Noto Sans JP',sans-serif; color:#000; padding:3mm; display:flex; flex-direction:column; overflow:hidden; page-break-after:always; }
-    .lb > * { flex:none; }
-    .t { font-size:13pt; font-weight:bold; line-height:1.25; padding-bottom:1mm; border-bottom:.8pt solid #000; }
-    .t.s { font-size:11pt; }
-    .nw { display:inline-block; }
-    .tb { width:100%; border-collapse:collapse; font-size:7.5pt; line-height:1.35; margin-top:1mm; }
-    .tb th { width:20mm; text-align:left; vertical-align:top; font-weight:bold; padding:.4mm 1mm .4mm 0; }
-    .tb td { padding:.4mm 0; overflow-wrap:anywhere; }
-    .tb tr + tr th, .tb tr + tr td { border-top:.3pt solid #999; }
-    .big { font-size:10pt; }
-    .note { margin-top:1.5mm; border:.8pt solid #b3261e; color:#b3261e; font-weight:bold; font-size:8.5pt; text-align:center; padding:.8mm; }
-    .lb > .sp { flex:1 1 auto; }
-    .foot { display:flex; align-items:flex-end; justify-content:space-between; }
-    .pm svg { display:block; width:9mm; height:9mm; }
-    .bc svg { display:block; width:37.95mm; height:22.85mm; }
-    .bct { font-size:8.5pt; font-weight:bold; text-align:center; font-family:monospace; letter-spacing:1px; line-height:1.2; }`;
-  return `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>商品ラベル</title><style>${css}</style></head><body>${body}</body></html>`;
-}
+// 組版は product-label.js（惣菜・小売ライン deli-line.html と共通）
 async function skuLabelsPrint(list, size) {
   size = size === 'large' ? 'large' : 'small';
   list = list.filter(x => x.product && x.n > 0);
