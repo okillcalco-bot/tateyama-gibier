@@ -155,6 +155,7 @@ const I18N={
   'k.butchered':'Butchered on','k.cut':'Cut on','organNote':' (organs were removed on the day of capture)','aging':' (aged {n} days)','k.label':'Animal ID',
   'h.safety':'Safety testing','rad':'Radioactive substance test: ','radDate':'Tested on {d}','radAll':'all {n} animals: {r}',
   'h.parts':'Parts taken from this animal',
+  'h.dishes':'Dishes made with {what}','dishes.go':'See the photo and the restaurant',
   'h.blend':'{n} animals in this product','blend.p':'Because this product is made in batches, <b>we cannot tell which animal this exact pack came from.</b> All animals used are listed. Tap one to see its record.',
   'caughtOn':'caught {d}',
   'thisAnimal':'this animal','thisProduct':'this product',
@@ -207,6 +208,7 @@ const I18N={
   'k.butchered':'屠宰日','k.cut':'分切日','organNote':'（內臟已於捕獲當天處理）','aging':'（熟成 {n} 天）','k.label':'個體編號',
   'h.safety':'安全檢驗','rad':'放射性物質檢驗：','radDate':'檢驗日 {d}','radAll':'{n} 頭全部 {r}',
   'h.parts':'這一頭取得的部位',
+  'h.dishes':'用{what}做成的料理','dishes.go':'看照片與店家介紹',
   'h.blend':'這項商品包含 {n} 頭','blend.p':'由於是批次製作，<b>無法確定這一包來自哪一頭。</b>使用到的每一頭都列在下方，點選即可查看該頭的紀錄。',
   'caughtOn':'{d} 捕獲',
   'thisAnimal':'這一頭','thisProduct':'這項商品',
@@ -260,6 +262,7 @@ const JA={
   'k.butchered':'さばいた日','k.cut':'精肉した日','organNote':'（内臓は獲れた日に処理）','aging':'（{n}日ねかせて）','k.label':'個体番号',
   'h.safety':'安全性の検査','rad':'放射性物質検査：','radDate':'検査日 {d}','radAll':'{n}頭すべて {r}',
   'h.parts':'この一頭から採れた部位',
+  'h.dishes':'{what}が、こんな料理になりました','dishes.go':'写真とお店を見る',
   'h.blend':'この商品に入っている {n}頭','blend.p':'まとめて作っているため、<b>このパックがどの一頭かは特定できません。</b> 使った一頭をすべて載せています。タップすると、その一頭の記録が開きます。',
   'caughtOn':'{d}獲れ',
   'thisAnimal':'この一頭','thisProduct':'この商品',
@@ -715,6 +718,8 @@ function render(){
     </div>`;
   }
 
+  h+='<div id="dish-links"></div>';   // この一頭を使った料理（あるときだけ。storyDishes が入れる）
+
   /* 感想。特典は付けない。「あなたの一言が、この一頭の記録の最後の行になる」ことが意味。
      書かなくてもスタンプ1つで残せる。送るとその場で掲載され、何人目かが分かる（2026-09-16） */
   const vc=story.voice_count!=null?Number(story.voice_count):voices.length;
@@ -758,8 +763,28 @@ function render(){
   }
 
   document.getElementById('main').innerHTML=h;
+  storyDishes();
   paintStars(); paintStamps();
   if(myVoice){ const mine=document.querySelector('.voice.mine'); if(mine){ setTimeout(()=>mine.scrollIntoView({behavior:'smooth',block:'center'}),400); } }
+}
+/* この一頭（混ぜた商品なら、入っている頭のどれか）を使った料理を、お店の料理ページから出す（2026-12-25）。
+   料理がある個体だけに出す（掲載がまだ少ないので、全部に「探す」リンクを付けると行き止まりになる）。
+   おまけの表示なので、読めなくても物語のページはそのまま見せる */
+let dishPosts=null;
+async function storyDishes(){
+  const labels=(story&&story.blend&&story.blend.length)?story.blend.map(b=>b.label):[story&&story.individual&&story.individual.label];
+  const ids=labels.filter(Boolean); if(!ids.length) return;
+  if(!dishPosts){
+    try{ dishPosts=await rpc('public_dish_gallery',{})||[]; }
+    catch(e){ console.warn('料理の一覧を読めませんでした', e); return; }
+  }
+  const box=document.getElementById('dish-links'); if(!box || !Array.isArray(dishPosts)) return;
+  const hit=dishPosts.map(p=>({p,label:((p.individuals||[]).find(x=>ids.includes(x.label_id))||{}).label_id})).filter(x=>x.label);
+  if(!hit.length) return;
+  box.innerHTML=`<div class="card"><h2><span class="ic">🍳</span>${esc(t('h.dishes',{what:t(story.blend&&story.blend.length?'thisProduct':'thisAnimal')}))}</h2>
+    ${hit.map(({p,label})=>`<a class="lnk" href="dishes.html?i=${encodeURIComponent(label)}">
+      <div class="lnk-main"><div class="lnk-t">${esc(p.dish_name)}</div>
+        <div class="lnk-s">${esc((p.shop&&p.shop.name)||'')}${p.shop&&p.shop.area?` ・ ${esc(p.shop.area)}`:''} ・ ${esc(t('dishes.go'))}</div></div><span class="lnk-go">›</span></a>`).join('')}</div>`;
 }
 let myVoice=false;   // いま送った一行（一番上）を「あなたの一行」として目立たせる
 
