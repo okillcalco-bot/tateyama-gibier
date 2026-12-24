@@ -287,7 +287,8 @@ s.html?c=<ident_code> ── meal_voices
 | `price_master` / `customer_prices` | 68 / — | 単価 | |
 | `products` / `product_movements` | 30 / 912 | 加工品の棚と出入り | |
 | `marketplace_orders` / `marketplace_item_map` | — | 通販の注文と在庫の対応 | 削除権限なし |
-| `hunters` | 245 | 捕獲者（口座・住所は秘匿方針） | |
+| `hunters` | 245 | 捕獲者（口座・住所・電話はスタッフキーの関数だけで読み書き） | |
+| `staff` | — | スタッフ（賃金・電話などはスタッフキーの関数だけで読み書き） | |
 
 ### 6.3 番号の決まり
 
@@ -315,8 +316,9 @@ s.html?c=<ident_code> ── meal_voices
 
 ### 7.2 課題（実測）
 
-- **公開キーで行を削除できる表が 149**。注文・出荷・在庫・価格の表も読み書きできる
-- 第1段（PR #435・未適用）: 注文・出荷・在庫・商品・価格の削除権限を外す／履歴に社内メモを送らない
+- 公開キーで、多くの表を読む・足す・直すことができる
+- 個人情報（#393・適用の順番は [private-columns-runbook.md](private-columns-runbook.md)）: `hunters` の口座・住所・電話と、`staff` の賃金・電話・入社日・保険・通勤・メモは、列の権限を anon から外す。スタッフキーの端末は `staff_hunters_private`／`staff_hunter_private_save`、`staff_members_private`／`staff_member_save` で読み書きする。**この2つの表に `select=*` を使わない**（列の権限を外した後に失敗する。`hunters-private-columns`・`staff-private-columns` のテストが全画面を見張る）。公開前の声（`staff_voices_list` の `published` 以外・`staff_voice_moderate`）もスタッフキー必須
+- 第1段（#435・`20261225_5_records_no_delete.sql`・`20261225_6_portal_my_orders_no_internal_notes.sql`）: 記録の43表は公開キーで行を消せない。書類（`documents` とその明細・紐付け）は `status = '下書き'` だけ消せる。画面から行を消すのは9表だけで、増やすときは `records-no-delete` のテストが知らせる。注文ページの履歴（`portal_my_orders`）は出荷の備考・注文メモを返さず、伝票番号（12桁）だけを `tracking_no` で返す
 - 第2段（未着手）: 現場画面を DB関数経由に移してから、読む・書くを閉じる。**既存画面を突然止めない**順で進める
 
 ### 7.3 承認が必要な操作
@@ -372,9 +374,9 @@ s.html?c=<ident_code> ── meal_voices
 | 段階 | 内容 | 状態 |
 |---|---|---|
 | 1 | 注文システムの見直し（#434） | 反映済み |
-| 2 | セキュリティ第1段（#435）・仲卸用の注文と冷蔵（#436） | PR・承認待ち |
+| 2 | セキュリティ第1段（#435） | 画面は対応済み・DBの適用待ち（仲卸用の注文と冷蔵 #436 は見送り） |
 | 3 | 出荷・精肉・加工・請求の一体保存（DB関数＋処理識別子） | 設計中 |
-| 4 | 捕獲者台帳の個人情報をブラウザの鍵から外す | 作業中 |
+| 4 | 捕獲者・スタッフの個人情報をブラウザの鍵から外す（#393） | 画面は対応済み・DBの適用待ち |
 | 5 | セキュリティ第2段（画面を DB関数経由に → 表の直接読み書きを閉じる） | 未着手 |
 | 6 | 実包管理簿のシステム化（[設計](ammo-ledger-design.md)） | 設計済み・承認待ち |
 | 7 | 台帳スプレッドシートの自動同期 | 未着手 |
