@@ -166,6 +166,16 @@ async function sb(method, table, body, query = '') {
   const t = await res.text();
   return t ? JSON.parse(t) : [];
 }
+// 1回の応答は最大1000行で切れる（limit に大きい数を書いても同じ）。店頭在庫は出入りの全件の足し算なので、
+// 1000行ずつ最後まで読む。2026-12-24 時点で897行・月に約115行ふえており、1月中に黙って数がずれるところだった
+async function sbAllRows(table, query) {
+  const out = [];
+  for (let offset = 0; ; offset += 1000) {
+    const rows = await sb('GET', table, null, `${query}&limit=1000&offset=${offset}`);
+    out.push(...rows);
+    if (rows.length < 1000) return out;
+  }
+}
 function toast(m) {
   const el = document.createElement('div'); el.className = 'toast'; el.textContent = m;
   document.body.appendChild(el); setTimeout(() => el.remove(), 3200);
@@ -205,7 +215,7 @@ async function loadInner() {
   const [o, p, m] = await Promise.all([
     sb('GET', 'retail_outlets', null, '?is_active=eq.true&deleted_at=is.null&select=id,name,delivery_notes&order=sort_order.asc.nullslast,name.asc'),
     sb('GET', 'products', null, '?deleted_at=is.null&category=eq.小売&select=id,name,unit,stock_qty,price&order=name.asc'),
-    sb('GET', 'product_movements', null, '?destination=not.is.null&select=product_id,movement_type,qty,destination&limit=3000')
+    sbAllRows('product_movements', '?destination=not.is.null&select=product_id,movement_type,qty,destination&order=id.asc')
   ]);
   outlets = o; products = p; stockMap = {};
   m.forEach(x => {

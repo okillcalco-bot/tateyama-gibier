@@ -7487,6 +7487,19 @@ function pmResetWeight() {
   pmScaleBuffer = '';
 }
 
+// ── 重さとしてありえない入力を止める（2026-12-25） ──
+// この画面ははかりの数字を「キーボードの入力」としても受け取る。ハンディスキャナも同じキーボードなので、
+// ラベルの8桁や商品の13桁を読むと、その数字がそのまま重さ（1000万kg など）として登録されてしまう作りだった。
+// 上限は、これまでの最大（枝肉1つで53kg・在庫6,126件）より十分大きい100kg。
+const PM_WEIGHT_MAX = 100;
+function pmWeightInputProblem(buf) {
+  const t = String(buf == null ? '' : buf);
+  if (/\d{8,}/.test(t)) return `バーコードを読んだようです（${t.replace(/^\.+/, '')}）。重さではないので登録していません`;
+  const w = parseFloat(t);
+  if (w >= PM_WEIGHT_MAX) return `${t}kg は重すぎるので登録していません。小数点が抜けていないか確かめてください`;
+  return '';
+}
+
 // ── はかりHID入力受信 ──
 const scaleInput = document.getElementById('scaleInput');
 scaleInput.addEventListener('keydown', (e) => {
@@ -7496,6 +7509,16 @@ scaleInput.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') {
     e.preventDefault();
     const weight = parseFloat(pmScaleBuffer);
+    const bad = pmWeightInputProblem(pmScaleBuffer);
+    if (bad) {
+      // 登録ボタンは画面に出ている数字を重さとして使うので、表示も必ず0に戻す
+      pmResetWeight(); pmWaitingForScale = false;
+      const mb = document.getElementById('pmMeasureBtn');
+      if (mb) { mb.textContent = '登録'; mb.disabled = false; mb.onclick = pmStartMeasure; }
+      playFeedbackSound(false); toast(bad, 'error');
+      refocusScaleInput();
+      return;
+    }
     if (!isNaN(weight) && weight >= 0.050) {
       pmOnWeightReceived(weight);
     } else if (pmScaleBuffer) {
@@ -7951,6 +7974,8 @@ function pmRequestRegister(weight_kg) {
   if (!pmSelectedPart) { toast('部位を選択してください', 'error'); return; }
   if (!pmIndividual)   { toast('個体が選択されていません', 'error'); return; }
   if (!(weight_kg >= 0.050)) { toast('重量が小さすぎます', 'error'); return; }
+  const bad = pmWeightInputProblem(weight_kg);
+  if (bad) { pmResetWeight(); playFeedbackSound(false); toast(bad, 'error'); return; }
   // はかり自動待ちからの遷移でも二重発火しないよう、待機を解除してボタンを通常へ戻す
   pmWaitingForScale = false;
   const mBtn = document.getElementById('pmMeasureBtn');
@@ -10894,12 +10919,16 @@ async function boneLotNextCode() {
   } catch (e) {}
   return base + String(n + 1).padStart(2, '0');
 }
+const BONE_LOT_CONFIRM_KG = 20;
 async function boneLotSubmit() {
   const sel = boneLotSelected();
   const w = parseFloat(document.getElementById('bl-weight').value);
   if (!sel.length) { toast('個体を選んでください', 'error'); return; }
   if (!(w > 0)) { toast(`${boneLotPart()}の重さ（kg）を入力してください`, 'error'); return; }
   if ([...new Set(sel.map(c => c.species))].length > 1) { toast('獣種が混ざっています。同じ獣種だけ選んでください', 'error'); return; }
+  // 小数点の打ち忘れ（2.19kg を 219kg など）を登録の前に止める。これまでの骨・内臓の袋は15kg以下（2026-12-25）
+  if (w >= PM_WEIGHT_MAX) { toast(`${w}kg は重すぎるので登録していません。小数点が抜けていないか確かめてください`, 'error'); return; }
+  if (w > BONE_LOT_CONFIRM_KG && !confirm(`${boneLotPart()} ${w}kg で登録します。小数点が抜けていませんか？\n\nこの重さで合っていれば「OK」を押してください。`)) return;
   const species = sel[0].species || 'イノシシ';
   const ids = sel.map(c => c.label_id);
   const part = boneLotPart(), bone = part === '骨', kindName = boneLotKindName();
