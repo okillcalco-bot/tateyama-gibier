@@ -34,6 +34,7 @@ async function stubSupabase(ctx) {
             gte: (col, v) => { parts.push(col + '=gte.' + encodeURIComponent(v)); return builder; },
             lte: (col, v) => { parts.push(col + '=lte.' + encodeURIComponent(v)); return builder; },
             eq: (col, v) => { parts.push(col + '=eq.' + encodeURIComponent(v)); return builder; },
+            is: (col, v) => { parts.push(col + '=is.' + v); return builder; },
             neq: (col, v) => { parts.push(col + '=neq.' + encodeURIComponent(v)); return builder; },
             or: (expr) => { parts.push('or=(' + expr + ')'); return builder; },
             limit: async (n) => {
