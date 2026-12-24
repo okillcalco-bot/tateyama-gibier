@@ -13,14 +13,14 @@
 //   ここで測ること
 //     1. スタッフ編集フォームに往復km・単価の入力欄がある
 //     2. 既存の値（例: 20km）が編集時にプリフィルされる
-//     3. 保存すると staff テーブルへPATCHされる
+//     3. 保存すると staff_member_save（スタッフキー必須の関数）へ送られる（2026-12-25 に表への直接書き込みから変更）
 const { chromium } = require('/opt/node22/lib/node_modules/playwright');
 const path = require('path');
 
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROME || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome' });
   const ctx = await browser.newContext();
-  await ctx.addInitScript(() => { try { sessionStorage.setItem('tg_role_v1', 'admin'); } catch (e) {} });
+  await ctx.addInitScript(() => { try { sessionStorage.setItem('tg_role_v1', 'admin'); localStorage.setItem('tg_staff_key', 'TESTKEY'); } catch (e) {} });
   const page = await ctx.newPage();
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   page.on('dialog', async d => { await d.dismiss(); });
@@ -33,9 +33,10 @@ const path = require('path');
   await page.route('**/rest/v1/**', rt => {
     const req = rt.request(); const url = decodeURIComponent(req.url()); const m = req.method();
     const J = x => rt.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(x) });
-    if (m === 'PATCH' && /\/staff\b/.test(url)) { patched.push(JSON.parse(req.postData() || '{}')); return J([{}]); }
+    if (/rpc\/staff_members_private/.test(url)) return J(STAFF);
+    if (/rpc\/staff_member_save/.test(url)) { const b = JSON.parse(req.postData() || '{}'); patched.push(Object.assign({ p_id: b.p_id }, b.p)); return J(b.p_id); }
     if (m !== 'GET') return J([]);
-    if (/\/staff\b/.test(url)) return J(STAFF);
+    if (/\/staff\b/.test(url)) return J(STAFF.map(({ id, name, role }) => ({ id, name, role })));
     return J([]);
   });
   await page.route('**/auth/**', rt => rt.fulfill({ contentType: 'application/json', body: '{}' }));
@@ -62,7 +63,7 @@ const path = require('path');
   await page.fill('#stf-f-commute_round_km', '35.5');
   await page.evaluate(() => staffSave());
   await page.waitForTimeout(200);
-  T('保存でstaffにPATCHされる', patched.length === 1, JSON.stringify(patched));
+  T('保存で staff_member_save に送られる', patched.length === 1 && patched[0].p_id === 's1', JSON.stringify(patched));
   T('往復kmが数値として送られる', patched[0] && patched[0].commute_round_km === 35.5, JSON.stringify(patched));
 
   T('ページエラーなし', errors.length === 0, errors.join(' / '));
