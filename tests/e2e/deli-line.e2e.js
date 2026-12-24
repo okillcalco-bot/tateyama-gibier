@@ -10,6 +10,7 @@
 //     7. 取り消すと在庫も店頭在庫も戻る。全部取り消したら原料も戻せる
 //     8. スキャナの Enter で、直前に押したボタンがもう一度押されない
 //    10. 区分（TGC・アルコ惣菜・アルコ食肉製品）: 商品が区分ごとに並び、同じ袋を区分をまたいで使えない。区分の無い商品は作れない
+//    11. アルコの商品にあけた原料は、スタートメンバー価格でTGCからアルコへ売った記録がつく（注文・明細・出荷・合計）。取り消しで0円に戻る。TGCの商品では売らない
 //     9. 1280×800 で「登録」まで見える。スマホ幅でも横にはみ出さない
 const { chromium } = require('/opt/node22/lib/node_modules/playwright');
 const path = require('path'), fs = require('fs');
@@ -36,12 +37,16 @@ function db() {
       inv('m4', '20000004', { status: '加工済' }), inv('m5', '20000005', { status: '出荷済' }), inv('m6', '20000006', { species: 'シカ', individual_id: null, individual_code: 'TGC-99-S001' }),
       inv('m7', '20000007', { individual_id: null, individual_code: 'TGC-MIB-1', part_name: 'ミンチ肉（粗挽き）', tier: 3 })],
     processing_log: [{ parent_ident_code: 'a', child_ident_code: 'TGC-MIB-1', individual_id: 'TGC-99-T001' }, { parent_ident_code: 'b', child_ident_code: 'TGC-MIB-1', individual_id: 'TGC-99-T004' }],
+    orders: [], order_items: [], shipments: [], documents: [], document_orders: [], customers: [{ id: 'c-alco', name: 'アルコ' }],
+    price_master: [{ species: 'イノシシ', part_name: 'モモ', grade: '上', price_standard: 3000, price_startmember: 2800 }, { species: 'イノシシ', part_name: 'モモ', grade: '並', price_standard: 2600, price_startmember: 2100 },
+      { species: 'イノシシ', part_name: 'ミンチ肉', grade: '並', price_standard: 2500, price_startmember: 1800 }],
     product_movements: [], baseCalls: [], seq: 30000000,
   };
 }
 // PostgREST のごく一部（eq / is / not.is / like / in / order / limit）
 function rest(D, req, net) {
   const u = new URL(req.url()), t = u.pathname.split('/rest/v1/')[1], m = req.method();
+  if (t === 'rpc/staff_lookup_customer_id') return (D.customers.find(c => c.name === req.postDataJSON().p_name) || {}).id || null;
   if (t.startsWith('rpc/')) { D.baseCalls.push(req.postDataJSON()); return net.baseNg ? { error: 'not_connected' } : { ok: true }; }
   const conds = [...u.searchParams].filter(([k]) => !['select', 'order', 'limit', 'offset'].includes(k));
   const ok = r => conds.every(([k, v]) => { const x = r[k] === undefined ? null : r[k];
@@ -53,6 +58,7 @@ function rest(D, req, net) {
   if (m === 'GET') { let r = D[t].filter(ok); const o = u.searchParams.get('order'); if (o) { const [c, d] = o.split('.'); r = [...r].sort((a, b) => (a[c] > b[c] ? 1 : -1) * (d === 'desc' ? -1 : 1)); }
     return r.slice(0, Number(u.searchParams.get('limit') || 1000)); }
   if (m === 'POST') { const rows = [].concat(req.postDataJSON()).map(r => ({ id: 'n' + (++D.seq), created_at: new Date().toISOString(), deleted_at: null, ...r, ...(t === 'inventory' ? { scan_code: String(++D.seq) } : {}) }));
+    if (t === 'orders' && rows.some(r => D.orders.some(x => x.order_code === r.order_code))) return { __s: 409, code: '23505', message: 'duplicate key' };
     if (t === 'inventory' && rows.some(r => D.inventory.some(x => x.ident_code === r.ident_code))) return { __s: 409, code: '23505', message: 'duplicate key' };
     D[t].push(...rows); return rows; }
   if (m === 'PATCH') { const r = D[t].filter(ok); r.forEach(x => Object.assign(x, req.postDataJSON())); return r; }
@@ -92,6 +98,7 @@ const report = extra => { let ok = 0; results.forEach(([n, c, g]) => { console.l
       const key = `${rt.request().method()} ${url.split('/rest/v1/')[1].split('?')[0]}`;
       net.log.push(key);
       if (net.fail && net.fail.test(key)) return rt.abort();
+      if (net.once && net.once.test(key)) { net.once = null; return rt.abort(); }   // 1回だけ失敗
       if (net.lost && net.lost.test(key)) { net.lost = null; rest(D, rt.request(), net); return rt.abort(); }   // 届いたのに返事だけ失われた
       const r = rest(D, rt.request(), net);
       return rt.fulfill({ status: r && r.__s || 200, contentType: 'application/json', body: JSON.stringify(r) });
@@ -136,6 +143,7 @@ const report = extra => { let ok = 0; results.forEach(([n, c, g]) => { console.l
   const packs = () => D.inventory.filter(x => /^TGC-DL-/.test(x.ident_code) && !x.deleted_at);
   const k = packs()[0] || {}; const batch = k.individual_code;
   ck('4) 袋が1件でき、実際の重さ・商品名・まとまりの番号が入る', packs().length === 1 && k.weight_kg === .253 && k.part_name === 'テスト味付け肉 甘辛 250g' && k.tier === 3 && k.status === '在庫' && k.individual_id === null && /^TGC-DLB-\d{8}-001$/.test(batch) && /^TGC-DL-\d{8}-001$/.test(k.ident_code) && k.grade === '上' && k.processed_by === 'テスト作業者', k);
+  ck('11) TGCの商品では、アルコへ売った記録をつけない', D.orders.length === 0 && D.order_items.length === 0, D.orders);
   ck('4) 原料は2袋とも加工済', ['m1', 'm7'].every(i => D.inventory.find(x => x.id === i).status === '加工済'), D.inventory.slice(0, 7).map(x => x.status));
   const L = D.processing_log.filter(x => x.child_ident_code === batch);
   ck('4) 線: 原料→まとまりに、全部の個体が入る（物語ページの引き方で2頭）', [...new Set(L.map(x => x.individual_id).filter(Boolean))].sort().join() === 'TGC-99-T001,TGC-99-T004', L);
@@ -201,7 +209,7 @@ const report = extra => { let ok = 0; results.forEach(([n, c, g]) => { console.l
   // 開き直し
   await p.context().close(); p = await open(D, net, { serial: false });
   ck('4) 開き直しても今日の袋が出る', (await p.$$('.pk')).length === packs().length, String(packs().length));
-  await p.click('[data-pid=pd]'); await scan(p, '20000001'); ck('10) TGCの商品にあけた袋は、アルコの惣菜には使えない', /ng\|20000001.*TGC（味付け肉）の商品にあけた袋/.test(await say(p)) && (await p.$$('.mat')).length === 0, await say(p));
+  await p.click('[data-pid=pd]'); await scan(p, '20000001'); ck('10) TGCの商品にあけた袋は、アルコの惣菜には使えない', /ng\|20000001.*TGCの商品にあけた袋です。アルコの商品には、別の袋/.test(await say(p)) && (await p.$$('.mat')).length === 0, await say(p));
   await p.click('#prod-change'); await p.click('[data-pid=pa]'); await scan(p, '20000001'); ck('2) 今日あけた袋の続きは使える', /ok\|原料/.test(await say(p)) && /使用中/.test(await p.textContent('#mats')), await say(p));
   // 手入力（はかりが無くても作れる）
   await p.click('#scale-btn'); ck('3) はかりをつなげないブラウザでは理由を出す', /ng\|このブラウザでは/.test(await say(p)), await say(p));
@@ -210,7 +218,7 @@ const report = extra => { let ok = 0; results.forEach(([n, c, g]) => { console.l
   ck('4) 続きの袋では、原料の重さを2回数えない', D.processing_log.slice(w0).reduce((s, x) => s + (x.weight || 0), 0) === 0, D.processing_log.slice(w0));
   await p.focus('#man'); await p.keyboard.type('20000005'); await p.keyboard.press('Enter'); await p.waitForTimeout(250);
   ck('8) 重さの欄にカーソルがあるまま袋を読んでも、重さにならない', /ng\|20000005/.test(await say(p)) && (await p.inputValue('#man')) === '', await say(p));
-  await scan(p, J('904')); ck('10) 区分の違う商品に変えると、あけた袋を外して知らせる', /ng\|商品: 味付けミンチ 山さんが 210g。20000001 は.*外しました/.test(await say(p)) && (await p.$$('.mat')).length === 0, await say(p));
+  await scan(p, J('904')); ck('10) 区分の違う商品に変えると、あけた袋を外して知らせる', /ng\|商品: 味付けミンチ 山さんが 210g。20000001 はTGCの商品にあけた袋なので外しました。アルコ用の袋/.test(await say(p)) && (await p.$$('.mat')).length === 0, await say(p));
   const LN = await p.evaluate(() => ['味付け肉 うま辛 250g', '味付けミンチ つくね串 200g', '味付けミンチ ミニバーグ 200g', '味付けミンチ 山さんが 210g', '猪肉まん', '猪餃子', '猪コロッケ', '猪もつ煮', '猪ソーセージ', '猪の燻製', '猪生ハム', '猪ジャーキー', 'イノシシ スライス2mm 300g'].map(n => productLineOf(n)).concat(productLineOf('イノシシジャーキー キューブ 50g', { kind: '犬用おやつ' }), productLineOf('なんでも', { line: 'souzai' }), productLineOf('味付け肉', { line: '打ち間違い' })));
   ck('10) 区分の決め方', LN.join() === 'tgc,tgc,tgc,souzai,souzai,souzai,souzai,souzai,shokuniku,shokuniku,shokuniku,shokuniku,,pet,souzai,', LN);
   // 全部取り消して原料を戻す
@@ -225,6 +233,56 @@ const report = extra => { let ok = 0; results.forEach(([n, c, g]) => { console.l
   D.inventory.find(x => x.id === 'm1').status = '出荷済'; await p.click('#go'); await p.waitForTimeout(600);
   ck('2) 読んだあとに、ほかの画面で使われていたら止める', /ng\|原料 20000001 は、ほかの画面で/.test(await say(p)) && D.inventory.find(x => x.id === 'm1').status === '出荷済', await say(p));
 
+  // ── 11. アルコの商品（肉をアルコへ売ってから作る）
+  D = db(); net = { log: [] }; await p.context().close(); p = await open(D, net, { serial: false });
+  const inv = id => D.inventory.find(x => x.id === id), live = () => D.order_items.filter(x => x.weight_kg > 0), dl = () => D.inventory.filter(x => /^TGC-DL-/.test(x.ident_code) && !x.deleted_at);
+  await scan(p, '20000001'); await p.click('[data-pid=pd]'); await p.waitForTimeout(150);
+  ck('11) あける前に、いくらでアルコへ売るかが見える（上ランク・スタートメンバー）', /アルコへ売る 2,800円\/kg × 2\.50kg = 7,000円/.test(await p.textContent('#mats')), await p.textContent('#mats'));
+  await p.click('#man-btn'); await p.fill('#man', '210'); await p.click('#go'); await p.waitForTimeout(1000);
+  const o1 = D.orders[0] || {}, i1 = D.order_items[0] || {};
+  ck('11) 注文が1枚できる（アルコ・発送済・スタートメンバー・合計7,000円）', D.orders.length === 1 && /^DIR-\d{8}-ALCO$/.test(o1.order_code) && o1.customer_id === 'c-alco' && o1.customer_name === 'アルコ' && o1.status === '発送済' && o1.price_rank === 'startmember' && o1.total_amount === 7000 && /^\d{4}-\d\d-\d\d$/.test(o1.delivery_date), o1);
+  ck('11) 明細は在庫とつながり、単価・金額が入る', D.order_items.length === 1 && i1.inventory_id === 'm1' && i1.order_id === o1.id && i1.weight_kg === 2.5 && i1.unit_price === 2800 && i1.subtotal === 7000 && i1.price_rank_applied === 'startmember', i1);
+  ck('11) 出荷も1件。原料の袋は出荷済（TGCの在庫から出た）', D.shipments.length === 1 && D.shipments[0].order_id === o1.id && inv('m1').status === '出荷済', [D.shipments, inv('m1').status]);
+  ck('11) 商品の袋ができ、個体までつながる。金額も知らせる', dl().length === 1 && D.processing_log.some(x => x.child_ident_code === dl()[0].individual_code && x.individual_id === 'TGC-99-T001') && /2\.50kg をアルコへ売った記録もつけました（7,000円）/.test(await say(p)), await say(p));
+  await p.fill('#man', '210'); await p.click('#go'); await p.waitForTimeout(800);
+  ck('11) 同じ袋の2袋目では、もう売らない', dl().length === 2 && D.order_items.length === 1 && D.orders[0].total_amount === 7000, [dl().length, D.order_items.length]);
+  await scan(p, '20000007'); await pick(p, '入れ替える'); await p.fill('#man', '210'); await p.click('#go'); await p.waitForTimeout(1000);
+  ck('11) 次の原料も、同じ日の同じ注文に足す。「ミンチ肉（粗挽き）」はミンチ肉の単価', D.orders.length === 1 && live().length === 2 && live()[1].unit_price === 1800 && D.orders[0].total_amount === 7000 + 4500 && D.shipments.length === 1, [live(), D.orders]);
+  if (SHOT) await p.screenshot({ path: SHOT + '/deli-alco.png' });
+  await p.click('#prod-change'); await p.click('[data-pid=pa]'); await p.waitForTimeout(150);
+  ck('11) アルコが買った肉は、TGCの商品に変えると外れる', /アルコに売った袋なので外しました。TGC用の袋/.test(await say(p)) && (await p.$$('.mat')).length === 0, await say(p));
+  await scan(p, '20000001'); ck('11) アルコが買った肉を読んでも、TGCの商品には使えない', /ng\|20000001.*アルコに売った肉です/.test(await say(p)), await say(p));
+  // 全部取り消し
+  await p.click('#prod-change'); await p.click('[data-pid=pd]'); await scan(p, '20000007'); ck('11) アルコの商品なら、あけた袋の続きを使える', /ok\|原料/.test(await say(p)) && /アルコが買った肉（4,500円）/.test(await p.textContent('#mats')), await p.textContent('#mats'));
+  D = db(); net = { log: [] }; await p.context().close(); p = await open(D, net, { serial: false });
+  await p.click('[data-pid=pd]'); await scan(p, '20000001'); await p.click('#man-btn'); await p.fill('#man', '210'); await p.click('#go'); await p.waitForTimeout(900);
+  await p.click('[data-del="0"]'); await p.waitForTimeout(150); await pick(p, '取り消す'); await p.waitForTimeout(600); await pick(p, '在庫に戻す'); await p.waitForTimeout(600);
+  ck('11) 全部取り消して原料を戻すと、売った記録は0円になり、在庫に戻る', D.inventory.find(x => x.id === 'm1').status === '在庫' && D.orders[0].total_amount === 0 && D.order_items.every(x => x.subtotal === 0 && x.inventory_id === null), [D.orders, D.order_items]);
+  await scan(p, '20000001'); await p.fill('#man', '210'); await p.click('#go'); await p.waitForTimeout(900);
+  ck('11) もう一度使うと、同じ注文に付け直す（二重にならない）', D.orders.length === 1 && D.orders[0].total_amount === 7000 && D.order_items.filter(x => x.weight_kg > 0).length === 1, [D.orders, D.order_items.length]);
+  // 途中の失敗・書類のあと・先に売ってあった袋・単価なし・顧客なし
+  for (const [n, re] of [['明細', /^POST order_items/], ['線', /^POST processing_log/], ['合計', /^PATCH orders/]]) {
+    D = db(); net = { log: [] }; await p.context().close(); p = await open(D, net, { serial: false });
+    await p.click('[data-pid=pd]'); await scan(p, '20000001'); await p.click('#man-btn'); await p.fill('#man', '210'); net.once = re; await p.click('#go'); await p.waitForTimeout(1000);
+    const bad = D.inventory.find(x => x.id === 'm1').status, sum = D.order_items.reduce((s, x) => s + (x.subtotal || 0), 0);
+    ck(`11) ${n}の保存に失敗したら、袋を作らず、売った記録も残さず、原料を在庫に戻す`, bad === '在庫' && sum === 0 && D.inventory.filter(x => /^TGC-DL-/.test(x.ident_code)).length === 0 && /ng\|登録できませんでした/.test(await say(p)), [bad, sum, await say(p)]);
+  }
+  D = db(); net = { log: [] }; await p.context().close(); p = await open(D, net, { serial: false });
+  { const t = new Date(), c = `DIR-${t.getFullYear()}${String(t.getMonth() + 1).padStart(2, '0')}${String(t.getDate()).padStart(2, '0')}-ALCO`;
+    D.orders.push({ id: 'old', order_code: c, customer_name: 'アルコ', status: '発送済', total_amount: 99 }, { id: 'ex', order_code: 'DIR-X', customer_name: 'アルコ', status: '発送済' }, { id: 'ot', order_code: 'DIR-Y', customer_name: 'テスト食堂', status: '発送済' });
+    D.document_orders.push({ id: 'd1', order_id: 'old' }); D.order_items.push({ id: 'z1', order_id: 'ot', inventory_id: 'm5', subtotal: 10, weight_kg: 1 }); }
+  await p.click('[data-pid=pd]'); await scan(p, '20000005'); ck('11) ほかの店へ出荷済の袋は使えない', /ng\|20000005.*出荷済/.test(await say(p)), await say(p));
+  D.order_items[0].order_id = 'ex'; await scan(p, '20000005'); ck('11) 先に出荷登録でアルコへ売ってあった袋は使える', /ok\|原料/.test(await say(p)) && /アルコが買った肉（10円）/.test(await p.textContent('#mats')), await say(p));
+  await scan(p, '20000001'); await p.click('#man-btn'); await p.fill('#man', '210'); await p.click('#go'); await p.waitForTimeout(1000);
+  ck('11) 書類を出したあとの注文には足さず、-2 を作る。先に売った袋は二重に売らない', D.orders.find(x => x.id === 'old').total_amount === 99 && D.orders.some(x => /-ALCO-2$/.test(x.order_code) && x.total_amount === 7000) && D.order_items.filter(x => x.inventory_id === 'm5').length === 1, D.orders);
+  D = db(); D.price_master = []; net = { log: [] }; await p.context().close(); p = await open(D, net, { serial: false });
+  await p.click('[data-pid=pd]'); await scan(p, '20000001'); await p.click('#man-btn'); await p.fill('#man', '210'); await p.click('#go'); await p.waitForTimeout(250);
+  ck('11) 単価の無い部位は、0円で記録することを先に確かめる', await p.isVisible('dialog[open]') && /単価が決まっていません/.test(await p.textContent('#dlg-text')), await p.textContent('#dlg-text'));
+  await pick(p, 'このまま登録'); await p.waitForTimeout(900); ck('11) 単価の無い明細は、単価なしと分かる形で残る', D.order_items.length === 1 && D.order_items[0].unit_price === null && /単価なし/.test(D.order_items[0].price_source), D.order_items);
+  D = db(); D.customers = []; net = { log: [] }; await p.context().close(); p = await open(D, net, { serial: false });
+  await p.click('[data-pid=pd]'); await scan(p, '20000001'); await p.click('#man-btn'); await p.fill('#man', '210'); await p.click('#go'); await p.waitForTimeout(700);
+  ck('11) 顧客台帳にアルコが無ければ、作らずに知らせる', /ng\|取引先「アルコ」が顧客台帳に見つからない/.test(await say(p)) && D.inventory.find(x => x.id === 'm1').status === '在庫' && D.orders.length === 0, await say(p));
+
   // ── 9. 画面の大きさ
   D = db(); for (const [n, vp] of [['1280×800', { width: 1280, height: 800 }], ['スマホ', { width: 390, height: 844 }]]) {
     await p.context().close(); p = await open(D, { log: [] }, { serial: false, vp }); await p.click('[data-pid=pa]'); await scan(p, '20000001');
@@ -235,6 +293,8 @@ const report = extra => { let ok = 0; results.forEach(([n, c, g]) => { console.l
   // QRの作り方が業務アプリと同じ・計量法の差
   const idx = fs.readFileSync(path.resolve(__dirname, '../../index.html'), 'utf8'), lib = fs.readFileSync(path.resolve(__dirname, '../../product-label.js'), 'utf8');
   const cut = s => { const i = s.indexOf('function makeQRSVG('); let d = 0, j = s.indexOf('{', i); for (; ; j++) { if (s[j] === '{') d++; else if (s[j] === '}' && --d === 0) return s.slice(i, j + 1); } };
+  const pcut = s => s.slice(s.indexOf('function directShipPartBase(name)'), s.indexOf("return pm['price_' + rank] ?? pm.price_standard ?? null;"));
+  ck('11) 単価の計算は index.html と同じ', pcut(idx).length > 1000 && pcut(idx) === pcut(fs.readFileSync(path.resolve(__dirname, '../../alco-sale.js'), 'utf8')), '');
   ck('5) QRの作り方は index.html と同じ', cut(idx) === cut(lib), '');
   ck('3) 計量法の差（50g=2g・70g=2g・120g=2.4g・300g=6g・600g=10g・2kg=20g）', JSON.stringify(await p.evaluate(() => [50, 70, 120, 300, 600, 2000].map(n => Math.round(tolG(n) * 10) / 10))) === '[2,2,2.4,6,10,20]', '');
   ck('3) はかりの行の読み方（kg・g小数・マイナス・上限超え・読めない行）', JSON.stringify(await p.evaluate(() => ['ST,+00000.25kg', 'ST,+00123.4  g', 'US,-0012  g', 'OL,+9999999E+19', 'garbage', 'ST,+00123.4'].map(l => { const r = scaleParse(l); return r && [r.g, r.stable, r.over]; }))) === '[[250,true,false],[123.4,true,false],[-12,false,false],[null,false,true],null,null]', '');
