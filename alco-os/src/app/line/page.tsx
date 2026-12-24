@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { isSupabaseConfigured } from "@/lib/env";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { Card, PageHeader, SetupNotice, EmptyState } from "@/components/ui";
@@ -347,10 +348,14 @@ export default async function LinePage() {
           </h2>
           <p className="mb-2 text-base text-stone-600">
             捕獲者LINEをスタッフのグループに招待し、グループで「登録」と送ると、
-            搬入連絡がそのグループに届くようになります。
+            搬入連絡と引取依頼がそのグループに届くようになります。
+          </p>
+          <p className="mb-2 rounded-xl bg-stone-100 p-3 text-base text-stone-700">
+            招待してもすぐに退会するときは、LINE公式アカウントの管理画面で「設定」→「アカウント設定」→
+            「トークへの参加」を「許可する」にしてから、もう一度招待してください。
           </p>
           <p className="mb-2 rounded-xl bg-amber-50 p-3 text-base text-amber-900">
-            ⚠ グループに流すのは「誰から・いつ」だけです。
+            ⚠ グループに流すのは「引取か搬入か・誰から・いつ・何が何頭か」だけです。
             買取金額・口座・捕獲場所は流しません。グループの参加者にはご注意ください。
           </p>
           {staffGroups.length === 0 ? (
@@ -386,6 +391,16 @@ export default async function LinePage() {
               ))}
             </div>
           )}
+        </section>
+
+        <section>
+          <h2 className="mb-2 text-lg font-bold text-stone-800">下のメニュー</h2>
+          <Link
+            href="/line/menu"
+            className="flex min-h-[56px] w-full items-center justify-center rounded-xl border-2 border-green-700 bg-white px-4 text-base font-bold text-green-800"
+          >
+            🔘 下のメニューを切り替える
+          </Link>
         </section>
 
         {/* 設定の確認用。LINE Developers で Bot User ID が見つからないときはここを見る */}

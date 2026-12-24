@@ -793,7 +793,7 @@ async function enterList() {
 /* ══════════ 進行中のご注文（一覧のいちばん上）══════════
    注文したあと「届いているのか・いまどうなっているのか」が、履歴を開かないと分からなかった。
    受付・確認済み・発送済みの注文を、開いてすぐの場所に出す。 */
-const ACTIVE_STATUS = { '受注': ['受付しました', 'センターで在庫を確認しています'], '確認済': ['確認済み', '重さ・金額が決まりました。発送の準備中です'], '発送済': ['発送しました', 'お届けまでお待ちください'] };
+const ACTIVE_STATUS = { '受注': ['受付しました', 'センターで在庫を確認しています'], '確認済': ['確認済み', '注文内容を確認しました。重量・金額は確定後にお知らせします'], '発送済': ['発送しました', 'お届けまでお待ちください'] };
 let activeOrders = [];
 async function loadActiveOrders() {
   try {
@@ -952,14 +952,21 @@ async function openHistory() {
   renderHistory();
 }
 
+/* 重量・金額を「確定」と出してよいか。根拠は出荷の記録（出荷確定で実重量の明細とともに作られる）があること。
+   受付・確認済みは必ず概算。「発送済」でも、手動で状態だけ変えた注文は出荷の記録が無く、金額がご希望量の概算のままのことがある
+   （2026-12-14 本番の発送済 500件中 53件が該当）。そのときも確定とは出さない。 */
+function orderAmountFixed(o) { return (o.shipments || []).length > 0; }
 function renderHistory() {
   const el = $('hist-rows');
   if (!histOrders.length) { el.innerHTML = '<div class="note">ご注文の履歴はまだありません。</div>'; return; }
   el.innerHTML = histOrders.map(o => {
     const items = o.items || [];
-    const itemsHtml = items.map(i =>
-      `<div class="hi">${esc(i.name || i.species || '商品')}　<small>${kg1(i.kg || i.requested_kg || 0)}kg${i.unit_price != null ? ' × ' + yen(i.unit_price) + '/kg' : ''}</small></div>`
-    ).join('') || '<div class="hi"><small>明細なし</small></div>';
+    const fixed = orderAmountFixed(o);
+    const itemsHtml = items.map(i => {
+      const q = fixed ? `${kg1(i.kg || i.requested_kg || 0)}kg`
+        : (Number(i.requested_kg) > 0 ? `ご希望 ${kg1(i.requested_kg)}kg` : `${kg1(i.kg || 0)}kg（概算）`);
+      return `<div class="hi">${esc(i.name || i.species || '商品')}　<small>${q}${i.unit_price != null ? ' × ' + yen(i.unit_price) + '/kg' : ''}</small></div>`;
+    }).join('') || '<div class="hi"><small>明細なし</small></div>';
     const ships = o.shipments || [];
     let ship = '';
     if (ships.length) {
@@ -976,16 +983,19 @@ function renderHistory() {
     const again = (items.length && o.status !== 'キャンセル') ? `<div class="hbtns"><button onclick="reorderFrom('${o.id}', this)">🔁 もう一度注文（カートに入れる）</button></div>` : '';
     const indBtn = items.length ? `<div class="hbtns"><button onclick="toggleOrderIndividuals('${o.id}', this)" aria-expanded="false">🐗 このお肉の個体・QRを印刷</button></div><div class="hind" id="hind-${o.id}" hidden></div>` : '';
     const recIssued = Number(o.receipt_issued || 0);
+    // 請求書は出荷の記録がある注文だけ（2026-12-14 沖「出荷記録なしの発送済は請求書を出せないようにして」）。
+    // DB側（portal_issue_document）でも止める。can_invoice が無い古いDBでも、出荷の記録の有無で同じ判定をする
+    const canInvoice = o.can_invoice != null ? !!o.can_invoice : (!!o.can_doc && orderAmountFixed(o));
     const docBtns = o.can_doc ? `<div class="hbtns">
-        <button onclick="issuePortalDoc('${o.id}','請求書')">🧾 請求書</button>
+        ${canInvoice ? `<button onclick="issuePortalDoc('${o.id}','請求書')">🧾 請求書</button>` : ''}
         <button onclick="issuePortalDoc('${o.id}','領収書')">🧾 領収書${recIssued > 0 ? '（再発行）' : ''}</button>
-      </div>` : '';
+      </div>${canInvoice ? '' : '<div class="hship" data-no-invoice>請求書は、金額が確定してから発行できます。お急ぎの場合はセンターにお問い合わせください。</div>'}` : '';
     return `<div class="hcard">
       <div class="htop"><span class="hstatus s-${esc(o.status || '')}">${esc(HIST_STATUS_LABEL[o.status] || o.status || '')}</span>
         <span class="hcode">${esc(o.order_code || '')}</span></div>
       <div class="hmeta">ご注文日: ${jdate(o.order_date || o.created_at)}${o.delivery_date ? '　／　納品希望: ' + jdate(o.delivery_date) : ''}</div>
       ${itemsHtml}
-      ${o.total_amount ? `<div class="htotal">合計 ${yen(o.total_amount)}<small>（税込）</small></div>` : ''}
+      ${o.total_amount ? `<div class="htotal" data-amount-fixed="${fixed ? 1 : 0}">${fixed ? '合計（確定）' : '概算合計'} ${yen(o.total_amount)}<small>（税込）${fixed ? '' : (o.status === '受注' || o.status === '確認済' ? '　重量・金額は在庫確保後に確定します' : '　確定の金額はセンターにご確認ください')}</small></div>` : ''}
       ${ship}
       ${again}
       ${indBtn}

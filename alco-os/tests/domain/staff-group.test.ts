@@ -159,7 +159,7 @@ describe("グループへ流す文面（守秘義務）", () => {
       receivedAt,
       accepting: true,
     });
-    expect(text).toContain("搬入の連絡");
+    expect(text).toContain("【搬入連絡】");
     expect(text).toContain("山田 太郎");
     expect(text).toContain("7月27日");
     expect(text).toContain("ALCO OS");

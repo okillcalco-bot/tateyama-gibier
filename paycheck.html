@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>入金チェック</title>
+<meta name="robots" content="noindex">
+<style>
+:root{--bg:#f5f6f2;--card:#fff;--line:#dcdfd3;--ink:#23271c;--sub:#5b6150;--gold:#8d6a1d;--gold2:#97772a;--green:#3d7a34;--red:#b93d3d;--soft:#eff1ea}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.7 "Noto Sans JP","Hiragino Sans","Yu Gothic UI",Meiryo,sans-serif;padding-bottom:90px}
+.wrap{max-width:1080px;margin:0 auto;padding:14px 16px}
+header{background:#fff;border-bottom:1px solid var(--line)}
+header .wrap{display:flex;gap:10px 16px;align-items:center;flex-wrap:wrap}
+h1{font-size:20px;margin:0}
+a{color:var(--gold)}
+button,select,input,textarea{font:inherit;color:inherit}
+.btn{border:1px solid var(--line);background:var(--soft);border-radius:8px;padding:8px 14px;cursor:pointer;min-height:40px}
+.btn:hover{border-color:var(--gold2)}
+.btn.main{background:var(--green);border-color:var(--green);color:#fff;font-weight:700}
+.btn.sm{padding:4px 10px;min-height:34px;font-size:13px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.in{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:#fff;min-height:40px;max-width:100%}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
+.tabs button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:8px 16px;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--gold2);border-color:var(--gold2);color:#fff;font-weight:700}
+.lead{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin:0 0 12px;font-size:14px}
+.lead ol{margin:4px 0 0;padding-left:22px}
+.grp{font-size:16px;font-weight:700;margin:20px 0 6px}
+.grp small{font-weight:400;color:var(--sub);font-size:13px;display:block}
+.row{display:grid;grid-template-columns:44px minmax(0,1fr) 26px minmax(0,1.25fr) auto;gap:4px 10px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;align-items:center}
+.row.on{border-color:var(--green);background:#f2f8f0}
+.row .tick{width:28px;height:28px;accent-color:var(--green)}
+.row .ar{color:var(--sub);text-align:center}
+.nm{font-weight:700;overflow-wrap:anywhere}
+.yen{font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap}
+.sub{font-size:12.5px;color:var(--sub);overflow-wrap:anywhere}
+.tag{display:inline-block;font-size:12px;border-radius:6px;padding:0 7px;border:1px solid;font-weight:700;margin-right:4px}
+.tag.a{color:var(--green)} .tag.b{color:var(--gold)} .tag.c,.tag.d{color:var(--red)} .tag.m{color:var(--sub);font-weight:400;margin-left:6px}
+.acts{grid-column:2/-1;display:flex;gap:6px;flex-wrap:wrap}
+.acts.side{grid-column:auto;align-self:center}
+.opt{display:flex;gap:8px;align-items:flex-start;padding:4px 0}
+.opt input{width:22px;height:22px;margin-top:2px;flex:none}
+.bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 16px;display:none;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;z-index:5}
+.bar.on{display:flex}
+.err{color:var(--red);font-weight:700}
+.empty{padding:22px;text-align:center;color:var(--sub);background:#fff;border:1px dashed var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;background:#fff;font-size:14px}
+th,td{border:1px solid var(--line);padding:7px 9px;text-align:left;vertical-align:middle}
+th{background:var(--soft);font-weight:700;white-space:nowrap}
+.scroll{overflow-x:auto}
+dialog{border:1px solid var(--line);border-radius:12px;padding:18px;max-width:640px;width:calc(100% - 32px)}
+dialog::backdrop{background:rgba(0,0,0,.35)}
+#toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:8px;padding:10px 18px;display:none;z-index:20;max-width:calc(100% - 32px)}
+#toast.bad{background:var(--red)}
+.ponly{display:none}
+@media(max-width:640px){.row{grid-template-columns:40px minmax(0,1fr)}.row .ar{display:none}.row .right,.acts.side{grid-column:2}.wide{display:none}}
+@media print{header,.tabs,.bar,.lead,.np,#toast{display:none!important}body{background:#fff;padding:0;font-size:11px}.wrap{max-width:none;padding:0}.ponly{display:block}td,th{padding:4px 6px}table{font-size:11px}tr{break-inside:avoid}}
+</style>
+<script src="recon-core.js"></script>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>💴 入金チェック</h1>
+  <label>確認する人 <select class="in" id="who" onchange="whoSet(this.value)"><option value="">選んでください</option></select></label>
+  <span id="range" class="sub"></span>
+  <span style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm" onclick="load()">🔄 読み直す</button><a class="btn sm" style="text-decoration:none" href="index.html?tab=naigyo">事務の仕事へ戻る</a></span>
+</div></header>
+<div class="wrap">
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <div id="main"><div class="empty">読み込み中...</div></div>
+</div>
+<div class="bar" id="bar"><span id="barText"></span><button class="btn main" id="barBtn" onclick="confirmTicked()">✓を付けたものを「入金済」にする</button></div>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status"></div>
+<script>
+const RC=ReconCore;
+const SB_URL='https://clpdyrehdgzgiidbfucj.supabase.co';
+const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNscGR5cmVoZGd6Z2lpZGJmdWNqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzMyODEzNDksImV4cCI6MjA4ODg1NzM0OX0.cKxpyw0gyZj0Flsd8wzojiNFqyCEcrAF8tFpXXUmZck';
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=n=>Number(n||0).toLocaleString();
+const md=d=>d?String(d).slice(0,10).replace(/^(\d+)-(\d+)-(\d+)$/,(m,y,a,b)=>`${y}/${+a}/${+b}`):'';
+const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k)||'';localStorage.setItem(k,v);}catch(e){return '';}};
+const key=()=>ls('tg_staff_key');
+const who=()=>$('who').value;
+function whoSet(v){ls('tg_paycheck_who',v);}
+let toastT;function toast(m,bad){const t=$('toast');t.textContent=m;t.className=bad?'bad':'';t.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>t.style.display='none',bad?9000:3500);}
+async function rpc(fn,args){
+  const r=await fetch(`${SB_URL}/rest/v1/rpc/${fn}`,{method:'POST',headers:{apikey:SB_KEY,Authorization:'Bearer '+SB_KEY,'Content-Type':'application/json'},body:JSON.stringify(args||{})});
+  const t=await r.text();let j=null;try{j=t?JSON.parse(t):null;}catch(e){}
+  if(!r.ok)throw new Error((j&&j.message)||('通信エラー '+r.status));
+  return j;
+}
+/* ── 読み込み ── */
+let S=null,tab='bank',picks={},ticks=new Set(),pbFlag=false,pbQ='';
+async function load(){
+  if(!key()){keyAsk();return;}
+  try{
+    const d=await rpc('staff_paycheck_snapshot',{p_staff_key:key()});
+    if(!d||!Array.isArray(d.txns)||!Array.isArray(d.docs)||!Array.isArray(d.misoca))throw new Error('返ってきたデータの形が違います');
+    S=d;
+  }catch(e){
+    if(/スタッフキー/.test(e.message)){keyAsk('スタッフキーが違います');return;}
+    $('main').innerHTML=`<div class="empty err" role="alert">読み込めませんでした（件数は0件ではありません）: ${esc(e.message)}</div>`;$('bar').classList.remove('on');return;
+  }
+  ticks=new Set();picks={};build();render();
+}
+function keyAsk(msg){
+  $('main').innerHTML=`<div class="lead"><b>この端末では、はじめてです。</b><br>入金と請求書を見るには、スタッフキー（長いほうの鍵）が必要です。責任者に入れてもらってください。
+    <form onsubmit="keySave(event)" style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><input class="in" id="keyIn" type="password" autocomplete="off" aria-label="スタッフキー"><button class="btn main">開く</button></form>${msg?`<div class="err">${esc(msg)}</div>`:''}
+    <div class="sub">このキーでは、給与や会計の画面も開けます。個人のスマホではなく、事務所のパソコンで使ってください。</div></div>`;
+}
+async function keySave(ev){ev.preventDefault();const k=$('keyIn').value.trim();if(!k)return;
+  try{if(await rpc('staff_key_ok',{p_staff_key:k})!==true){keyAsk('スタッフキーが違います');return;}}catch(e){keyAsk('確認できませんでした: '+e.message);return;}
+  ls('tg_staff_key',k);load();}
+async function loadStaff(){
+  try{const r=await fetch(`${SB_URL}/rest/v1/staff?select=name&deleted_at=is.null&is_active=eq.true&order=name.asc`,{headers:{apikey:SB_KEY,Authorization:'Bearer '+SB_KEY}});const a=await r.json();
+    const v=ls('tg_paycheck_who');$('who').innerHTML='<option value="">選んでください</option>'+a.map(x=>`<option${x.name===v?' selected':''}>${esc(x.name)}</option>`).join('');}
+  catch(e){toast('名前の一覧を読めませんでした。読み直してください',true);}
+}
+/* ── 候補の出しかた ──
+   1. 金額がぴったり同じ請求書（請求日から150日以内の入金）  2. 同じ取引先の2〜3枚の合計が同じ  3. 前にも同じ名義だった取引先で、差が1,000円以内（振込手数料）
+   確かさ: a＝名義も合う（前に確かめた・ほかの月も同じ組み合わせ・名前が似ている）  b＝金額が同じのはこの1つだけ  c＝候補が複数  d＝なし */
+const ckey=v=>v.customer_id||('n:'+RC.normName(v.name));
+const nk=n=>RC.normName(String(n||'').replace(/[0-9０-９].*$/,''))||RC.normName(n);   // 「キタムラ ワタル１１ガツ」のように月を付ける人がいる
+const daysB=(a,b)=>Math.round((new Date(b)-new Date(a))/86400000);
+let A=[],claimed=new Map();
+function build(){
+  const inv=S.docs.concat(S.misoca.filter(m=>m.state!=='not_found')),nameOf={};
+  inv.forEach(v=>nameOf[ckey(v)]=v.name);
+  const alias={},addA=(n,k)=>{if(n)(alias[n]=alias[n]||new Set()).add(k);};
+  S.aliases.forEach(a=>addA(nk(a.name),a.customer_id));
+  S.done.filter(d=>d.kind==='bank'&&d.to).forEach(d=>addA(nk(d.name),'n:'+RC.normName(d.to)));
+  const inWin=(v,t)=>{const d=daysB(v.issue_date,t.date);return d>=0&&d<=150;};
+  // 金額が同じ1枚 → 無ければ同じ取引先の2〜3枚の合計
+  const same=t=>{
+    let o=inv.filter(v=>v.remain===t.amount&&inWin(v,t)).map(v=>({list:[v],fee:0}));
+    if(o.length)return o;
+    const g={};inv.filter(v=>v.remain<t.amount&&inWin(v,t)).forEach(v=>(g[ckey(v)]=g[ckey(v)]||[]).push(v));
+    Object.values(g).forEach(L=>{L=L.slice(-14);for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++){const s=L[i].remain+L[j].remain;if(s===t.amount)o.push({list:[L[i],L[j]],fee:0});for(let k=j+1;k<L.length;k++)if(s+L[k].remain===t.amount)o.push({list:[L[i],L[j],L[k]],fee:0});}});
+    return o;};
+  const base=new Map(S.txns.map(t=>[t.id,same(t)])),months={};
+  S.txns.forEach(t=>{const k=[...new Set(base.get(t.id).map(o=>ckey(o.list[0])))];if(k.length===1){const p=nk(t.name)+'|'+k[0];(months[p]=months[p]||new Set()).add(t.date.slice(0,7));}});
+  const like=(t,v)=>{const n=nk(t.name);if(n.length<3)return false;return [v.name,v.kana,v.extra].some(x=>{const m=RC.normName(x||'');return m.length>=3&&(m.includes(n)||n.includes(m));});};
+  const why=(t,v)=>{const n=nk(t.name),k=ckey(v),a=alias[n];
+    if(a&&(a.has(k)||a.has('n:'+RC.normName(v.name))))return '前にも同じ名義で入金';
+    const m=[...(months[n+'|'+k]||[])].filter(x=>x!==t.date.slice(0,7));if(m.length)return `ほかの月も同じ組み合わせ（${m.map(x=>+x.slice(5)+'月').join('・')}）`;
+    return like(t,v)?'名義と名前が似ている':'';};
+  A=S.txns.map(t=>{
+    let opts=base.get(t.id).map(o=>({...o,why:why(t,o.list[0])}));
+    if(!opts.length)opts=inv.filter(v=>v.remain>t.amount&&v.remain-t.amount<=1000&&inWin(v,t)).map(v=>({list:[v],fee:v.remain-t.amount,why:why(t,v)})).filter(o=>o.why);
+    const good=opts.filter(o=>o.why&&!o.fee);
+    return {t,opts,best:good.length===1?good[0]:null,hold:/^確認待ち: /.test(t.memo||'')};
+  });
+  // 名義も金額も合う入金が先に請求書を取る。同じ請求書に合う入金がもう1つあれば、二重の振込かもしれないので知らせる
+  claimed=new Map();
+  A.filter(x=>x.best).forEach(x=>{const c=x.best.list.find(v=>claimed.has(v.id));if(c){x.dup=claimed.get(c.id);x.best=null;}else x.best.list.forEach(v=>claimed.set(v.id,x.t));});
+  A.forEach(x=>{
+    if(x.best){x.lv='a';x.opts=[x.best];return;}
+    const rest=x.opts.filter(o=>!o.list.some(v=>claimed.has(v.id)));
+    if(!rest.length&&x.opts.length){const v=x.opts[0].list.find(v=>claimed.has(v.id));x.dup=x.dup||claimed.get(v.id);x.dupTo=v;}
+    x.opts=rest;
+    // 金額だけ合う請求書が1つでも、名義がほかの取引先のものだと分かっていれば「候補」どまりにする
+    const known=[...(alias[nk(x.t.name)]||[])],o=rest.length===1?rest[0]:null;
+    const other=o&&!o.why?(known.map(k=>nameOf[k]).find(Boolean)||(inv.find(v=>like(x.t,v))||{}).name):'';
+    if(other)x.warn=`この名義は「${other}」と同じです。請求書の宛名が違います`;
+    x.lv=!rest.length?'d':rest.length===1&&!x.warn?'b':'c';
+  });
+}
+const cur=x=>picks[x.t.id]||(x.lv==='a'||x.lv==='b'?x.opts[0]:null);
+/* ── 表示 ── */
+function counts(){const bank=A.filter(x=>!x.hold).length,pb=S.misoca.filter(isPb).length,hold=A.filter(x=>x.hold).length+S.misoca.filter(m=>m.state).length;return {bank,pb,hold};}
+const isPb=m=>!m.state&&!m.paid_flag&&m.issue_date<S.bank_from;
+function render(){
+  if(!S)return;const c=counts();
+  $('range').textContent=`銀行データ ${md(S.bank_from)}〜${md(S.bank_to)}`;
+  $('tabs').innerHTML=[['bank',`① 銀行の入金 ${c.bank}`],['pb',`② 紙の通帳で確認 ${c.pb}`],['hold',`③ 責任者の確認待ち ${c.hold}`],['done','④ 終わったもの']].map(([k,l])=>`<button role="tab" aria-selected="${tab===k}" onclick="tab='${k}';render()">${l}</button>`).join('');
+  $('main').innerHTML=({bank:vBank,pb:vPb,hold:vHold,done:vDone})[tab]();
+  bar();
+}
+const invLine=(v,memo)=>`<span class="nm">${esc(v.name)}</span>${v.extra||v.kana?` <span class="sub">${esc([v.kana,v.extra].filter(Boolean).join('・'))}</span>`:''}<br><span class="yen">${num(v.remain)}円</span> <span class="sub">${esc(md(v.issue_date))} 請求・${esc(String(v.number).replace(/（.*$/,''))}${v.subject?'・'+esc(v.subject):''}</span>${v.src==='misoca'?`<span class="tag m">Misoca${v.paid_flag?'では入金済':''}${v.billed===false?'では未請求':''}</span>`:''}${memo===true&&v.memo?`<div class="sub">📝 ${esc(v.memo.slice(0,80))}</div>`:''}`;
+function optHtml(o){return o.list.map(invLine).join('<br>')+(o.list.length>1?`<div class="sub">${o.list.length}枚の合計 ${num(o.list.reduce((s,v)=>s+v.remain,0))}円</div>`:'')+(o.fee?`<div class="err" style="font-size:13px">入金が ${num(o.fee)}円 少ない（振込手数料を引かれた可能性）</div>`:'');}
+function rowHtml(x){
+  const t=x.t,o=cur(x),on=ticks.has(t.id);
+  const tag={a:`<span class="tag a">◎ ${esc(o&&o.why||'')}</span>`,b:'<span class="tag b">○ 金額が同じのは、この請求書だけ</span>',c:`<span class="tag c">△ ${x.warn?'名義が違うかもしれません':'候補が複数'}</span>${x.warn?`<div class="err" style="font-size:13px">${esc(x.warn)}</div>`:''}`,d:x.dup?`<span class="tag d">⚠ 二重の振込かもしれません</span><div class="sub">${esc(md(x.dup.date))} の入金と、同じ名義か同じ金額です${x.dupTo?`（${esc(x.dupTo.name)} ${num(x.dupTo.remain)}円の請求書は1枚だけ）`:''}</div>`:'<span class="tag d">？ 合う請求書が見つからない</span>'}[picks[t.id]?'b':x.lv];
+  const right=o?`${picks[t.id]?'<span class="tag b">選んだ請求書</span>':tag}<br>${optHtml(o)}`:x.lv==='c'?`${tag}${x.opts.map((q,i)=>`<label class="opt"><input type="radio" name="r${t.id}" onchange="pick('${t.id}',${i})"><span>${q.why?`<span class="tag a">${esc(q.why)}</span>`:''}${optHtml(q)}</span></label>`).join('')}`:tag;
+  return `<div class="row${on?' on':''}" data-id="${t.id}">
+    <input type="checkbox" class="tick" aria-label="${esc(t.name)} ${num(t.amount)}円 を確認した" ${on?'checked':''} ${o?'':'disabled'} onchange="tick('${t.id}',this.checked)">
+    <div><span class="nm">${esc(t.name||'（名義なし）')}</span><br><span class="yen">${num(t.amount)}円</span> <span class="sub">${esc(md(t.date))} 入金・${esc(t.account||'')}</span></div>
+    <div class="ar" aria-hidden="true">→</div><div class="right">${right}</div>
+    ${x.hold?`<div class="acts sub">📌 ${esc(t.memo.replace('確認待ち: ',''))}（${esc(t.by||'')}）</div>`:''}
+    ${(x.lv==='a'||x.lv==='b')&&!x.hold?`<div class="acts side"><button class="btn sm" onclick="notThis('${t.id}')">違う・分からない</button></div></div>`:`<div class="acts">${actBtns(x)}</div></div>`}`;
+}
+const actBtns=x=>`<button class="btn sm" onclick="choose('${x.t.id}')">ほかの請求書を選ぶ</button><button class="btn sm" onclick="other('${x.t.id}')">請求書ではない入金</button>${x.hold?`<button class="btn sm" onclick="mark('txn','${x.t.id}','clear')">確認待ちをやめる</button>`:`<button class="btn sm" onclick="ask('txn','${x.t.id}')">分からない（責任者に聞く）</button>`}`;
+function notThis(id){const x=A.find(a=>a.t.id===id);dlg(`<h2 style="margin:0 0 6px;font-size:18px">この請求書ではないとき</h2><div><b>${esc(x.t.name)}</b> <span class="yen">${num(x.t.amount)}円</span></div><div style="display:flex;flex-direction:column;gap:8px;margin-top:12px">${actBtns(x)}<button class="btn" onclick="closeD()">やめる</button></div>`);}
+function vBank(){
+  const L=A.filter(x=>!x.hold),g=k=>L.filter(x=>x.lv===k);
+  const sec=(k,h,s)=>g(k).length?`<div class="grp">${h}（${g(k).length}件）<small>${s}</small></div>`+g(k).map(rowHtml).join(''):'';
+  return `<div class="lead"><b>左が通帳の入金、右が請求書です。</b><ol><li>金額と名前を見比べて、合っていれば左の四角に✓</li><li>下の緑のボタンで、✓を付けたものをまとめて「入金済」に</li><li>振込の名義は、お店の名前ではなく持ち主の名前のことがあります。迷ったら「分からない」</li></ol></div>`
+    +(L.length?sec('a','名義も金額も合うもの','いちばん確かです。名前を見て✓を付けてください')+sec('b','金額が合うもの（はじめての名義）','名義が、そのお店の人か会社らしいか見てください。まったく違う名前なら「分からない」')+sec('c','候補が複数あるもの','当てはまる請求書を1つ選んでから✓')+sec('d','合う請求書が見つからないもの','通販・利息なら「請求書ではない入金」。何の入金か分からなければ「分からない」')
+      :'<div class="empty">🎉 確認していない入金はありません</div>');
+}
+function vPb(){
+  const all=S.misoca.filter(m=>!m.state&&m.issue_date<S.bank_from),L=all.filter(m=>pbFlag?m.paid_flag:!m.paid_flag).filter(m=>!pbQ||(m.name+m.number+m.remain).includes(pbQ));
+  return `<div class="lead"><b>${esc(md(S.bank_from))}より前は、銀行データがありません。紙の通帳を見て確かめます。</b><ol><li>先に①を終わらせる（ここから消えるものがあります）</li><li>請求日より後のページで、同じ金額の入金を探す</li><li>あったら、通帳の日付を入れて「通帳にあった」。最後まで見て無ければ「見つからない」</li></ol></div>
+    <div class="np" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px"><label><input type="radio" name="pf" ${pbFlag?'':'checked'} onchange="pbFlag=false;render()"> Misocaで未入金（${all.filter(m=>!m.paid_flag).length}）</label><label><input type="radio" name="pf" ${pbFlag?'checked':''} onchange="pbFlag=true;render()"> Misocaで入金済（${all.filter(m=>m.paid_flag).length}・念のため見るとき）</label>
+      <input class="in" placeholder="名前・金額でしぼる" value="${esc(pbQ)}" onchange="pbQ=this.value.trim();render()"><button class="btn sm" onclick="print()">🖨 この表を印刷</button></div>
+    <div class="ponly"><b>紙の通帳で確認する請求書（${pbFlag?'Misocaで入金済':'Misocaで未入金'}・${L.length}枚）</b>　見つけたら通帳の日付を書く</div>
+    ${L.length?`<div class="scroll"><table><thead><tr><th>請求日</th><th>宛名</th><th>金額</th><th class="wide">支払期限</th><th>通帳の日付</th><th class="np">通帳の金額</th><th class="np"></th></tr></thead><tbody>${L.map(m=>`<tr data-id="${m.id}"><td>${esc(md(m.issue_date))}</td><td><span class="nm">${esc(m.name)}</span><div class="sub">${esc([m.kana,m.extra,m.subject].filter(Boolean).join('・'))}</div></td><td class="yen">${num(m.remain)}</td><td class="wide">${esc(md(m.due_date))}</td><td><input class="in np pd" type="date" min="${m.issue_date}" max="${S.bank_to}" aria-label="${esc(m.name)} の入金日"></td><td class="np"><input class="in pa" type="number" value="${m.remain}" style="width:120px" aria-label="${esc(m.name)} の入金額"></td><td class="np" style="white-space:nowrap"><button class="btn sm main" onclick="pbOk('${m.id}',this)">通帳にあった</button> <button class="btn sm" onclick="ask('misoca','${m.id}','not_found')">見つからない</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">ありません</div>'}`;
+}
+function vHold(){
+  const a=A.filter(x=>x.hold),b=S.misoca.filter(m=>m.state);
+  const late=S.misoca.filter(m=>!m.state&&m.issue_date>=S.bank_from&&!claimed.has(m.id)&&!m.paid_flag);
+  return `<div class="lead">ここは責任者が見ます。分かったものは、そのまま✓を付けて「入金済」にできます。</div>${a.map(rowHtml).join('')}
+    ${b.length?`<div class="grp">紙の通帳で見つからなかった請求書（${b.length}枚）<small>まだ払われていないか、現金・別の口座だった可能性があります</small></div>`+b.map(m=>`<div class="row"><span></span><div style="grid-column:2/-1">${invLine(m,true)}<div class="sub">📌 ${m.state==='not_found'?'見つからない':'確認待ち'}${m.note?'：'+esc(m.note):''}（${esc(m.by||'')}）</div></div><div class="acts"><button class="btn sm" onclick="mark('misoca','${m.id}','clear')">もう一度確認する一覧へ戻す</button></div></div>`).join(''):''}
+    ${a.length+b.length?'':'<div class="empty">確認待ちはありません</div>'}
+    ${late.length?`<details style="margin-top:16px"><summary class="grp" style="cursor:pointer">銀行データの期間に出した Misoca の請求書で、入金が見つからないもの（${late.length}枚・${num(late.reduce((s,m)=>s+m.remain,0))}円）</summary><div class="sub" style="margin-bottom:6px">①を終わらせると、残りが本当の未入金です。</div>${late.map(m=>`<div class="row"><span></span><div style="grid-column:2/-1">${invLine(m)} <span class="sub">期限 ${esc(md(m.due_date))}</span></div></div>`).join('')}</details>`:''}`;
+}
+function vDone(){
+  const L=S.done.slice(0,300);
+  return L.length?`<div class="scroll"><table><thead><tr><th>入金日</th><th>名義</th><th>金額</th><th>当てた先</th><th class="wide">確認した人</th><th></th></tr></thead><tbody>${L.map((d,i)=>`<tr><td>${esc(md(d.date))}</td><td>${esc(d.name||'')}</td><td class="yen">${num(d.amount)}</td><td>${esc(d.to||'')}<div class="sub">${esc((d.numbers||[]).map(n=>String(n).replace(/（.*$/,'')).join('・'))}${d.kind==='other'?'請求書ではない入金':''}</div></td><td class="wide">${esc(d.by||'')}</td><td><button class="btn sm" onclick="undo(${i})">取り消す</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">まだありません</div>';
+}
+/* ── 操作 ── */
+function tick(id,on){on?ticks.add(id):ticks.delete(id);const r=document.querySelector(`.row[data-id="${id}"]`);if(r)r.classList.toggle('on',on);bar();}
+function bar(){const L=A.filter(x=>ticks.has(x.t.id)&&cur(x));$('bar').classList.toggle('on',!!L.length&&(tab==='bank'||tab==='hold'));$('barText').textContent=`✓ ${L.length}件・${num(L.reduce((s,x)=>s+x.t.amount,0))}円`;}
+function pick(id,i){const x=A.find(a=>a.t.id===id);picks[id]=x.opts[i];ticks.add(id);render();}
+function needWho(){if(who())return true;toast('上の「確認する人」で、自分の名前を選んでください',true);$('who').focus();return false;}
+async function confirmTicked(){
+  if(!needWho())return;const L=A.filter(x=>ticks.has(x.t.id)&&cur(x));if(!L.length)return;
+  // 同じ請求書を2つの入金に当てていないか
+  const seen={},dup=[];L.forEach(x=>cur(x).list.forEach(v=>{if(seen[v.id])dup.push(v.name+' '+num(v.remain)+'円');seen[v.id]=1;}));
+  if(dup.length){toast('同じ請求書が2つの入金に選ばれています: '+dup.join('、'),true);return;}
+  const diff=L.filter(x=>cur(x).fee);
+  if(!confirm(`${L.length}件・${num(L.reduce((s,x)=>s+x.t.amount,0))}円 を「入金済」にします。\n確認した人: ${who()}${diff.length?`\n\n⚠ うち${diff.length}件は、手数料の分だけ少ない入金です。`:''}`))return;
+  $('barBtn').disabled=true;let ok=0;const ng=[];
+  for(const x of L){const o=cur(x);
+    try{const r=await rpc('staff_paycheck_confirm',{p_staff_key:key(),p_txn:x.t.id,p_by:who(),p_items:o.list.map((v,i)=>({src:v.src,id:v.id,amount:v.remain-(i===0?o.fee:0),fee:i===0?o.fee:0}))});
+      if(r&&r.ok===false)throw new Error(r.reason);ok++;}
+    catch(e){ng.push(`${x.t.name} ${num(x.t.amount)}円: ${e.message}`);}
+  }
+  $('barBtn').disabled=false;await load();
+  if(ng.length)toast(`${ok}件は入金済にしました。${ng.length}件はできませんでした → ${ng.join(' ／ ')}`,true);else toast(`${ok}件を入金済にしました`);
+}
+function dlg(h){$('dlg').innerHTML=h;if(!$('dlg').open)$('dlg').showModal();}
+const closeD=()=>$('dlg').close();
+let ch=null;
+function choose(id){ch={id,sel:new Set(),q:''};chDraw();}
+function chDraw(){
+  const x=A.find(a=>a.t.id===ch.id);
+  dlg(`<h2 style="margin:0 0 6px;font-size:18px">請求書を選ぶ</h2><div>入金: <b>${esc(x.t.name)}</b> <span class="yen">${num(x.t.amount)}円</span>（${esc(md(x.t.date))}）</div>
+   <input class="in" style="width:100%;margin:8px 0" id="chQ" placeholder="お店の名前・金額・番号でさがす" oninput="ch.q=this.value.trim();chList()">
+   <div id="chL" style="max-height:44vh;overflow:auto"></div><div id="chS" style="margin-top:8px"></div>`);chList();
+}
+const chRows=(L,q)=>L.length?L.map(v=>`<label class="opt" style="border-bottom:1px solid var(--line)"><input type="checkbox" ${ch.sel.has(v.id)?'checked':''} onchange="this.checked?ch.sel.add('${v.id}'):ch.sel.delete('${v.id}');chList()"><span>${invLine(v,true)}</span></label>`).join(''):`<div class="sub">${q?'見つかりません':'名前か金額を入れてください。2枚分をまとめて払っているときは、2枚に✓'}</div>`;
+function chList(){
+  const x=A.find(a=>a.t.id===ch.id),inv=S.docs.concat(S.misoca).filter(v=>v.issue_date<=x.t.date),q=ch.q,nq=RC.normName(q);
+  const L=inv.filter(v=>ch.sel.has(v.id)||(q&&((v.name+' '+(v.kana||'')+' '+(v.extra||'')+' '+v.number+' '+v.remain).includes(q)||(nq&&RC.normName([v.name,v.kana,v.extra].join(' ')).includes(nq))))).slice(-60).reverse();
+  $('chL').innerHTML=chRows(L,q);const sum=inv.filter(v=>ch.sel.has(v.id)).reduce((s,v)=>s+v.remain,0),d=sum-x.t.amount;chSum(sum,d,ch.sel.size&&(d===0||(ch.sel.size===1&&d>0&&d<=1000)));
+}
+function chSum(sum,d,ok){$('chS').innerHTML=`<div>選んだ合計 <b>${num(sum)}円</b> ${ch.sel.size?(d===0?'<span class="tag a">入金と同じ</span>':`<span class="${ok?'sub':'err'}">入金との差 ${num(Math.abs(d))}円${ok?'（手数料として扱います）':''}</span>`):''}</div><div style="display:flex;gap:8px;margin-top:8px"><button class="btn main" ${ok?'':'disabled'} onclick="chOk(${d})">これに決める</button><button class="btn" onclick="closeD()">やめる</button></div>`;}
+function chOk(d){const inv=S.docs.concat(S.misoca).filter(v=>ch.sel.has(v.id));picks[ch.id]={list:inv,fee:d>0?d:0,why:''};ticks.add(ch.id);closeD();render();}
+const KIND=[['通販の売上（さとふる・まいぷれ・BASE など）','income.sales_gibier','通販'],['店頭・イベントの売上','income.sales_gibier','店頭・イベント'],['預金の利息','income.interest','利息'],['自分の口座から移したお金','other.transfer','口座の移動'],['補助金・助成金','income.subsidy','補助金'],['返金など、その他','income.misc','']];
+function other(id){
+  const t=A.find(a=>a.t.id===id).t,pv=S.done.find(d=>d.kind==='other'&&nk(d.name)===nk(t.name)),pk=pv?KIND.findIndex(k=>k[2]&&String(pv.to||'').startsWith(k[2])):-1,g=pk>=0?pk:/リソク/.test(t.name)?2:/サトフル|サイバ|ベイス|ＢＡＳＥ|BASE/.test(t.name)?0:/アルコ.*オキ/.test(t.name)?3:-1;
+  dlg(`<h2 style="margin:0 0 6px;font-size:18px">請求書ではない入金</h2><div><b>${esc(t.name)}</b> <span class="yen">${num(t.amount)}円</span></div>
+    ${KIND.map((k,i)=>`<label class="opt"><input type="radio" name="kd" value="${i}" ${i===g?'checked':''}><span>${k[0]}</span></label>`).join('')}
+    <input class="in" id="kdN" style="width:100%" placeholder="メモ（例: 12月分のさとふる）"><div style="display:flex;gap:8px;margin-top:10px"><button class="btn main" onclick="otherOk('${id}')">決める</button><button class="btn" onclick="closeD()">やめる</button></div>`);
+}
+async function otherOk(id){const r=document.querySelector('input[name=kd]:checked');if(!r){toast('種類を選んでください',true);return;}const k=KIND[+r.value];await mark('txn',id,'other',[k[2],$('kdN').value.trim()].filter(Boolean).join('・'),k[1]);}
+function ask(src,id,what){const n=src==='txn'?A.find(a=>a.t.id===id).t:S.misoca.find(m=>m.id===id);
+  dlg(`<h2 style="margin:0 0 6px;font-size:18px">${what==='not_found'?'通帳に見つからない':'分からない（責任者に聞く）'}</h2><div><b>${esc(n.name)}</b> <span class="yen">${num(n.amount||n.remain)}円</span></div>
+   <textarea class="in" id="askN" rows="3" style="width:100%;margin-top:8px" placeholder="${what==='not_found'?'例: 3月〜6月のページを見ました':'例: 名義に心当たりがありません'}"></textarea><div style="display:flex;gap:8px;margin-top:10px"><button class="btn main" onclick="mark('${src}','${id}','${what||'ask'}',$('askN').value)">確認待ちにする</button><button class="btn" onclick="closeD()">やめる</button></div>`);}
+async function mark(src,id,what,note,cat){
+  if(!needWho())return;
+  try{const r=await rpc('staff_paycheck_mark',{p_staff_key:key(),p_src:src,p_id:id,p_what:what,p_note:note||null,p_by:who(),p_category:cat||null});if(r&&r.ok===false)throw new Error(r.reason);
+    if($('dlg').open)closeD();toast('保存しました');const keepT=new Set(ticks),keepP=Object.assign({},picks);await load();ticks=new Set([...keepT].filter(i=>i!==id&&A.some(a=>a.t.id===i)));picks=keepP;delete picks[id];render();}
+  catch(e){toast('保存できませんでした: '+e.message,true);}
+}
+async function pbOk(id,btn){
+  if(!needWho())return;const tr=btn.closest('tr'),d=tr.querySelector('.pd').value,a=parseInt(tr.querySelector('.pa').value,10);
+  if(!d){toast('通帳の日付を入れてください',true);return;}
+  btn.disabled=true;
+  try{const r=await rpc('staff_paycheck_passbook',{p_staff_key:key(),p_id:id,p_date:d,p_amount:a||0,p_by:who(),p_note:null});if(r&&r.ok===false)throw new Error(r.reason);
+    toast('確認済みにしました');const y=scrollY;await load();scrollTo(0,y);}
+  catch(e){btn.disabled=false;toast('保存できませんでした: '+e.message,true);}
+}
+async function undo(i){const d=S.done[i];if(!needWho()||!confirm(`この確認を取り消しますか？\n\n${md(d.date)} ${d.name} ${num(d.amount)}円\n${d.to||''}\n\n（請求書は未入金に戻り、もう一度確認できます）`))return;
+  try{const r=await rpc('staff_paycheck_undo',{p_staff_key:key(),p_kind:d.kind,p_id:d.txn||d.id,p_by:who()});if(r&&r.ok===false)throw new Error(r.reason);toast('取り消しました');await load();}catch(e){toast('取り消せませんでした: '+e.message,true);}}
+loadStaff();load();
+</script>
+</body>
+</html>

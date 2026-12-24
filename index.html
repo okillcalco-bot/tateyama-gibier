@@ -447,6 +447,14 @@ select.form-input{appearance:none;background-image:url("data:image/svg+xml,%3Csv
 .mv-sub-list { margin: 1px 0 2px; padding-left: 18px; font-size: 11.5px; color: #555; }
 .mv-grp .mv-tip { margin-left: 30px; }
 /* 文章の多い手順（⑭⑮ 解体）は A4 1枚に収めるため詰めて組む */
+.mv-sheet.mv-big { line-height: 1.65; }
+.mv-sheet.mv-big h1 { font-size: 25px; }
+.mv-sheet.mv-big .mv-meta { font-size: 13.5px; }
+.mv-sheet.mv-big .mv-step { margin-bottom: 14px; }
+.mv-sheet.mv-big .mv-step .mv-h { font-size: 18px; }
+.mv-sheet.mv-big .mv-step .mv-d { font-size: 15.5px; }
+.mv-sheet.mv-big .mv-step .mv-tip { font-size: 14px; }
+.mv-sheet.mv-big .mv-caution { font-size: 14.5px; }
 .mv-sheet.mv-dense { line-height: 1.5; }
 .mv-sheet.mv-dense .mv-step { margin-bottom: 6px; gap: 8px; }
 .mv-sheet.mv-dense .mv-step .mv-no { flex-basis: 22px; height: 22px; line-height: 22px; font-size: 12px; }
@@ -459,6 +467,7 @@ select.form-input{appearance:none;background-image:url("data:image/svg+xml,%3Csv
 .mv-foot { margin-top: 16px; border-top: 1px dashed #999; padding-top: 6px; font-size: 10.5px; color: #888; display: flex; justify-content: space-between; }
 @media print {
   body.manual-open .pm-label-print-area { display: none !important; }
+  html, body.manual-open { background: #fff !important; }
   body.manual-open > *:not(#manualView) { display: none !important; }
   body.manual-open #manualView { display: block !important; position: static; overflow: visible; background: #fff; }
   body.manual-open #manualView .mv-bar { display: none !important; }
@@ -523,7 +532,7 @@ select.form-input{appearance:none;background-image:url("data:image/svg+xml,%3Csv
   <button class="btn btn-primary" onclick="openProcessingMode()" style="margin-left:12px;font-size:13px;">🔪 精肉モード</button>
   <nav class="header-nav">
     <a href="capture-form.html">捕獲票入力</a>
-    <a href="order-admin.html">受発注管理</a>
+    <a href="order-admin.html#shipping">受発注管理</a>
     <a href="capture-report.html">放射能検査台帳・捕獲票一覧</a>
   </nav>
 </div>
@@ -531,6 +540,7 @@ select.form-input{appearance:none;background-image:url("data:image/svg+xml,%3Csv
 <div class="app-layout">
 <nav class="sidenav" id="sidenav">
   <button class="tab-btn active" data-tab="dashboard">&#x1F4CA; ダッシュボード</button>
+  <button class="tab-btn" data-tab="naigyo">&#x1F5C2; 事務の仕事（内業）<span class="nav-badge warn" id="nav-badge-naigyo"></span></button>
   <div class="nav-group">日々の業務</div>
   <button class="tab-btn" data-tab="shifts">&#x1F4C5; シフト表</button>
   <button class="tab-btn" data-tab="board">&#x1F4E3; 掲示板<span class="nav-badge" id="nav-badge-board"></span></button>
@@ -554,13 +564,14 @@ select.form-input{appearance:none;background-image:url("data:image/svg+xml,%3Csv
   <button class="tab-btn" data-tab="voices">&#x1F4AC; 食べた人の声<span class="nav-badge" id="nav-badge-voices"></span></button>
   <button class="tab-btn" data-tab="yield">&#x1F417; 1頭から取れる量（説明用）</button>
   <div class="nav-group">受発注</div>
-  <a class="tab-btn" href="order-admin.html">&#x1F4CB; 受発注管理<span class="nav-badge" id="nav-badge-orders"></span></a>
+  <a class="tab-btn" href="order-admin.html#shipping">&#x1F4CB; 受発注管理<span class="nav-badge" id="nav-badge-orders"></span></a>
   <a class="tab-btn" href="order.html" target="_blank">&#x1F6D2; 注文ポータル（お客様用）</a>
   <div class="nav-group">会計</div>
   <a class="tab-btn" href="finance.html">&#x1F4B0; 会計（通帳・入金消込・カード・領収書・月次）</a>
   <div class="nav-group">解析</div>
   <button class="tab-btn" data-tab="analysis">&#x1F4C8; 解析（月・天気／フードマイレージ／公的データ）</button>
   <div class="nav-group">台帳（管理者のみ）</div>
+  <button class="tab-btn" data-tab="fieldVoice">🎙 現場の音声報告</button>
   <button class="tab-btn" data-tab="hunters">&#x1F3F9; 捕獲者台帳</button>
   <button class="tab-btn" data-tab="customers">&#x1F3E2; 顧客台帳</button>
   <button class="tab-btn" data-tab="staff">&#x1F465; スタッフ管理</button>
@@ -680,6 +691,7 @@ select.form-input{appearance:none;background-image:url("data:image/svg+xml,%3Csv
         </label>
         <button class="btn btn-danger" id="invBulkDelBtn" style="display:none;" onclick="invBulkDelete()">選択削除</button>
         <button class="btn" onclick="invShowTrash()" id="invTrashBtn">🗑 削除履歴</button>
+        <span id="inv-count" style="font-size:12.5px;color:var(--text2);"></span>
       </div>
       <!-- アクティブ在庫 -->
       <div id="inv-active-section" style="overflow-x:auto;">
@@ -791,6 +803,7 @@ select.form-input{appearance:none;background-image:url("data:image/svg+xml,%3Csv
         <div class="section-title" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
           <span>&#x1F3EA; 出店</span>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <a class="btn btn-sm" id="ev-hygiene-link" href="haccp.html#stand">&#x1F9FC; 出店の衛生記録</a>
             <button class="btn btn-sm" onclick="evVenueOpen()">&#x1F4CD; 出店先の管理</button>
             <button class="btn btn-primary" onclick="evNewOpen()">＋ 新しい出店</button>
           </div>
@@ -1500,6 +1513,7 @@ select.form-input{appearance:none;background-image:url("data:image/svg+xml,%3Csv
         <button class="btn" onclick="rcLabelPrint('a4')">🖨 A4で印刷</button>
         <button class="btn" onclick="rcLabelPrint('label')">🏷 栄養成分・原材料だけ（40×60mm・補助）</button>
         <button class="btn btn-primary" onclick="rcLabelPrint('full')">🏷 表示を全部入れた1枚（40×60mm）</button>
+        <button class="btn btn-primary" onclick="rcLabelPrintBack()">🏷 裏ラベル（80×110mm・カラープリンタ TM-C3500）</button>
       </div>
     </div>
   </div>
@@ -1833,6 +1847,19 @@ select.form-input{appearance:none;background-image:url("data:image/svg+xml,%3Csv
     </div>
   </div>
 
+  <div class="tab-panel" id="panel-fieldVoice">
+    <section class="section" aria-labelledby="fv-title">
+      <h2 class="section-title" id="fv-title">現場の音声報告</h2>
+      <p class="card-label">音声の報告から届いた概要です（最新50件）。ここに出ていても、実包管理簿への記入や、外への公開が済んだという意味ではありません。</p>
+      <div style="display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin:12px 0">
+        <button type="button" class="btn" id="fv-refresh" disabled>再読込</button>
+        <label><input type="checkbox" id="fv-held" disabled> 要確認のみ</label>
+      </div>
+      <p role="status" id="fv-status">画面を読み込めませんでした。通信状況を確認して再読み込みしてください。</p>
+      <ul id="fv-list" aria-label="報告一覧" style="list-style:none"></ul>
+    </section>
+  </div>
+
   <!-- Hunters (捕獲者台帳) -->
   <div class="tab-panel" id="panel-hunters">
     <div class="section">
@@ -2141,8 +2168,8 @@ select.form-input{appearance:none;background-image:url("data:image/svg+xml,%3Csv
         </div>
       </div>
       <div class="form-group" style="margin:0 0 8px;">
-        <label>検査した個体番号（スキャンか入力してEnter・複数可）</label>
-        <input class="form-input" id="rad-scan" placeholder="例: T176 / TGC-08-T176 を入力してEnter" style="max-width:360px;">
+        <label for="rad-scan">検査した個体番号（検査表を見ながら続けて打って Enter／下の「未検査の個体」を押してもよい）</label>
+        <input class="form-input" id="rad-scan" placeholder="例: T541 T542 M270（続けて打って Enter）" style="max-width:360px;">
       </div>
       <div id="rad-pending" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;"></div>
       <button class="btn btn-primary" onclick="radSave()" id="rad-save-btn" disabled>✅ この検査日で記録する</button>
@@ -2194,10 +2221,14 @@ select.form-input{appearance:none;background-image:url("data:image/svg+xml,%3Csv
       <div class="section-title" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
         <span>資材在庫（消耗品）</span>
         <div style="display:flex;gap:8px;">
+          <button class="btn btn-primary" id="supply-count-btn" onclick="supplyCountStart()">🔢 数え直す</button>
           <button class="btn" onclick="supplyOrderList()">🖨 発注リスト</button>
-          <button class="btn btn-primary" onclick="supplyOpenNew()">＋ 資材を追加</button>
+          <button class="btn" onclick="supplyOpenNew()">＋ 資材を追加</button>
         </div>
       </div>
+      <div id="supply-count-bar" style="display:none;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px;padding:10px 14px;border:1px solid var(--gold2);border-radius:var(--radius);">
+        <span style="font-size:13.5px;flex:1;min-width:200px;">棚を見て、今ある数を入れてください。数えなかったものは空欄のままで大丈夫です。</span>
+        <button class="btn btn-primary" id="supply-count-save" onclick="supplyCountSave()">まとめて保存</button><button class="btn" onclick="supplyCountCancel()">やめる</button></div>
       <div id="supply-warn" style="display:none;margin-bottom:10px;padding:10px 14px;border:1px solid rgba(200,80,80,.4);border-radius:var(--radius);color:var(--red);font-size:13.5px;"></div>
       <div style="overflow-x:auto;">
         <table>
@@ -2273,6 +2304,7 @@ select.form-input{appearance:none;background-image:url("data:image/svg+xml,%3Csv
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button class="btn" onclick="haccpSaveFacility()">💾 施設情報を保存</button>
           <button class="btn btn-primary" onclick="haccpPackPrint()">🖨 提出セットを印刷/PDF</button>
+          <a class="btn" id="haccp-forms-link" href="haccp.html">📄 様式7・8と年度の記録（PDF）</a>
         </div>
       </div>
       <div style="font-size:12.5px;color:var(--text2);margin-bottom:10px;line-height:1.7;">
@@ -2284,15 +2316,26 @@ select.form-input{appearance:none;background-image:url("data:image/svg+xml,%3Csv
     <div class="section">
       <div class="section-title">🏛 市役所提出（指定管理 業務報告書）</div>
       <div style="font-size:12.5px;color:var(--text2);margin-bottom:10px;line-height:1.7;">
-        毎月の「TGC業務報告書」を提出様式そのままのExcelで生成します。<b>業務日誌（出勤人数・受入頭数）と清掃記録はアプリのデータから自動転記</b>。清掃の担当は勤怠から決めます（解体側＝大和田・相川・大橋・名取・今泉、カット側＝白石・吉田・渡邊・黒川のうち、その日いちばん遅くまでいた人。担当が誰も出ていない日は沖）。点検保守は「○（異常なし）」、冷蔵・冷凍庫の温度は施設チェックの記録があればその値・無ければ範囲内の既定値、苦情は「なし」で埋めます（異常があった月だけExcel上で直してください）。<b>打合せ記録簿</b>（農水産課の議事録メール）と<b>収支状況</b>（千葉トラスト会計の月次損益）は下の入力欄に入れておくと Excel に転記されます。収支は翌月に届くため、<b>対象月の1か月前の月次損益</b>を載せます（例: 9月の報告書には8月の収支）。年度業務報告書は4月〜3月の月次報告書の綴りです（下の年度まとめで数字を確認できます）。
+        毎月の「TGC業務報告書」を提出様式そのままのExcelで生成します。<b>業務日誌（出勤人数・受入頭数・特筆事項）と清掃記録はアプリのデータから自動転記</b>。清掃の担当は勤怠から決めます（解体側＝大和田・相川・今泉・川島・竹内、カット側＝白石・吉田・渡邊・黒川・石田のうち、その日いちばん遅くまでいた人。担当が誰も出ていない日は沖）。点検保守は「○（異常なし）」、冷蔵・冷凍庫の温度は施設チェックの記録があればその値・無ければ範囲内の既定値、苦情は「なし」で埋めます（異常があった月だけExcel上で直してください）。<b>打合せ記録簿</b>（農水産課の議事録メール）と<b>収支状況</b>（千葉トラスト会計の月次損益）は下の入力欄に入れておくと Excel に転記されます。収支は翌月に届くため、<b>対象月の1か月前の月次損益</b>を載せます（例: 9月の報告書には8月の収支）。年度業務報告書は4月〜3月の月次報告書の綴りです（下の年度まとめで数字を確認できます）。
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px;">
-        <div class="form-group" style="margin:0;"><label>対象月</label><input class="form-input" id="city-report-month" type="month" style="max-width:170px;" onchange="cityInputsLoad()"></div>
+        <div class="form-group" style="margin:0;"><label>対象月</label><input class="form-input" id="city-report-month" type="month" style="max-width:170px;" onchange="cityInputsLoad();if(document.getElementById('city-notes').open)cityNotesLoad()"></div>
         <button class="btn" onclick="cityReportPreview()">📋 データ集計プレビュー</button>
         <button class="btn btn-primary" onclick="cityReportExcel()">⬇ 月次業務報告書（Excel）</button>
         <div class="form-group" style="margin:0;"><label>年度</label><select class="form-input" id="city-report-fy" style="max-width:160px;"></select></div>
         <button class="btn" onclick="cityReportFiscal()">📊 年度まとめ</button>
       </div>
+      <!-- 業務日誌の特筆事項（2026-12-16 沖: 毎日の一言を退勤時かここで書く。自動で書ける事柄と並べて報告書に載る） -->
+      <details id="city-notes" style="margin:0 0 12px;" ontoggle="if(this.open)cityNotesLoad()">
+        <summary style="cursor:pointer;font-weight:700;">📝 業務日誌の特筆事項（対象月ぶん）<span id="city-notes-state" style="font-weight:400;color:var(--text2);margin-left:8px;"></span></summary>
+        <div style="font-size:12px;color:var(--text2);margin:6px 0;line-height:1.6;">市役所定例ミーティング・放射性物質検査の結果判明・産廃の搬出・施設チェックの「要改善」は記録から自動で入ります。それ以外の出来事（来客・視察・取材・イベント・故障や修理など）は、退勤の画面の「今日の特記事項」か、ここで書いてください。</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:flex-end;margin-bottom:8px;">
+          <div class="form-group" style="margin:0;"><label>日付</label><input class="form-input" id="cn-date" type="date" style="max-width:170px;"></div>
+          <div class="form-group" style="margin:0;flex:1;min-width:min(260px,100%);"><label>特記事項</label><input class="form-input" id="cn-text" maxlength="200" placeholder="例: 〇〇高校の解体見学（10名）"></div>
+          <button class="btn btn-primary" onclick="cityNoteAdd()">＋ 追加</button>
+        </div>
+        <div id="city-notes-list" style="overflow-x:auto;"></div>
+      </details>
       <!-- 打合せ記録簿・収支状況の入力（2026-09-18: Excel上の手作業だった2枚をアプリのデータにする） -->
       <details id="city-inputs" style="margin:0 0 12px;" ontoggle="if(this.open)cityInputsLoad()">
         <summary style="cursor:pointer;font-weight:700;">✍ 打合せ記録簿・収支状況の入力（対象月ぶん）<span id="city-inputs-state" style="font-weight:400;color:var(--text2);margin-left:8px;"></span></summary>
@@ -2365,6 +2408,74 @@ select.form-input{appearance:none;background-image:url("data:image/svg+xml,%3Csv
         <a class="btn" style="justify-content:flex-start;text-align:left;white-space:normal;line-height:1.4;" href="manabu.html#sfts" target="_blank" rel="noopener">🌿 獣を知る（学習）— マダニ・SFTS・疥癬の項</a>
         <a class="btn" style="justify-content:flex-start;text-align:left;white-space:normal;line-height:1.4;" href="sanpai.html" target="_blank" rel="noopener">🚮 産廃搬出ルール・最終チェック表（9/11改訂）</a>
       </div>
+    </div>
+  </div>
+
+  <!-- 事務の仕事（内業） 2026-12-22: これまで写真を送って頼んでいた記録を、パートさんが画面で終わらせられるようにまとめる -->
+  <div class="tab-panel" id="panel-naigyo">
+    <div class="section">
+      <div class="section-title" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;"><span>🗂 事務の仕事（内業）</span>
+        <button class="btn btn-sm" onclick="manualOpen('naigyo')">🖨 手順書をまとめて印刷（A4）</button></div>
+      <div style="font-size:13px;color:var(--text2);line-height:1.8;margin-bottom:12px;">
+        上から順に見て、<strong>数字が付いているもの</strong>を片づけます。はじめての仕事は「📖 手順」を先に開いてください。<br>
+        <strong>迷ったら保存せずに止めて</strong>、下の「責任者に伝える」に書いてください。</div>
+      <div id="ng-jobs" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(290px,100%),1fr));gap:10px;"><div class="loading"><span class="spin"></span>確認中...</div></div>
+    </div>
+
+    <div class="section" id="ng-ed">
+      <div class="section-title" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;"><span>🥩 枝肉の出荷（納品書から）</span><button class="btn btn-sm" onclick="manualOpen('ship_ed')">📖 手順</button></div>
+      <div style="font-size:12.5px;color:var(--text2);line-height:1.8;margin-bottom:10px;">紙の納品書（枝肉）を見ながら、1袋を1行で入れます。在庫への登録と出荷の記録が一度で済みます。<strong>ラベルを貼った枝肉は、ここではなく「出荷処理」で読み取ってください</strong>（二重になります）。</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;">
+        <div class="form-group" style="margin:0;flex:1;min-width:min(220px,100%);"><label for="ed-cust">出荷先</label><input class="form-input" id="ed-cust" list="shipCustDatalist" autocomplete="off" placeholder="台帳どおりの名前" onchange="edCustCheck()"></div>
+        <div class="form-group" style="margin:0;"><label for="ed-date">出荷日</label><input class="form-input" type="date" id="ed-date"></div>
+        <div class="form-group" style="margin:0;"><label for="ed-boxes">段ボールの数</label><input class="form-input" type="number" id="ed-boxes" min="1" step="1" inputmode="numeric" style="max-width:110px;"></div>
+        <div class="form-group" style="margin:0;"><label for="ed-op">入力した人</label><select class="form-input" id="ed-op"></select></div>
+      </div>
+      <div id="ed-recent" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;"></div>
+      <div id="ed-price" style="font-size:12.5px;color:var(--text2);margin-top:6px;min-height:18px;"></div>
+      <div id="ed-rows" style="margin-top:8px;"></div>
+      <button class="btn" onclick="edAddRow(true)" style="margin-top:6px;">＋ 1袋ふやす</button>
+      <div id="ed-sum" aria-live="polite" style="margin-top:10px;font-size:15px;font-weight:700;"></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px;">
+        <button class="btn btn-primary" id="ed-save" onclick="edSave()" style="font-size:16px;padding:12px 24px;">この納品書を登録する</button>
+        <button class="btn" onclick="edClear(true)">入力を消す</button>
+      </div>
+      <div id="ed-msg" style="margin-top:10px;font-size:13.5px;line-height:1.8;"></div>
+    </div>
+
+    <div class="section" id="ng-freight">
+      <div class="section-title" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;"><span>🚚 送料が空いている出荷</span><button class="btn btn-sm" onclick="manualOpen('freight_fill')">📖 手順</button></div>
+      <div style="font-size:12.5px;color:var(--text2);margin-bottom:10px;">運送会社で送ったのに送料が入っていない出荷です（直近90日）。このまま請求書を作ると送料が載りません。</div>
+      <div id="ng-freight-list"><div class="empty-state">読み込み中...</div></div>
+    </div>
+
+    <div class="section" id="ng-cust">
+      <div class="section-title" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;"><span>📮 住所が分からないお店</span><button class="btn btn-sm" onclick="manualOpen('cust_addr')">📖 手順</button></div>
+      <div style="font-size:12.5px;color:var(--text2);margin-bottom:10px;">お店の公式サイトなどで住所と電話を調べて、「調べたことを書く」から送ってください。<strong>個人のお客さんの住所・電話は書かないでください。</strong></div>
+      <div id="ng-cust-list"></div>
+    </div>
+
+    <div class="section" id="ng-ask">
+      <div class="section-title">✋ 責任者に伝える</div>
+      <div style="font-size:12.5px;color:var(--text2);margin-bottom:10px;">迷ったこと・直してほしいことを書いて送ると、ダッシュボードの「今日やること」に出ます。</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;">
+        <div class="form-group" style="margin:0;flex:1;min-width:min(240px,100%);"><label for="ng-ask-what">何について</label><input class="form-input" id="ng-ask-what" placeholder="例: T541 の検査 / 12月21日の出荷"></div>
+        <div class="form-group" style="margin:0;"><label for="ng-ask-by">書いた人</label><select class="form-input" id="ng-ask-by"></select></div>
+      </div>
+      <div class="form-group" style="margin-top:10px;"><label for="ng-ask-text">内容</label><textarea class="form-input" id="ng-ask-text" rows="3" placeholder="例: ラベルは10006310なのに画面では「出荷済」と出ました"></textarea></div>
+      <button class="btn btn-primary" onclick="ngAskSend()">送る</button>
+      <div id="ng-ask-list" style="margin-top:12px;"></div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">🚫 事務では触らないこと（責任者へ）</div>
+      <ul style="margin:0;padding-left:20px;font-size:13.5px;line-height:2;">
+        <li>放射能検査が「検出あり」だったとき（記録したらすぐ電話）</li>
+        <li>単価・値引き、請求書の発行・取消・送付</li>
+        <li>個体番号・部位・重さの付け替え、在庫の削除</li>
+        <li>振込先の口座、捕獲者・個人のお客さんの住所や電話</li>
+        <li>画面では「出荷済」なのに、現物が冷凍庫にあった袋</li>
+      </ul>
     </div>
   </div>
 
@@ -2868,7 +2979,7 @@ select.form-input{appearance:none;background-image:url("data:image/svg+xml,%3Csv
           ① 上の<strong>部位ボタン</strong>を押す<br>
           ② <strong>はかりに肉を載せて、はかり本体の「プリント」ボタンを押す</strong>（押すと右に重量が表示されます。載せただけでは表示されません）。はかりが無いときは右の「🔢 手動入力」で数字を入力<br>
           ③ 右の<strong>「登録」</strong>を押す → ラベルが自動印刷され、在庫に登録されます<br>
-          ・骨付き / 小売 / ランク / 冷凍庫は<strong>登録の前に</strong>上で選ぶ<br>
+          ・骨付き / 小売 / ランク / 冷凍庫は<strong>登録の前に</strong>上で選ぶ（<strong>骨付きは1パック登録するごとに OFF に戻ります</strong>）<br>
           ・続けて登録するときは、次の部位ボタンを押すだけ<br>
           ・ラベルの刷り直しは「🖨 ラベル印刷」、全部終わったら右下の「全部位完了」
         </div>
@@ -3106,11 +3217,27 @@ const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJ
 
 // PostgREST は1回の応答を最大1000行で切る（max-rows）。limit にそれより大きい数を書いても1000行しか来ない
 // （過年度ページが令和5の途中で止まって見えた原因・2026-09-17）。limit>1000 の GET は 1000行ずつ offset を進めて全部つなぐ。
-const SB_PAGE = 1000;
+// limit を書かない GET も同じく1000行で黙って切れていた（2026-10-18 確認: 在庫が1000行を超えると、ダッシュボードの
+// 在庫点数・重量が実際よりずっと少なく出ていた）。limit なしは「全件」とみなして同じく継ぎ足す。
+// 並び順の指定がないまま offset で継ぐと行が重複・欠落し得るので、1000行ちょうど来たときだけ id 順で取り直す。
+const SB_PAGE = 1000, SB_ALL = 100000;
 async function sbPaged(query, fetchOnce){
-  const m = /([?&])limit=(\d+)/.exec(query || '');
-  const want = m ? Number(m[2]) : 0;
-  if (!(want > SB_PAGE) || /[?&]offset=/.test(query)) return fetchOnce(query);
+  query = query || '';
+  if (/[?&]offset=/.test(query)) return fetchOnce(query);
+  const m = /([?&])limit=(\d+)/.exec(query);
+  if (!m) {
+    const first = await fetchOnce(query);
+    if (!Array.isArray(first) || first.length < SB_PAGE) return first;
+    let q = query;
+    if (!/[?&]order=/.test(q)) {
+      q += (q.includes('?') ? '&' : '?') + 'order=id.asc';
+      try { await fetchOnce(q.replace(/([?&])select=[^&]*/, '$1select=id') + '&limit=1'); }
+      catch (e) { q = query; }   // id 列がない表は元の並びのまま継ぐ
+    }
+    return sbPaged(q + (q.includes('?') ? '&' : '?') + 'limit=' + SB_ALL, fetchOnce);
+  }
+  const want = Number(m[2]);
+  if (!(want > SB_PAGE)) return fetchOnce(query);
   const out = []; let offset = 0;
   for (;;) {
     const lim = Math.min(SB_PAGE, want - out.length);
@@ -3121,6 +3248,17 @@ async function sbPaged(query, fetchOnce){
     offset += rows.length;
   }
 }
+// 件数だけを数える（行は取らない）。表示件数から合計を作らないために使う。失敗時は null
+async function sbCount(table, query = '?select=id') {
+  try {
+    const headers = { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, Prefer: 'count=exact', Range: '0-0' };
+    const sk = staffKeyGet(); if (sk) headers['x-staff-key'] = sk;
+    const res = await fetch(`${SB_URL}/rest/v1/${table}${query}`, { method: 'GET', headers });
+    const m = /\/(\d+)$/.exec(res.headers.get('content-range') || '');
+    return res.ok && m ? Number(m[1]) : null;
+  } catch (e) { return null; }
+}
+const INV_LIST_LIMIT = 200;
 async function sb(method, table, body, query = '', opts = {}) {
   if (method === 'GET') return sbPaged(query, q => sbOnce(method, table, body, q, opts));
   return sbOnce(method, table, body, query, opts);
@@ -3320,7 +3458,7 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
     if (!btn.dataset.tab) return; // <a>のナビリンク（注文管理など）はそのままページ遷移
     // 台帳（捕獲者・顧客・スタッフ）は管理者のみ閲覧可（口座・個人情報・給与を含むため）
     // 解析（過年度・買取金額・LCA・売上）も管理者のみ（口座・経営の数字を含むため）2026-09-17
-    const adminTabs = { hunters: '台帳の閲覧', customers: '台帳の閲覧', staff: '台帳の閲覧', equipment: '台帳の閲覧', analysis: '解析の閲覧' };
+    const adminTabs = { fieldVoice: '現場の音声報告', hunters: '台帳の閲覧', customers: '台帳の閲覧', staff: '台帳の閲覧', equipment: '台帳の閲覧', analysis: '解析の閲覧' };
     if (adminTabs[btn.dataset.tab] && !requireAdmin(adminTabs[btn.dataset.tab])) return;
     document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
     document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
@@ -3342,6 +3480,7 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
     if (btn.dataset.tab === 'staff') loadStaffPanel();
     if (btn.dataset.tab === 'cleaning') { loadCleaning(); loadPest(); wasteChecklistInit(); loadWasteChecklists(); }
     if (btn.dataset.tab === 'radiation') loadRadiation();
+    if (btn.dataset.tab === 'naigyo') loadNaigyo();
     if (btn.dataset.tab === 'manual') loadManual();
     if (btn.dataset.tab === 'supplies') loadSupplies();
     if (btn.dataset.tab === 'equipment') loadEquipment();
@@ -3972,7 +4111,7 @@ document.getElementById('ship-direct-code').addEventListener('keydown', (e) => {
 document.getElementById('ship-direct-cust').addEventListener('input', () => { shipDirectUpdateConfirm(); shipActiveSave(); shipDirectFreightAuto(false); shipOpenOrdersSoon(); });
 document.getElementById('ship-direct-cust').addEventListener('change', () => { shipCustResolveTyped(); shipOpenOrdersSoon(); });
 // 送料を手で入れたら、実行中の自動計算の結果は捨てる（手入力が最優先）
-document.getElementById('ship-direct-freight')?.addEventListener('input', () => { shipFreightSeq++; shipActiveSave(); });
+document.getElementById('ship-direct-freight')?.addEventListener('input', (e) => { shipFreightSeq++; e.target.dataset.auto = ''; shipActiveSave(); });
 document.getElementById('ship-direct-memo').addEventListener('input', shipActiveSave);
 
 /* ── 直販出荷の受け渡し方法と送料 ──
@@ -4020,7 +4159,7 @@ function shipDirectMethodChange() {
   const box = document.getElementById('ship-direct-delivery');
   if (box) box.style.display = send ? 'flex' : 'none';
   const f = document.getElementById('ship-direct-freight');
-  if (!send && f) f.value = '';
+  if (!send && f) { f.value = ''; f.dataset.auto = ''; }
   const note = document.getElementById('ship-direct-freight-note');
   if (note) note.textContent = send ? '' : '手渡し・持ち帰りとして記録します（送料なし）。';
   if (send) shipDirectFreightAuto(false);
@@ -4032,10 +4171,15 @@ async function shipDirectFreightAuto(force) {
   const note = document.getElementById('ship-direct-freight-note');
   const fEl = document.getElementById('ship-direct-freight');
   if (!fEl || document.getElementById('ship-direct-method')?.value !== '発送') return;
-  if (!force && fEl.value) return;              // 手入力済みは尊重する
+  // 手入力した送料は尊重する。自動計算した送料（dataset.auto）は、出荷先や条件が変われば計算し直す・計算できなければ消す。
+  // 2026-12-18: 前の出荷（三角屋・120サイズ 1,740円）の自動計算の送料が欄に残り、住所未登録の朝日紀行（60サイズ）に
+  // 1,740円のまま保存された（正しくは800円）。12/15 奥村そう樹（住所なし）も直前の出荷と同じ1,450円が入っていた
+  if (!force && fEl.value && fEl.dataset.auto !== '1') return;
+  const clearAuto = () => { if (fEl.dataset.auto === '1') { fEl.value = ''; fEl.dataset.auto = ''; } };
   const name = (document.getElementById('ship-direct-cust')?.value || '').trim();
   const addr = shipCustAddrMap[name] || '';
   if (!addr) {
+    shipFreightSeq++; clearAuto();
     if (note) note.innerHTML = '<span style="color:var(--gold)">住所が分からないため自動計算できません。送料を直接入力してください。</span>';
     return;
   }
@@ -4050,6 +4194,7 @@ async function shipDirectFreightAuto(force) {
   // 計算中に手入力・条件変更があったら、古い結果で上書きしない
   if (seq !== shipFreightSeq) return;
   if (one == null) {
+    clearAuto();
     if (note) note.innerHTML = shipFreightFailed
       ? '<span style="color:var(--red)">送料を計算できませんでした（通信）。条件を選び直すか、送料を直接入力してください。</span>'
       : '<span style="color:var(--gold)">この地域・サイズは料金表にありません。送料を直接入力してください。</span>';
@@ -4059,6 +4204,7 @@ async function shipDirectFreightAuto(force) {
   const pk = Math.max(1, parseInt(document.getElementById('ship-direct-pkgs')?.value, 10) || 1);
   const v = one * pk;
   fEl.value = v;
+  fEl.dataset.auto = '1';
   if (note) note.innerHTML = `${esc2(name)} の住所から算出: <b style="color:var(--gold)">¥${v.toLocaleString()}</b>（税抜・${esc2(opts.carrier)} ${opts.size}サイズ${opts.cool ? '・クール' : ''}${pk > 1 ? `・¥${one.toLocaleString()}×${pk}個口` : ''}）`;
 }
 
@@ -4418,6 +4564,8 @@ async function shipDirectConfirm() {
   const operator = document.getElementById('ship-operator') ? document.getElementById('ship-operator').value : '';
   if (!shipDirectItems.length) { toast('先に商品をスキャンしてください', 'error'); return; }
   if (!custName) { toast('出荷先（お店名など）を入力してください', 'error'); return; }
+  // 放射能検査で「検出あり」の個体は出せない。結果がまだの個体は確かめる（2026-12-22）
+  if (!await shipRadGuard(shipDirectItems.map(i => i.individual_id), custName, shipDirectItems.every(i => /枝肉/.test(i.part_name || '')))) return;
   // 顧客台帳に無い出荷先は、その場で顧客として登録する（住所はあとでも可）。
   // 名前だけで出荷すると注文が顧客につながらず、請求書作成で出てこなかった（直近30日で7件、2026-10）。
   // 判定は staff_lookup_customer_id（スタッフキー不要）で行う。通信に失敗したときは聞かずに進め、recordDirectShipment 側で登録を試みる。
@@ -4474,6 +4622,9 @@ async function shipDirectConfirm() {
     shipDirectRender();
     document.getElementById('ship-direct-cust').value = '';
     document.getElementById('ship-direct-memo').value = '';
+    // 送料も空にする（次の出荷に前の送料が残って、そのまま保存されないように・2026-12-18）
+    { const _f = document.getElementById('ship-direct-freight'); if (_f) { _f.value = ''; _f.dataset.auto = ''; } shipFreightSeq++;
+      const _n = document.getElementById('ship-direct-freight-note'); if (_n) _n.textContent = ''; }
     shipOpenOrders = []; shipOpenOrdersSeq++; shipOpenOrdersRender();
     if (fulfillOrders.length && typeof loadShipping === 'function') loadShipping();
     loadDashboard();
@@ -4638,7 +4789,7 @@ async function qrLabelPrefill() {
     } else {
       const yy = (document.getElementById('qrYear').value || reiwaFiscalYY()).padStart(2, '0');
       const kana = QR_SPECIES[sp].kana;
-      const r = await sb('GET', 'individuals', null, `?select=label_id&label_id=like.TGC-${yy}-${encodeURIComponent(kana)}*&order=label_id.desc&limit=1`);
+      const r = await sb('GET', 'individuals', null, `?select=label_id&label_id=like.TGC-${yy}-${encodeURIComponent(kana)}*&deleted_at=is.null&order=label_id.desc&limit=1`);
       let max = 0;
       if (r[0] && r[0].label_id) { const mm = r[0].label_id.match(/(\d+)$/); if (mm) max = parseInt(mm[1], 10); }
       document.getElementById('qrFrom').value = max + 1;
@@ -4805,7 +4956,7 @@ async function loadDashboard() {
   try {
     const [individuals, allInv, procLogs, ships] = await Promise.all([
       sb('GET', 'individuals', null, '?select=label_id&deleted_at=is.null'),
-      sb('GET', 'inventory', null, '?select=id,individual_id,part_name,weight,status,ident_code,updated_at,grade&deleted_at=is.null'),
+      sb('GET', 'inventory', null, '?select=id,individual_id,part_name,weight,status,ident_code,updated_at,grade,species&deleted_at=is.null'),
       sb('GET', 'processing_log', null, '?select=*&order=created_at.desc&limit=10'),
       sb('GET', 'shipments', null, '?select=*&order=created_at.desc&limit=10')
     ]);
@@ -4845,7 +4996,8 @@ async function loadDashboard() {
 
     const boar = {}, deer = {}, other = {};
     stock.forEach(item => {
-      const sp = speciesMap[item.individual_id] || '';
+      // 加工パック（tier 3）は個体番号を持たないので、在庫行の species を使う（個体に紐づく行は個体台帳と一致することを確認済み）
+      const sp = item.species || speciesMap[item.individual_id] || '';
       const p = item.part_name || 'その他';
       const w = parseFloat(item.weight) || 0;
       if (sp === 'イノシシ') { boar[p] = (boar[p] || 0) + w; }
@@ -4899,12 +5051,15 @@ async function loadInventory() {
     if (status) filters.push(`status=eq.${encodeURIComponent(status)}`);
     if (part) filters.push(`part_name=eq.${encodeURIComponent(part)}`);
     if (search) filters.push(`or=(ident_code.ilike.*${encodeURIComponent(search)}*,individual_id.ilike.*${encodeURIComponent(search)}*)`);
+    // 獣種は在庫行の species でDB側で絞る（2026-10-18 外部レビュー指摘の検証）。新しい200件を取ってから画面で絞っていたため、
+    // 古いシカ在庫が「シカ」で0件になり、加工パック（個体番号なし）は獣種で絞ると全部消えていた。
+    if (species) filters.push(`species=eq.${encodeURIComponent(species)}`);
 
-    // Can't easily filter by species without join, so we filter client-side
-    let q = '?select=*&deleted_at=is.null&order=created_at.desc&limit=200';
-    if (filters.length) q += '&' + filters.join('&');
+    const where = '&deleted_at=is.null' + (filters.length ? '&' + filters.join('&') : '');
+    const q = '?select=*' + where + '&order=created_at.desc&limit=' + INV_LIST_LIMIT;
 
-    let data = await sb('GET', 'inventory', null, q);
+    const [rows, total] = await Promise.all([sb('GET', 'inventory', null, q), sbCount('inventory', '?select=id' + where)]);
+    let data = rows;
 
     // Get species mapping
     const indIds = [...new Set(data.map(i => i.individual_id).filter(Boolean))];
@@ -4916,17 +5071,19 @@ async function loadInventory() {
       } catch(e) {}
     }
 
-    // Attach species
-    data.forEach(item => item._species = speciesMap[item.individual_id] || '-');
-
-    // Filter by species if selected
-    if (species) data = data.filter(i => i._species === species);
+    // Attach species（加工パックは個体を持たないので在庫行の species）
+    data.forEach(item => item._species = item.species || speciesMap[item.individual_id] || '-');
 
     invData = data;
     renderInventory();
+    // 件数は表示した行ではなくDBの全件数で出す。全件が出ていないときはそう書く
+    const cnt = document.getElementById('inv-count');
+    if (cnt) cnt.textContent = total == null ? `${data.length}件を表示`
+      : total > data.length ? `該当 ${total}件のうち新しい順に ${data.length}件を表示（絞り込むと全件出ます）` : `該当 ${total}件`;
 
-    // Populate part filter
-    const parts = [...new Set(data.map(i => i.part_name).filter(Boolean))];
+    // 部位の選択肢は、表示中の行ではなく（部位以外の）条件に合う全在庫から作る
+    const partWhere = where.replace(/&part_name=eq\.[^&]*/, '');
+    const parts = [...new Set((await sb('GET', 'inventory', null, '?select=part_name' + partWhere)).map(i => i.part_name).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ja'));
     const partSel = document.getElementById('inv-filter-part');
     const curVal = partSel.value;
     partSel.innerHTML = '<option value="">全て</option>' + parts.map(p => `<option value="${p}" ${p === curVal ? 'selected' : ''}>${p}</option>`).join('');
@@ -5100,16 +5257,13 @@ async function recordDirectShipment(items, custName, opts) {
       else if (!createdCustomer) rankUnknown = staffKeyGet() ? '顧客台帳からこの出荷先を読めませんでした' : 'この端末にスタッフキーが無く、顧客台帳を読めません';
     } catch (e) { if (!createdCustomer) rankUnknown = '通信に失敗しました'; }
   }
-  if (rankUnknown) {
-    opts = Object.assign({}, opts, { memo: [opts.memo, '価格ランク未確認（standardで計算。請求前に単価を確認）'].filter(Boolean).join(' / ') });
-    warnSticky(`⚠ ${custName} の価格ランクを確かめられませんでした（${rankUnknown}）。standard の単価で記録します。ローカル・スタートメンバーなどのお客さんなら、請求前に単価を直してください`);
-  }
   // 仲卸業者経由の顧客（顧客マスタの備考にその名前がある）は、注文の備考(memo)にも自動で入れておく。
   // order-admin.htmlの「備考検索」「出荷内訳の自動判定」「請求先の自動判定」がこのmemoを見るため、
   // ここに入っていないと請求時に手で毎回書き足す必要があった（2026-09-26）。名前の一覧は
   // order-admin.html の WHOLESALER_NAMES と揃えること。
   // 請求先が別の会社になるお店の請求先名（仲卸業者のほか、植山様→エフユーアイジャパンのような運営会社あても同じ扱い）
-  const WHOLESALER_NAMES = ['トレタテ', 'ノブレスオブリージュ', 'エフユーアイジャパン'];
+  // 2026-12-20: ほるもん焼肉 大自然 → 奥村そう樹さんあて（沖の指示）
+  const WHOLESALER_NAMES = ['トレタテ', 'ノブレスオブリージュ', 'エフユーアイジャパン', '奥村そう樹'];
   const wholesalerTag = WHOLESALER_NAMES.find(w => custNotes.includes(w)) || null;
   let pmList = [];
   // 2026-11-11: 読めなかったときは全部が単価なしになり、「価格マスタに単価が無く0円のまま」と（原因と違う）知らせだけが出ていた
@@ -5122,7 +5276,8 @@ async function recordDirectShipment(items, custName, opts) {
   }
 
   const now = new Date();
-  const orderCode = 'DIR-' + ymdLocal(now).replace(/-/g,'') + '-' + now.toTimeString().slice(0,8).replace(/:/g,'');
+  const day = opts.date || ymdLocal(now);   // 紙の納品書から後日入れるときは、その出荷日で記録する
+  const orderCode = 'DIR-' + day.replace(/-/g,'') + '-' + now.toTimeString().slice(0,8).replace(/:/g,'');
 
   const priced = items.map(i => {
     const weight = parseFloat(i.weight) || null;
@@ -5130,9 +5285,14 @@ async function recordDirectShipment(items, custName, opts) {
     const amount = (unitPrice != null && weight) ? Math.round(weight * unitPrice) : null;
     const src = unitPrice == null ? null : (directShipCustomerPrice(cpList, i) != null ? 'customer_prices（取引先の専用単価）'
       : directShipBoneBase(i.part_name) ? 'price_master（骨付き＝元の部位の単価−300円/kg）' : 'price_master')
-      + (i._labelPart ? `（ラベルの部位「${i._labelPart}」は誤り。訂正リストにより「${i.part_name}」で出荷）` : '');
+      + (i._labelPart ? `（ラベルの部位「${i._labelPart}」は誤り。訂正リストにより「${i.part_name}」で出荷）` : '') + (i._srcNote ? `／${i._srcNote}` : '');
     return { i, weight, unitPrice, amount, src };
   });
+  // 全部がその取引先の専用単価なら、価格ランクは使っていないので知らせない（2026-12-22）
+  if (rankUnknown && priced.some(p => directShipCustomerPrice(cpList, p.i) == null)) {
+    opts = Object.assign({}, opts, { memo: [opts.memo, '価格ランク未確認（standardで計算。請求前に単価を確認）'].filter(Boolean).join(' / ') });
+    warnSticky(`⚠ ${custName} の価格ランクを確かめられませんでした（${rankUnknown}）。standard の単価で記録します。ローカル・スタートメンバーなどのお客さんなら、請求前に単価を直してください`);
+  }
   const unpriced = priced.filter(p => p.unitPrice == null);
   const totalAmount = priced.reduce((s, p) => s + (p.amount || 0), 0);
 
@@ -5145,8 +5305,8 @@ async function recordDirectShipment(items, custName, opts) {
     order_code: orderCode,
     customer_name: custName,
     delivery_name: custName,
-    order_date: ymdLocal(now),
-    delivery_date: ymdLocal(now),
+    order_date: day,
+    delivery_date: day,
     status: '発送済',
     channel: '直販（注文なし）',
     // 2026-12-04: 書いていなかったため、地元・スタートメンバーの取引先でも注文の価格ランクが既定の standard で残っていた（単価は正しい）
@@ -5175,7 +5335,7 @@ async function recordDirectShipment(items, custName, opts) {
     pick_method: i._via || null
   })));
 
-  const shipBody = { order_id: orderId, shipment_date: ymdLocal(now), status: '出荷済',
+  const shipBody = { order_id: orderId, shipment_date: day, status: '出荷済',
     notes: `直販（注文なし） ${custName}${opts.operator ? ' 担当:'+opts.operator : ''}` };
   if (customerId) shipBody.customer_id = customerId;
   if (opts.delivery) Object.assign(shipBody, opts.delivery);
@@ -5709,6 +5869,39 @@ function shipSliceBadge(item, mms) {
              : ` <span class="badge badge-red" data-slice-mm>🔪 厚さ未指定（お客さんに確認）</span>`;
 }
 
+/* 受発注管理から注文番号を引き継ぐ（?tab=shipping&order=<注文id>&code=<注文番号>。2026-12-14）
+   - 確認済の注文: その注文を割当先にする（状態は変えない）
+   - 受注の注文: 自動では受け付けない（選ぶと確認済になるため）。カードを示して、本人に「📌 この注文に割当」を押してもらう
+   - 一覧に無い・要確認: 注文番号を出して、一覧から選び直してもらう
+   読み込みに失敗したときは使わずに残す（再読込で引き継ぎ直す）。使ったらURLから外す */
+let shipHandoff = (() => {
+  try { const q = new URLSearchParams(location.search); return q.get('tab') === 'shipping' && q.get('order') ? { id: q.get('order'), code: q.get('code') || '' } : null; }
+  catch (e) { return null; }
+})();
+function shipHandoffApply() {
+  if (!shipHandoff) return;
+  const h = shipHandoff; shipHandoff = null;
+  try { const u = new URL(location.href); u.searchParams.delete('order'); u.searchParams.delete('code'); history.replaceState(null, '', u); } catch (e) {}
+  const el = document.getElementById('ship-selected-order');
+  const cached = shipOrdersCache[h.id];
+  const label = esc2(cached ? shipOrderLabel(cached.order) : (h.code || '（番号不明）'));
+  const card = document.getElementById(`order-${h.id}`);
+  const show = (kind, html) => {
+    if (!el) return;
+    el.dataset.handoff = kind;
+    el.style.border = '1px solid ' + (kind === 'ok' ? 'var(--gold)' : 'var(--red, #e05555)');
+    el.style.color = 'var(--text)';
+    el.innerHTML = html;
+  };
+  if (!cached) { show('missing', `⚠ 受発注管理から引き継いだ注文 <strong>${label}</strong> は、出荷処理の一覧にありません（発送済・取消・要確認の可能性）。下の一覧で注文番号を確かめて、選び直してください。`); return; }
+  if (card) { card.style.outline = '2px solid var(--gold)'; try { card.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) {} }
+  if (shipNeedsReview(h.id)) { show('review', `⚠ 引き継いだ注文 <strong>${label}</strong> は要確認（シーモルト取込）のため割り当てできません。受発注管理の注文詳細で未確認項目を確認してください。`); return; }
+  if (cached.order.status !== '確認済') { show('new', `⚠ 引き継いだ注文 <strong>${label}</strong> はまだ受付前（受注）です。自動では受け付けません。内容を確かめて、この注文の「📌 この注文に割当」を押すと受付して割当先になります。`); return; }
+  shipSelectOrder(h.id).then(() => {
+    if (el && el.dataset) { el.dataset.handoff = 'ok'; el.innerHTML = '受発注管理から引き継ぎ ' + el.innerHTML; }
+  });
+}
+
 async function loadShipping() {
   // スタッフキーは求めない（キーが要るのは顧客マスタの操作だけ。2026-08-12）
   shipPendingCustLoad();
@@ -5733,6 +5926,7 @@ async function loadShipping() {
     if (!orders.length) {
       shipOrdersCache = {};
       container.innerHTML = '<div class="empty-state">出荷待ちの注文はありません</div>';
+      shipHandoffApply();
       return;
     }
 
@@ -5809,7 +6003,8 @@ async function loadShipping() {
     container.innerHTML = html;
 
     // Load available inventory for assignment dropdowns
-    const stockItems = await sb('GET', 'inventory', null, `?status=eq.在庫&deleted_at=is.null&select=id,ident_code,part_name,weight,weight_kg,individual_id`);
+    // 在庫は1,000件を超えるので limit を付けて全件ページングする（付けないと先頭1,000件で切れ、候補から漏れる）。個体番号順に並べる
+    const stockItems = await sb('GET', 'inventory', null, `?status=eq.在庫&deleted_at=is.null&select=id,ident_code,part_name,weight,weight_kg,individual_id,species&order=ident_code.asc,id.asc&limit=20000`);
     window._shipStockById = {}; stockItems.forEach(i => { window._shipStockById[i.id] = i; });
     // Get species mapping
     const indIds = [...new Set(stockItems.map(i => i.individual_id).filter(Boolean))];
@@ -5821,14 +6016,18 @@ async function loadShipping() {
       } catch(e) {}
     }
 
+    const itemById = {};
+    Object.values(shipOrdersCache).forEach(c => (c.items || []).forEach(it => { itemById[it.id] = it; }));
     document.querySelectorAll('.assign-select').forEach(sel => {
-      const sp = sel.dataset.species;
-      const part = sel.dataset.part;
+      const row = itemById[sel.dataset.orderItemId] || { species: sel.dataset.species, part_name: sel.dataset.part };
+      const part = row.part_name;
       const matching = stockItems.filter(i => {
-        const itemSp = speciesMap[i.individual_id] || '';
-        // 行が「モモ」なら モモ（シンタマ）等のサブ部位も候補に出す（スキャンの部分一致と合わせる）
-        return itemSp === sp && (i.part_name === part || String(i.part_name || '').startsWith(part + '（'));
+        const invSp = i.species || speciesMap[i.individual_id] || '';   // 加工パックは個体を持たないので在庫行の species
+        // スキャンと同じ判定（ポータルの商品名「猪バラ」でも「バラ」の在庫が候補に出る。モモならサブ部位も）
+        return shipSpeciesOk(invSp, row) && shipPartOk(i.part_name, part);
       });
+      // 候補が無ければ、何の部位を探して無かったのかを書く（空のドロップダウンだと壊れているのか在庫が無いのか分からない）
+      if (!matching.length) { const o = sel.querySelector('option'); if (o) o.textContent = `在庫なし（${shipItemParts(part).join('・')}）`; }
       matching.forEach(i => {
         const opt = document.createElement('option');
         opt.value = i.id;
@@ -5846,6 +6045,7 @@ async function loadShipping() {
       shipSelectedOrderId = null;
       maintainShippingScannerFocus();
     }
+    shipHandoffApply();
   } catch (err) {
     container.innerHTML = `<div class="empty-state" style="color:var(--red);">読み込みエラー: ${err.message}</div>`;
   }
@@ -5896,6 +6096,45 @@ async function shipScanOfferPacks(indBase, headline) {
    「このパックの分（実重量×単価）」と「残り（未割当）」に分ける。残りの行に次のパックを読み取れる。
    足りた・超えたときは、その行を実重量で確定する。重量の無い行（本数など）はこれまでどおり1行1パック。 */
 const SHIP_SPLIT_MIN_KG = 0.05;   // これより小さい残りは分けない（はかりの誤差）
+/* 注文の明細名と在庫の部位名を照らす（2026-10-22 沖「注文入ってるのの割り当てが変。個別で割り当てられない」）。
+   ポータルの注文は明細名が商品名（「猪バラ」「猪カタ（ウデ）」「猪タン（舌）」「猪ロース（上）」…）で入るため、
+   「明細名＝部位名」や「部位名が明細名を含む」の比べ方ではスキャンも手動割当も全部弾かれていた。
+   商品→部位の正本は portal_product_parts（公開キーでは読めない）。ここでは同じ対応を「猪/鹿を外す・等級（上/極上）を外す・
+   言い換え表」で作る。全55商品で portal_product_parts と一致することを tests/e2e/ship-portal-part-match で確かめている。 */
+const SHIP_PART_ALIAS = {
+  'カタ（ウデ）': ['カタ'], 'タン（舌）': ['タン'], 'ハツ（心臓）': ['ハツ'], 'レバ（肝臓）': ['レバー', 'レバ'], 'レバー（肝臓）': ['レバー'],
+  'フワ（肺）': ['フワ'], 'マメ（腎臓）': ['マメ'], 'チレ（脾臓）': ['チレ'],
+  '粗挽きミンチ': ['ミンチ肉（粗挽き）'], 'ミンチ原料用': ['ミンチ用'], 'ミンチ': ['ミンチ用', 'ミンチ肉（粗挽き）'],
+  'ペットフード・骨あり': ['ペットフード用（あり）'], 'ペットフード・骨なし': ['ペットフード用（なし）'],
+  '内部用途（味肉用）': ['味肉用'], '希少部位（チチカブ）': ['チチカブ'], 'キョン商品（ロース）': ['ロース'],
+};
+const shipHasBone = s => /^骨付き?|骨付き?$/.test(s);
+const shipStripBone = s => s.replace(/^骨付き?\s*/, '').replace(/\s*骨付き?$/, '');
+function shipItemParts(name) {
+  let t = shipStripBone(String(name || '').trim());
+  if (/（一頭分・ご希望）$/.test(t)) return ['枝肉（全体）'];
+  // 等級（上）（極上）を外すのはポータルの商品名（猪〜・鹿〜）だけ。手入力の「枝肉（上）」は上半身のことで等級ではない
+  if (/^(猪|鹿)/.test(t)) t = t.replace(/^(猪|鹿)/, '').replace(/（(上|極上|並)）$/, '');
+  return [t, ...(SHIP_PART_ALIAS[t] || [])].filter(Boolean);
+}
+// 在庫側の古い書き方（上ロース・ロース骨付・内モモ…）を今の部位名に寄せる
+const SHIP_INV_ALIAS = { '内モモ': 'モモ（ウチ）', '外モモ': 'モモ（ソト）', 'シンタマ': 'モモ（シンタマ）' };
+function shipPartOk(invPart, itemPartName) {
+  const raw = String(invPart || '').trim();
+  // 「骨付き」の行には骨付きのパックだけ（骨なしは当てない）。骨付きのパックは普通の行にも当てられる（これまでどおり）
+  if (shipHasBone(String(itemPartName || '').trim()) && !shipHasBone(raw)) return false;
+  let p = shipStripBone(raw).replace(/^(極上|上)(?=\S)/, '');
+  p = SHIP_INV_ALIAS[p] || p;
+  if (!p) return false;
+  // 明細が「モモ」なら モモ（ソト）等のサブ部位、「バラ」なら「バラ [小売]」も当てられる。「ロース」の明細に「肩ロース」は当てない
+  return shipItemParts(itemPartName).some(a => p === a || p.startsWith(a + '（') || p.startsWith(a + ' ['));
+}
+// 鳥獣種。ポータルの「キョン（一頭分・ご希望）」等は明細が「中型獣」、在庫は「キョン」なので商品名の頭で見る
+function shipSpeciesOk(invSp, item) {
+  const s = item && item.species;
+  if (!s || !invSp || s === invSp) return true;
+  return s === '中型獣' && String(item.part_name || '').startsWith(invSp);
+}
 async function shipAssignPackToItem(orderId, item, inv, via) {
   const w = Math.round((parseFloat(inv.weight_kg != null ? inv.weight_kg : inv.weight) || 0) * 1000) / 1000;
   const need = parseFloat(item.requested_kg != null ? item.requested_kg : (item.weight_kg != null ? item.weight_kg : item.weight));
@@ -6028,14 +6267,14 @@ async function handleShippingScan() {
     const unassigned = items.filter(i => !i.inventory_id);
     if (!unassigned.length) { shipScanFail(`注文 ${orderLabel} は全商品行が割当済みです。出荷確定に進んでください。`); return; }
 
-    const speciesOk = unassigned.filter(i => !i.species || !invSpecies || i.species === invSpecies);
+    const speciesOk = unassigned.filter(i => shipSpeciesOk(invSpecies, i));
     if (!speciesOk.length) {
       shipScanFail(`鳥獣種が一致しません。在庫「${code}」は ${invSpecies || '不明'} ですが、未割当の商品行は ${[...new Set(unassigned.map(i => i.species || '-'))].join('・')} です。`);
       return;
     }
     const invPart = inv.part_name || '';
     const target = speciesOk.find(i => i.part_name === invPart)
-      || speciesOk.find(i => i.part_name && invPart && invPart.includes(i.part_name));
+      || speciesOk.find(i => shipPartOk(invPart, i.part_name));
     if (!target) {
       shipScanFail(`部位が一致しません。在庫「${code}」は「${invPart || '-'}」ですが、未割当の商品行は ${[...new Set(speciesOk.map(i => i.part_name || '-'))].join('・')} です。`);
       return;
@@ -6080,7 +6319,7 @@ async function shipZeroRests(orderId, rests) {
 }
 
 /* ── 出荷確定（確認ダイアログ → shipOrderConfirmed でDB更新） ── */
-function shipOrder(orderId) {
+async function shipOrder(orderId) {
   const cached = shipOrdersCache[orderId];
   if (!cached) { toast('注文情報を再読込してください', 'error'); loadShipping(); return; }
 
@@ -6104,6 +6343,12 @@ function shipOrder(orderId) {
     return;
   }
   if (unassignedRemain > 0) { toast(`未割当の商品行が${unassignedRemain}行あります。全行に在庫を割り当ててから出荷確定してください。`, 'error'); return; }
+
+  const invIds = [...new Set([...preAssigned.map(i => i.inventory_id), ...dropdownAssignments.map(a => a.inventoryId)].filter(Boolean))];
+  try {
+    const invs = invIds.length ? await sb('GET', 'inventory', null, `?id=in.(${invIds.join(',')})&select=individual_id,part_name`) : [];
+    if (!await shipRadGuard(invs.map(i => i.individual_id), cached.order.customer_name, invs.length > 0 && invs.every(i => /枝肉/.test(i.part_name || '')))) return;
+  } catch (e) { if (!confirm('放射能検査の結果を確かめられませんでした（通信）。\n\n検査が済んでいると分かっている場合だけ OK を押してください。')) return; }
 
   const totalWeight = cached.items.reduce((s, i) => s + (parseFloat(i.weight_kg || i.weight) || 0), 0);
   const operatorEl = document.getElementById('ship-operator');
@@ -7892,6 +8137,9 @@ async function pmOnWeightReceivedInner(weight_kg, plan) {
       bone_in: pmBoneIn,
       processed_at: new Date().toISOString()
     });
+    // 骨付きは1パックごとに OFF に戻す（2026-10-21 沖）。ON のまま残ると、後の部位すべてに「骨付き」が付く
+    //（10/21 T370: 最初のバラだけ骨付きのはずが、続く9パックのラベル・在庫も「骨付き」になった）
+    if (pmBoneIn) { pmBoneIn = false; try { pmRenderOptions(); pmUpdateSelectedPartDisplay(); } catch (e) {} }
     pmSaveSession(); // 作業途中もChrome再起動に耐えるよう都度保存
 
     // 5.5 ラベル未印刷なら自動で印刷（はかりの「プリント」ボタン経由の登録でも同時に印刷する）
@@ -11631,7 +11879,7 @@ async function indShowNextNumbers() {
       const pre = sp ? getIndividualPrefix(sp, indGetVal('capture_city')) : null;
       if (!pre) { hint.textContent = '駆除外の個体: 種別（イノシシは市町村も）を選ぶと、駆除とは別の番号（例: TGC-08-アコ001）を案内します'; return; }
       const kp = `TGC-08-${pre}コ`;
-      const rows = await sb('GET', 'individuals', null, `?label_id=like.${encodeURIComponent(kp)}*&select=label_id&order=label_id.desc&limit=1`);
+      const rows = await sb('GET', 'individuals', null, `?label_id=like.${encodeURIComponent(kp)}*&deleted_at=is.null&select=label_id&order=label_id.desc&limit=1`);
       const n = rows.length ? (parseInt(String(rows[0].label_id).replace(kp, ''), 10) || 0) + 1 : 1;
       const next = kp + String(n).padStart(3, '0');
       hint.innerHTML = `駆除外の次の番号 → <strong>${esc2(next)}</strong>（駆除の番号・通し番号とは別。市役所の捕獲票・様式には出ません）`
@@ -11643,8 +11891,8 @@ async function indShowNextNumbers() {
     // （以前は削除済みも数えていたため、532を削除→再利用した後に「次は537」と案内していた）。
     const [sr, tr, mr] = await Promise.all([
       sb('GET', 'individuals', null, '?species=eq.イノシシ&serial_number=not.is.null&deleted_at=is.null&select=serial_number&order=serial_number.desc&limit=1'),
-      sb('GET', 'individuals', null, '?label_id=like.TGC-08-T*&select=label_id&order=label_id.desc&limit=1'),
-      sb('GET', 'individuals', null, '?label_id=like.TGC-08-M*&select=label_id&order=label_id.desc&limit=1'),
+      sb('GET', 'individuals', null, '?label_id=like.TGC-08-T*&deleted_at=is.null&select=label_id&order=label_id.desc&limit=1'),
+      sb('GET', 'individuals', null, '?label_id=like.TGC-08-M*&deleted_at=is.null&select=label_id&order=label_id.desc&limit=1'),
     ]);
     const nextNum = (rows, pre) => {
       if (!rows.length) return 1;
@@ -12003,6 +12251,8 @@ const MIGRATION_HINT = 'このモジュール用のテーブルがまだDBにあ
 function sbSafeMsg(err) {
   const m = String(err && err.message || err);
   // テーブル自体が無いときだけ移行ヒントを出す（制約違反などの実エラーは隠さない）
+  // 無い列に書いたとき（PGRST204）も同じ「schema cache」の文が返る。表が無いのとは直し方が違うので分ける（2026-12-22）
+  if (m.includes('PGRST204')) return '画面とデータベースの項目が合っていません（画面の不具合です）。責任者に、この文と画面の名前を伝えてください: ' + ((m.match(/'(\w+)' column of '(\w+)'/) || []).slice(1).reverse().join('.') || m.slice(0, 120));
   if (m.includes('PGRST205') || m.includes('schema cache') || (m.includes('relation') && m.includes('does not exist'))) return MIGRATION_HINT;
   return m;
 }
@@ -12966,6 +13216,448 @@ async function cleaningReport() {
   } catch (err) { toast('記録表の作成に失敗しました: ' + sbSafeMsg(err), 'error'); }
 }
 
+/* ══════════ 事務の仕事（内業） 2026-12-22 ══════════
+   12月に写真で頼まれていた記録（検査結果・出荷・枝肉の納品書・送料の空欄）を、パートさんが画面で終わらせられるようにまとめる。
+   数字は毎回DBから数える。数えられなかったら「確認できません」と出す（0件に見せない）。 */
+const NG_ASK_PREFIX = '内業';
+const ngDaysAgo = n => ymdLocal(new Date(Date.now() - n * 86400000));
+const ngMd = d => d ? String(d).slice(5, 10).replace('-', '/') : '';
+function ngOpen(tab, sec) {
+  const b = document.querySelector(`.tab-btn[data-tab="${tab}"]`); if (b && tab !== 'naigyo') b.click();
+  if (sec) setTimeout(() => { const e = document.getElementById(sec); if (e) e.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, tab === 'naigyo' ? 0 : 350);
+}
+/* 放射能検査の結果は載せない（2026-12-22 沖「今まで通り写メが一番いい。手作業にするとミスが起こるかもしれない」）。
+   検査表の写真を責任者が送って記録する。入力の画面と、日々の手順書（③）は残してある */
+const NG_JOBS = [
+  { id: 'ed', icon: '🥩', name: '枝肉の出荷（納品書から）', when: '枝肉の納品書が届いたら', manual: 'ship_ed', go: ['naigyo', 'ng-ed'],
+    count: async () => {
+      const r = await sb('GET', 'inventory', null, `?part_name=like.枝肉*&status=eq.出荷済&deleted_at=is.null&select=updated_at&order=updated_at.desc&limit=1`);
+      return { n: 0, text: r.length ? `前回の記録 ${ngMd(ymdLocal(new Date(r[0].updated_at)))}` : '' };
+    } },
+  { id: 'direct', icon: '📦', name: '袋のお肉の出荷（ラベルを読む）', when: '箱に詰めたら その場で', manual: 'ship_direct', go: ['shipping', 'ship-direct'] },
+  { id: 'mp', icon: '🛍', name: '通販の発送（さとふる・まいぷれ・AWAWA・BASE）', when: '毎日', manual: 'shipping', go: ['shipping', 'ship-base'],
+    count: async () => {
+      const r = await sb('GET', 'marketplace_orders', null, '?deleted_at=is.null&status=eq.' + encodeURIComponent('未出荷') + '&select=id');
+      return { n: r.length, text: r.length ? `未出荷 ${r.length}件（BASEは開いて確認）` : '未出荷なし（BASEは開いて確認）' };
+    } },
+  { id: 'pay', icon: '💴', name: '入金チェック（振込と請求書を合わせる）', when: '週に1回・銀行データが届いたら', manual: 'pay_check', href: 'paycheck.html',
+    count: async () => {
+      if (!staffKeyGet()) return { n: 0, text: 'この端末では、はじめに責任者がスタッフキーを入れます' };
+      const s = await sb('POST', 'rpc/staff_paycheck_snapshot', { p_staff_key: staffKeyGet() });
+      const n = s.txns.filter(t => !/^確認待ち: /.test(t.memo || '')).length;
+      return { n, text: n ? `確認していない入金 ${n}件（銀行データは ${ngMd(s.bank_to)} まで）` : `全部確認済み（銀行データは ${ngMd(s.bank_to)} まで）` };
+    } },
+  { id: 'docs', icon: '📝', name: '見積書・納品書・請求書・領収書を作る（お肉以外）', when: '頼まれたとき', manual: 'doc_other', href: 'order-admin.html?doc=other#invoice' },
+  { id: 'freight', icon: '🚚', name: '送料の空欄をうめる', when: '週に1回・月末', manual: 'freight_fill', go: ['naigyo', 'ng-freight'],
+    count: async () => { const r = await ngFreightLoad(); return { n: r.length, text: r.length ? `空欄 ${r.length}件` : '空欄なし' }; } },
+  { id: 'cust', icon: '📮', name: 'お店の住所を調べる', when: '週に1回', manual: 'cust_addr', go: ['naigyo', 'ng-cust'],
+    count: async () => { const r = await ngCustLoad(); return { n: r.length, text: r.length ? `住所なし ${r.length}件` : '住所なしのお店はありません' }; } },
+  { id: 'waste', icon: '🗑', name: '産廃の計量票を入れる', when: '搬出した日', manual: 'waste_weigh', go: ['waste'],
+    count: async () => {
+      const r = await sb('GET', 'waste_weighings', null, '?deleted_at=is.null&select=weighed_on&order=weighed_on.desc&limit=1');
+      if (!r.length) return { n: 0, text: '記録なし' };
+      const d = Math.floor((Date.now() - new Date(r[0].weighed_on + 'T00:00:00')) / 86400000);
+      return { n: d >= 10 ? 1 : 0, noNum: true, text: `前回 ${ngMd(r[0].weighed_on)}（${d}日前）${d >= 10 ? '・入れ忘れていませんか' : ''}` };
+    } },
+  { id: 'supplies', icon: '🧴', name: '資材を数える', when: '週に1回', manual: 'supplies_count', go: ['supplies'],
+    count: async () => {
+      const r = await sb('GET', 'supplies', null, '?deleted_at=is.null&select=stock_qty,min_qty');
+      const no = r.filter(s => s.stock_qty == null).length, low = r.filter(supplyIsLow).length;
+      return { n: no + low, text: [no ? `数が入っていない ${no}品目` : '', low ? `要発注 ${low}品目` : ''].filter(Boolean).join('・') || `${r.length}品目 入力済み` };
+    } },
+];
+let ngSeq = 0;
+async function loadNaigyo() {
+  const seq = ++ngSeq;
+  const box = document.getElementById('ng-jobs');
+  if (!STAFF_MASTER.length) await loadStaffNames();
+  ['ed-op', 'ng-ask-by'].forEach(id => {
+    const el = document.getElementById(id), v = el.value;
+    el.innerHTML = '<option value="">選択...</option>' + PM_OPERATORS.map(n => `<option${n === v ? ' selected' : ''}>${esc2(n)}</option>`).join('');
+  });
+  const card = (j, st) => {
+    const err = st && st.error, hot = st && !err && st.n > 0;
+    return `<div class="ng-job" data-job="${j.id}" style="border:1px solid ${err || hot ? 'rgba(200,80,80,.45)' : 'var(--border)'};border-radius:var(--radius);padding:12px 14px;background:var(--surface2);display:flex;flex-direction:column;gap:6px;">
+      <div style="font-size:15px;font-weight:700;line-height:1.5;">${j.icon} ${esc2(j.name)}</div>
+      <div style="font-size:12.5px;color:var(--text2);">${esc2(j.when)}</div>
+      <div class="ng-count" style="font-size:14px;min-height:21px;${err || hot ? 'color:var(--red);font-weight:700;' : 'color:var(--text2);'}">${!j.count ? '' : !st ? '確認中...' : err ? '⚠ 件数を確認できません（通信）' : esc2(st.text || '')}</div>
+      <div style="display:flex;gap:8px;margin-top:auto;"><button class="btn btn-primary" style="flex:1;" onclick="${j.href ? `location.href='${j.href}'` : `ngOpen('${j.go[0]}'${j.go[1] ? `,'${j.go[1]}'` : ''})`}">開く</button>
+        <button class="btn" onclick="manualOpen('${j.manual}')">📖 手順</button></div></div>`;
+  };
+  box.innerHTML = NG_JOBS.map(j => card(j, null)).join('');
+  ngAskLoad(); edInit();
+  await Promise.all(NG_JOBS.filter(j => j.count).map(async j => {
+    let st; try { st = await j.count(); } catch (e) { console.warn('内業の件数', j.id, e); st = { error: true }; }
+    if (seq !== ngSeq) return;
+    const el = box.querySelector(`[data-job="${j.id}"]`); if (el) el.outerHTML = card(j, st);
+  }));
+  ngBadge();
+}
+/* メニューの数字: 気づきにくい「空欄」だけを足す（検査や通販は、それぞれの画面にも出る） */
+async function ngBadge() {
+  const el = document.getElementById('nav-badge-naigyo'); if (!el) return;
+  const n = ngFreightRows.length + ngCustRows.length;
+  el.textContent = n > 0 ? n : '';
+}
+
+/* ── 送料の空欄 ── */
+let ngFreightRows = [];
+async function ngFreightLoad() {
+  const box = document.getElementById('ng-freight-list');
+  try {
+    const rows = await sb('GET', 'shipments', null, `?freight=is.null&carrier=not.is.null&shipment_date=gte.${ngDaysAgo(90)}&select=id,order_id,shipment_date,carrier,size_code,is_cool,package_count,notes,orders(order_code,customer_name,channel,delivery_address,status)&order=shipment_date.asc`);
+    // BASE は購入者が送料を払い済みで請求書を出さないので載せない
+    ngFreightRows = (rows || []).filter(r => r.carrier && r.orders && r.orders.status !== 'キャンセル' && !/BASE/.test(r.orders.channel || ''));
+    const ids = [...new Set(ngFreightRows.map(r => r.order_id))];
+    const docs = {};
+    if (ids.length) (await sb('GET', 'document_orders', null, `?order_id=in.(${ids.join(',')})&select=order_id,documents(doc_type,doc_number,status)`))
+      .forEach(d => { if (d.documents && d.documents.doc_type === '請求書' && d.documents.status !== '取消') (docs[d.order_id] = docs[d.order_id] || []).push(d.documents.doc_number); });
+    box.innerHTML = ngFreightRows.length ? ngFreightRows.map(r => {
+      const o = r.orders, dn = docs[r.order_id] || [];
+      const opt = (list, v) => list.map(x => `<option value="${x}"${String(x) === String(v) ? ' selected' : ''}>${x}</option>`).join('');
+      return `<div class="ng-fr" data-id="${esc2(r.id)}" style="border:1px solid var(--border);border-radius:var(--radius);padding:10px 12px;margin-bottom:8px;">
+        <div style="font-weight:700;font-size:14.5px;">${esc2(ngMd(r.shipment_date))}　${esc2(o.customer_name || '-')} <span style="font-weight:400;font-size:12px;color:var(--text2);">${esc2(o.order_code || '')}</span></div>
+        ${dn.length ? `<div style="color:var(--red);font-size:12.5px;margin-top:2px;">⚠ 請求書 ${esc2(dn.join('・'))} は送料なしで発行済みです。送料を入れたら「責任者に伝える」にも書いてください</div>` : ''}
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-top:8px;">
+          <div class="form-group" style="margin:0;"><label>運送会社</label><select class="form-input fr-car" style="min-width:104px;" onchange="ngFreightCalc(this)">${opt(['ヤマト', '佐川'], r.carrier)}</select></div>
+          <div class="form-group" style="margin:0;"><label>サイズ</label><select class="form-input fr-size" style="min-width:92px;" onchange="ngFreightCalc(this)">${r.size_code ? '' : '<option value="">選ぶ</option>'}${opt([60, 80, 100, 120, 140, 160], r.size_code)}</select></div>
+          <label style="display:flex;align-items:center;gap:5px;font-size:14px;padding-bottom:11px;"><input type="checkbox" class="fr-cool" onchange="ngFreightCalc(this)"${r.is_cool === false ? '' : ' checked'}> クール便</label>
+          <div class="form-group" style="margin:0;"><label>箱の数</label><input class="form-input fr-pk" type="number" min="1" step="1" value="${r.package_count || 1}" style="max-width:80px;" onchange="ngFreightCalc(this)"></div>
+          <div class="form-group" style="margin:0;"><label>送料（税抜・合計）</label><input class="form-input fr-yen" type="number" min="0" step="1" inputmode="numeric" style="max-width:130px;"></div>
+          <button class="btn btn-primary" onclick="ngFreightSave(this,false)">保存</button>
+          <button class="btn" onclick="ngFreightSave(this,true)">着払い（0円）</button></div>
+        <div class="fr-note" style="font-size:12.5px;color:var(--text2);margin-top:6px;"></div></div>`;
+    }).join('') : '<div class="empty-state">送料の空いている出荷はありません</div>';
+    box.querySelectorAll('.ng-fr .fr-car').forEach(el => ngFreightCalc(el));
+    return ngFreightRows;
+  } catch (e) {
+    ngFreightRows = [];
+    box.innerHTML = `<div role="alert" style="color:var(--red);font-size:13px;">送料の空欄を読み込めませんでした: ${esc2(sbSafeMsg(e))}</div>`;
+    throw e;
+  }
+}
+async function ngFreightAddr(r) {
+  if (r.orders.delivery_address) return r.orders.delivery_address;
+  if (!Object.keys(shipCustAddrMap).length && staffKeyGet()) {
+    try { (await sb('GET', 'customers', null, '?select=name,address&is_active=not.is.false&limit=3000')).forEach(c => { if (c.name) shipCustAddrMap[c.name] = c.address || ''; }); } catch (e) { console.warn('住所の読み込み', e); }
+  }
+  return shipCustAddrMap[r.orders.customer_name] || '';
+}
+async function ngFreightCalc(el) {
+  const row = el.closest('.ng-fr'), r = ngFreightRows.find(x => x.id === row.dataset.id); if (!r) return;
+  const q = c => row.querySelector(c), yen = q('.fr-yen'), note = q('.fr-note');
+  const seq = row._seq = (row._seq || 0) + 1;
+  if (yen.value && yen.dataset.auto !== yen.value) return;   // 手で入れた金額は変えない
+  yen.value = ''; yen.dataset.auto = '';
+  if (!q('.fr-size').value) { note.textContent = '箱のサイズを選ぶと、送料を計算します。'; return; }
+  const addr = await ngFreightAddr(r);
+  if (seq !== row._seq) return;
+  if (!addr) { note.textContent = '住所が分からないので計算できません。送り状の控えを見て、税抜の金額を入れてください。'; return; }
+  const one = await shipComputeFreight(addr, { carrier: q('.fr-car').value, size: parseInt(q('.fr-size').value, 10), cool: q('.fr-cool').checked });
+  if (seq !== row._seq) return;
+  if (one == null) { note.textContent = shipFreightFailed ? '送料を計算できませんでした（通信）。もう一度サイズを選んでください。' : 'この地域・サイズは料金表にありません。送り状の控えを見て入れてください。'; return; }
+  const pk = Math.max(1, parseInt(q('.fr-pk').value, 10) || 1);
+  yen.value = one * pk; yen.dataset.auto = yen.value;
+  note.textContent = `料金表から計算しました（${one.toLocaleString()}円×${pk}箱）。送り状とサイズが同じか確かめて「保存」。`;
+}
+async function ngFreightSave(btn, collect) {
+  const row = btn.closest('.ng-fr'), r = ngFreightRows.find(x => x.id === row.dataset.id); if (!r) return;
+  const q = c => row.querySelector(c), size = parseInt(q('.fr-size').value, 10) || null;
+  const v = collect ? 0 : (q('.fr-yen').value === '' ? NaN : Number(q('.fr-yen').value));
+  if (!collect && !(v > 0)) { toast('送料（税抜）を入れてください。着払いなら「着払い（0円）」を押します', 'error'); return; }
+  if (!size) { toast('箱のサイズを選んでください', 'error'); return; }
+  if (!confirm(`${ngMd(r.shipment_date)} ${r.orders.customer_name}\n${q('.fr-car').value} ${size}サイズ${q('.fr-cool').checked ? '・クール' : ''}\n\n送料: ${collect ? '着払い（0円）' : v.toLocaleString() + '円（税抜）'}\n\nこの内容で保存しますか？`)) return;
+  btn.disabled = true;
+  try {
+    // 空欄のときだけ書く（ほかの人が先に入れていたら上書きしない）
+    const saved = await sb('PATCH', 'shipments', { carrier: q('.fr-car').value, size_code: size, is_cool: q('.fr-cool').checked, package_count: Math.max(1, parseInt(q('.fr-pk').value, 10) || 1), freight: v,
+      notes: [r.notes, `${ymdLocal(new Date())} 送料をあとから入力${collect ? '（着払い）' : ''}`].filter(Boolean).join(' / ') }, `?id=eq.${r.id}&freight=is.null`);
+    if (!saved || !saved.length) throw new Error('すでに送料が入っているか、出荷の記録が見つかりません。画面を読み直してください');
+    toast(`${r.orders.customer_name} の送料を保存しました`);
+    ngRefresh('freight');
+  } catch (e) { btn.disabled = false; toast('送料を保存できませんでした: ' + sbSafeMsg(e), 'error'); }
+}
+async function ngRefresh() { await loadNaigyo(); }
+
+/* ── 住所が分からないお店 ── */
+let ngCustRows = [];
+async function ngCustLoad() {
+  const box = document.getElementById('ng-cust-list');
+  try {
+    ngCustRows = (await sb('POST', 'rpc/staff_pending_customers', {})) || [];
+    box.innerHTML = ngCustRows.length ? ngCustRows.map((c, i) => `<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:8px 0;border-top:1px solid var(--border);">
+      <span style="flex:1;min-width:200px;"><strong>${esc2(c.name)}</strong> <span style="font-size:12px;color:var(--text2);">${esc2(c.code)}${c.last_order_date ? '・' + esc2(ngMd(c.last_order_date)) + ' 出荷' : ''}</span></span>
+      <button class="btn btn-sm" onclick="ngCustAsk(${i})">調べたことを書く</button></div>`).join('') : '<div class="empty-state">住所の分からないお店はありません</div>';
+    return ngCustRows;
+  } catch (e) {
+    ngCustRows = [];
+    box.innerHTML = `<div role="alert" style="color:var(--red);font-size:13px;">一覧を読み込めませんでした: ${esc2(sbSafeMsg(e))}</div>`;
+    throw e;
+  }
+}
+function ngCustAsk(i) {
+  const c = ngCustRows[i]; if (!c) return;
+  document.getElementById('ng-ask-what').value = `${c.name}（${c.code}）の住所`;
+  document.getElementById('ng-ask-text').value = '郵便番号: \n住所: \n電話: \n調べたページ: ';
+  ngOpen('naigyo', 'ng-ask'); document.getElementById('ng-ask-text').focus();
+}
+
+/* ── 責任者に伝える（data_flags に「内業: …」で残す） ── */
+async function ngAskSend() {
+  const what = document.getElementById('ng-ask-what').value.trim(), text = document.getElementById('ng-ask-text').value.trim(), by = document.getElementById('ng-ask-by').value;
+  if (!what || !text) { toast('「何について」と「内容」を書いてください', 'error'); return; }
+  if (!by) { toast('書いた人を選んでください', 'error'); return; }
+  try {
+    await sb('POST', 'data_flags', { target: `${NG_ASK_PREFIX}: ${what}`, comment: text, flagged_by: by, status: '未対応' });
+    toast('責任者に送りました');
+    document.getElementById('ng-ask-what').value = ''; document.getElementById('ng-ask-text').value = '';
+    ngAskLoad();
+  } catch (e) { toast('送れませんでした: ' + sbSafeMsg(e), 'error'); }
+}
+async function ngAskLoad() {
+  const box = document.getElementById('ng-ask-list');
+  try {
+    const rows = await sb('GET', 'data_flags', null, `?target=like.${encodeURIComponent(NG_ASK_PREFIX + ':*')}&status=eq.未対応&select=id,target,comment,flagged_by,created_at&order=created_at.desc`);
+    box.innerHTML = rows.length ? `<div style="font-size:13px;font-weight:700;margin-bottom:4px;">返事待ち ${rows.length}件</div>` + rows.map(r => `<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-start;border-top:1px solid var(--border);padding:8px 0;font-size:13.5px;line-height:1.7;">
+      <span style="flex:1;min-width:220px;overflow-wrap:anywhere;"><strong>${esc2(String(r.target).replace(NG_ASK_PREFIX + ': ', ''))}</strong><br><span style="white-space:pre-wrap;">${esc2(r.comment || '')}</span><br><span style="font-size:12px;color:var(--text2);">${esc2(r.flagged_by || '')}　${esc2(fmtDt(r.created_at))}</span></span>
+      <button class="btn btn-sm" onclick="ngAskDone('${esc2(r.id)}')">対応済みにする（責任者）</button></div>`).join('') : '';
+  } catch (e) { box.innerHTML = `<div role="alert" style="color:var(--red);font-size:13px;">返事待ちの一覧を読み込めませんでした: ${esc2(sbSafeMsg(e))}</div>`; }
+}
+async function ngAskDone(id) {
+  if (!requireAdmin('内業からの連絡を対応済みにする')) return;
+  try { await sb('PATCH', 'data_flags', { status: 'resolved' }, `?id=eq.${id}`); ngAskLoad(); }
+  catch (e) { toast('更新できませんでした: ' + sbSafeMsg(e), 'error'); }
+}
+
+/* ── 枝肉の出荷（紙の納品書から） ──
+   1袋＝在庫1行（枝肉（全体）・-ED, -ED-2 …）を作り、そのまま「注文なし出荷」として記録する。
+   単価は取引先の専用単価（customer_prices）→価格マスタの順で、出荷処理と同じ関数を使う。送料は着払い＝0円。 */
+let edRows = [], edRowSeq = 0, edCustId = null, edBusy = false, edLocked = false;
+const ED_PARTS = ['胴体', 'ウデモモ2本', '胴体＋ウデモモ2本（1袋）', '半身', '1頭分', 'その他'];
+function edInit() {
+  if (!document.getElementById('ed-date').value) document.getElementById('ed-date').value = ymdLocal(new Date());
+  if (!edRows.length) edAddRow(false);
+  edRecentLoad();
+}
+async function edRecentLoad() {
+  const box = document.getElementById('ed-recent');
+  try {
+    const r = await sb('GET', 'orders', null, `?select=customer_name,order_date,order_items!inner(part_name)&order_items.part_name=like.枝肉*&status=eq.発送済&order=order_date.desc&limit=30`);
+    const names = [...new Set((r || []).map(o => o.customer_name).filter(Boolean))].slice(0, 4);
+    box.innerHTML = names.map(n => `<button class="btn btn-sm" data-name="${esc2(n)}" onclick="document.getElementById('ed-cust').value=this.dataset.name;edCustCheck()">${esc2(n)}</button>`).join('');
+  } catch (e) { box.innerHTML = '<span style="font-size:12px;color:var(--text3);">最近の出荷先を読めませんでした（名前を打ってください）</span>'; }
+}
+async function edCustCheck() {
+  const name = document.getElementById('ed-cust').value.trim(), el = document.getElementById('ed-price');
+  edCustId = null; if (!name) { el.textContent = ''; return; }
+  el.textContent = '確認中...';
+  try {
+    const id = await sb('POST', 'rpc/staff_lookup_customer_id', { p_name: name });
+    if (document.getElementById('ed-cust').value.trim() !== name) return;
+    if (!id || typeof id !== 'string') { el.innerHTML = '<span style="color:var(--red);">顧客台帳に見つかりません。名前を確かめるか、「責任者に伝える」に書いてください（ここでは新しい登録をしません）</span>'; return; }
+    edCustId = id;
+    const cp = await sb('GET', 'customer_prices', null, `?customer_id=eq.${id}&select=species,part_name,unit_price`);
+    const p = directShipCustomerPrice(cp, { species: 'イノシシ', part_name: '枝肉（全体）' });
+    el.textContent = p != null ? `✅ ${name}：イノシシの枝肉は ${p.toLocaleString()}円/kg（この取引先の専用単価）` : `✅ ${name}：専用の単価が無いので、価格マスタの単価で記録します`;
+  } catch (e) { el.innerHTML = `<span style="color:var(--red);">出荷先を確認できませんでした: ${esc2(sbSafeMsg(e))}</span>`; }
+}
+function edAddRow(copy) {
+  const last = edRows[edRows.length - 1];
+  edRows.push({ k: ++edRowSeq, no: '', part: '', w: '', cut: copy && last ? last.cut : '', ind: null, packs: [], msg: '', inv: null });
+  edRender(); if (copy) { const e = document.querySelector(`#ed-rows [data-k="${edRowSeq}"] .ed-no`); if (e) e.focus(); }
+}
+function edDelRow(k) { const r = edRows.find(x => x.k === k); if (r && r.inv) { toast('在庫に登録済みの行は消せません。責任者に伝えてください', 'error'); return; } edRows = edRows.filter(x => x.k !== k); if (!edRows.length) edAddRow(false); else edRender(); }
+function edSet(k, f, v) { const r = edRows.find(x => x.k === k); if (!r) return; r[f] = v; if (f === 'no') edLookup(r); else edSum(); }
+function edRender() {
+  document.getElementById('ed-rows').innerHTML = edRows.map((r, i) => `<div class="ed-row" data-k="${r.k}" style="border:1px solid var(--border);border-radius:var(--radius);padding:8px 10px;margin-bottom:6px;">
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;">
+      <span style="font-weight:700;padding-bottom:10px;min-width:20px;">${i + 1}</span>
+      <div class="form-group" style="margin:0;"><label>通し番号か個体番号</label><input class="form-input ed-no" value="${esc2(r.no)}" placeholder="827 / T541" autocomplete="off" style="width:130px;" onchange="edSet(${r.k},'no',this.value)"${r.inv ? ' disabled' : ''}></div>
+      <div class="form-group" style="margin:0;"><label>中身</label><select class="form-input ed-part" onchange="edSet(${r.k},'part',this.value)"${r.inv ? ' disabled' : ''}><option value="">選ぶ</option>${ED_PARTS.map(p => `<option${p === r.part ? ' selected' : ''}>${p}</option>`).join('')}</select></div>
+      <div class="form-group" style="margin:0;"><label>重さ（kg）</label><input class="form-input ed-w" type="number" step="0.1" min="0" inputmode="decimal" value="${esc2(r.w)}" style="width:100px;" oninput="edSet(${r.k},'w',this.value)"${r.inv ? ' disabled' : ''}></div>
+      <div class="form-group" style="margin:0;"><label>解体した日</label><input class="form-input ed-cut" type="date" value="${esc2(r.cut)}" onchange="edSet(${r.k},'cut',this.value)"${r.inv ? ' disabled' : ''}></div>
+      <button class="btn btn-sm" style="margin-bottom:6px;" onclick="edDelRow(${r.k})" aria-label="${i + 1}行目を消す">✕</button></div>
+    <div class="ed-info" style="font-size:12.5px;margin-top:4px;line-height:1.7;color:var(--text2);">${edInfoHtml(r)}</div></div>`).join('');
+  edSum();
+}
+function edInfoHtml(r) {
+  if (r.inv) return `<span style="color:var(--green);">在庫に登録済み ${esc2(r.inv.ident_code)}</span>`;
+  if (r.msg) return `<span style="color:var(--red);">${esc2(r.msg)}</span>`;
+  if (!r.ind) return '';
+  const d = r.ind, ed = r.packs.filter(p => /枝肉/.test(p.part_name || ''));
+  return `${esc2(String(d.label_id).replace('TGC-08-', ''))}（通し${d.serial_number ?? '-'}）${esc2(d.species || '')}・捕獲 ${esc2(ngMd(d.capture_date))}・体重 ${d.weight_total != null ? d.weight_total + 'kg' : '不明'}・検査 ${esc2(d.radiation_result || 'まだ')}`
+    + (ed.length ? `<br><span style="color:var(--red);font-weight:700;">⚠ この個体の枝肉はすでに ${ed.length}袋あります（${ed.map(p => `${esc2(p.ident_code)} ${Number(p.weight).toFixed(1)}kg ${esc2(p.status)}`).join('、')}）。同じ納品書を二度入れていませんか</span>` : '');
+}
+async function edLookup(r) {
+  r.ind = null; r.packs = []; r.msg = '';
+  const raw = toHankakuLabel(r.no).toUpperCase(), put = () => { const e = document.querySelector(`#ed-rows [data-k="${r.k}"] .ed-info`); if (e) e.innerHTML = edInfoHtml(r); edSum(); };
+  if (!raw) { put(); return; }
+  const asked = r.no;
+  try {
+    const f = /^\d+$/.test(raw) ? `serial_number=eq.${Number(raw)}` : `label_id=eq.${encodeURIComponent(radNormLabel(raw))}`;
+    const inds = await sb('GET', 'individuals', null, `?${f}&deleted_at=is.null&capture_date=gte.${ngDaysAgo(365)}&select=label_id,serial_number,species,weight_total,capture_date,radiation_result`);
+    if (r.no !== asked) return;
+    if (!inds.length) r.msg = `「${r.no}」の個体が見つかりません。納品書の番号を確かめてください`;
+    else if (inds.length > 1) r.msg = `通し番号 ${raw} が${inds.length}頭あります（${inds.map(i => i.label_id.replace('TGC-08-', '') + ' ' + i.species).join('・')}）。個体番号で入れてください`;
+    else {
+      const packs = await sb('GET', 'inventory', null, `?individual_id=eq.${encodeURIComponent(inds[0].label_id)}&deleted_at=is.null&select=ident_code,part_name,weight,status`);
+      if (r.no !== asked) return;
+      r.ind = inds[0]; r.packs = packs || [];
+    }
+  } catch (e) { r.msg = '個体を確認できませんでした（通信）: ' + sbSafeMsg(e); }
+  put();
+}
+/* 個体ごとに、この納品書の重さ＋登録済みの重さが体重の65%を超えたら番号違いを疑う（精肉の画面と同じ目安） */
+function edBalance() {
+  const by = {};
+  edRows.forEach(r => { if (!r.ind) return; const b = by[r.ind.label_id] = by[r.ind.label_id] || { ind: r.ind, kg: r.packs.reduce((s, p) => s + (parseFloat(p.weight) || 0), 0) }; if (!r.inv) b.kg += parseFloat(r.w) || 0; });
+  return Object.values(by).filter(b => b.ind.weight_total > 0 && b.kg > b.ind.weight_total * 0.65);
+}
+function edSum() {
+  const kg = edRows.reduce((s, r) => s + (parseFloat(r.w) || 0), 0), n = edRows.filter(r => parseFloat(r.w) > 0).length;
+  document.getElementById('ed-sum').innerHTML = `合計 ${n}袋・${kg.toFixed(1)}kg <span style="font-weight:400;font-size:13px;color:var(--text2);">（納品書の合計と同じか確かめる）</span>`
+    + edBalance().map(b => `<div style="color:var(--red);font-size:13px;">⚠ ${esc2(b.ind.label_id.replace('TGC-08-', ''))}: 枝肉の合計 ${b.kg.toFixed(1)}kg が体重 ${b.ind.weight_total}kg に対して重すぎます。番号か重さの読み違いでは？</div>`).join('');
+}
+function edClear(ask) {
+  if (edRows.some(r => r.inv) && !requireAdmin('登録の途中の納品書を消す')) return;
+  if (ask && edRows.some(r => r.no || r.w) && !confirm('入力した内容を消しますか？')) return;
+  edRows = []; edLocked = false; document.getElementById('ed-boxes').value = ''; document.getElementById('ed-msg').innerHTML = '';
+  document.getElementById('ed-save').disabled = false; edAddRow(false);
+}
+async function edNextIdent(label) {
+  const base = asciiLabel(label) + '-ED';
+  // 消した番号も採り直さない
+  const used = new Set((await sb('GET', 'inventory', null, `?ident_code=like.${encodeURIComponent(base + '*')}&select=ident_code`)).map(r => r.ident_code));
+  if (!used.has(base)) return { code: base, n: 1 };
+  for (let n = 2; ; n++) if (!used.has(`${base}-${n}`)) return { code: `${base}-${n}`, n };
+}
+async function edSave() {
+  if (edBusy) return;
+  if (edLocked) { toast('前の登録が途中で止まっています。責任者に伝えてください', 'error'); return; }
+  const cust = document.getElementById('ed-cust').value.trim(), date = document.getElementById('ed-date').value, op = document.getElementById('ed-op').value;
+  const boxes = parseInt(document.getElementById('ed-boxes').value, 10);
+  const rows = edRows.filter(r => r.no || r.w || r.part);
+  const stop = m => { toast(m, 'error'); };
+  if (!cust) return stop('出荷先を入れてください');
+  if (!edCustId) await edCustCheck();
+  if (!edCustId) return stop('出荷先が顧客台帳に見つかりません');
+  if (!date) return stop('出荷日を入れてください');
+  if (date > ymdLocal(new Date())) return stop('出荷日が今日より先の日付です');
+  if (!op) return stop('入力した人を選んでください');
+  if (!(boxes >= 1)) return stop('段ボールの数を入れてください');
+  if (!rows.length) return stop('1袋以上入れてください');
+  for (const r of rows) {
+    const i = edRows.indexOf(r) + 1;
+    if (!r.ind) return stop(`${i}行目: ${r.msg || '個体の番号を入れてください'}`);
+    if (!r.part) return stop(`${i}行目: 中身を選んでください`);
+    if (!(parseFloat(r.w) > 0)) return stop(`${i}行目: 重さを入れてください`);
+    if (!r.cut) return stop(`${i}行目: 解体した日を入れてください`);
+    if (r.cut > date) return stop(`${i}行目: 解体した日が出荷日より後です`);
+  }
+  edBusy = true;
+  const btn = document.getElementById('ed-save'), msg = document.getElementById('ed-msg');
+  btn.disabled = true;
+  const short = l => l.replace('TGC-08-', '');
+  try {
+    if (!await shipRadGuard(rows.map(r => r.ind.label_id), cust, true)) return;
+    const dup = await sb('GET', 'orders', null, `?customer_id=eq.${edCustId}&order_date=eq.${date}&status=neq.キャンセル&select=order_code,total_amount`);
+    const wait = [...new Set(rows.filter(r => r.ind.species === 'イノシシ' && !r.ind.radiation_result).map(r => short(r.ind.label_id)))];
+    const have = [...new Set(rows.filter(r => !r.inv && r.packs.some(p => /枝肉/.test(p.part_name || ''))).map(r => short(r.ind.label_id)))];
+    const heavy = edBalance().map(b => short(b.ind.label_id));
+    const kg = rows.reduce((s, r) => s + parseFloat(r.w), 0);
+    if (!confirm(`枝肉の出荷を登録しますか？\n\n出荷先: ${cust}\n出荷日: ${date}　段ボール: ${boxes}箱\n${rows.map(r => `・${r.ind.serial_number ?? ''} ${short(r.ind.label_id)} ${r.part} ${parseFloat(r.w).toFixed(1)}kg`).join('\n')}\n合計: ${rows.length}袋 ${kg.toFixed(1)}kg`
+      + (dup.length ? `\n\n⚠ この出荷先には同じ日の出荷がすでに${dup.length}件あります（${dup.map(d => d.order_code).join('・')}）。二重に入れていませんか？` : '')
+      + (have.length ? `\n\n⚠ ${have.join('・')} は、前にも枝肉が登録されています。` : '')
+      + (heavy.length ? `\n\n⚠ ${heavy.join('・')} は、体重のわりに重すぎます。` : '')
+      + (wait.length ? `\n\n※ ${wait.join('・')} は検査結果がまだです（加工施設あての枝肉だけ、結果の前に出せます）。` : ''))) return;
+    msg.innerHTML = '登録中...';
+    for (const r of rows) {
+      if (r.inv) continue;
+      for (let t = 0; ; t++) {
+        const id = await edNextIdent(r.ind.label_id);
+        try {
+          const made = await sb('POST', 'inventory', { individual_id: r.ind.label_id, individual_code: r.ind.label_id, species: r.ind.species, part_name: '枝肉（全体）', barcode_num: 'ED', ident_code: id.code,
+            lot_code: `${asciiLabel(r.ind.label_id.split('-').pop())}-ED-${r.cut.replace(/-/g, '')}-${String(id.n).padStart(3, '0')}`, weight: parseFloat(r.w), weight_kg: parseFloat(r.w), status: '在庫',
+            operator: op, processed_by: op, processed_at: `${r.cut}T17:00:00+09:00`, grade: '並', tier: 2, unit_price: 0 });
+          if (!made || !made[0] || !made[0].id) throw new Error('在庫の登録結果が返りませんでした');
+          r.inv = made[0]; break;
+        } catch (e) { if (t >= 4 || !/duplicate|unique|23505/i.test(String(e && e.message || e))) throw e; }
+      }
+    }
+    edRender();
+    const items = rows.map(r => Object.assign({}, r.inv, { _srcNote: `通し番号${r.ind.serial_number ?? '-'}・${r.part}・解体${ngMd(r.cut)}` }));
+    let res;
+    try {
+      res = await recordDirectShipment(items, cust, { operator: op, date, delivery: { freight: 0, package_count: boxes },
+        memo: `枝肉の納品書より（${rows.map(r => `${r.ind.serial_number ?? short(r.ind.label_id)} ${r.part} ${parseFloat(r.w).toFixed(1)}kg`).join('、')}）・着払い` });
+    } catch (e) {
+      edLocked = true;
+      throw new Error(`在庫への登録は終わりましたが、出荷の記録が途中で止まりました。もう一度押さずに、責任者に伝えてください。（${sbSafeMsg(e)}）`);
+    }
+    const oid = res.orderId; let total = null;
+    try { const o = await sb('GET', 'orders', null, `?id=eq.${oid}&select=total_amount`); total = o[0] && o[0].total_amount; } catch (e) {}
+    playFeedbackSound(true);
+    edRows = []; document.getElementById('ed-boxes').value = ''; edAddRow(false);
+    msg.innerHTML = `<div style="border:1px solid var(--green);border-radius:var(--radius);padding:10px 12px;color:var(--green);"><strong>✅ 登録しました</strong>　${esc2(cust)}　${esc2(ngMd(date))} 出荷・${items.length}袋 ${kg.toFixed(1)}kg${total != null ? '・' + Number(total).toLocaleString() + '円（税込）' : ''}<br><span style="font-size:12.5px;">出荷番号 ${esc2(res.orderCode)} を納品書の控えに書いて、ファイルに入れてください</span></div>`;
+  } catch (e) {
+    playFeedbackSound(false); edRender();
+    msg.innerHTML = `<div role="alert" style="border:2px solid var(--red);border-radius:var(--radius);padding:10px 12px;color:var(--red);font-weight:700;">✕ ${esc2(sbSafeMsg(e))}</div>`;
+    toast('登録が終わっていません。画面の赤い字を見てください', 'error');
+  } finally { edBusy = false; btn.disabled = edLocked; }
+}
+
+/* ── 出荷の前に、放射能検査の結果を確かめる（館山市・南房総市は全頭検査） ──
+   検出あり → 出せない。結果がまだ → 加工施設あて・枝肉以外は、本当に出すか確かめる。返り値 false なら出荷を進めない */
+async function shipRadGuard(labels, custName, carcassOnly) {
+  const ids = [...new Set((labels || []).filter(l => /^TGC-\d+-/.test(l || '')))];
+  if (!ids.length) return true;
+  let rows;
+  try { rows = await sb('GET', 'individuals', null, `?label_id=in.(${ids.map(l => encodeURIComponent('"' + l + '"')).join(',')})&deleted_at=is.null&select=label_id,species,radiation_result`); }
+  catch (e) { return confirm('放射能検査の結果を確かめられませんでした（通信）。\n\n検査が済んでいると分かっている場合だけ OK を押してください。'); }
+  const short = r => r.label_id.replace(/^TGC-\d+-/, '');
+  const hit = rows.filter(r => r.radiation_result && !radIsBelow(r));
+  if (hit.length) {
+    alert(`⛔ 出荷できません\n\n${hit.map(r => `${short(r)}（${r.radiation_result}）`).join('・')} は、放射能検査で検出されています。\n箱から出して分けて置き、責任者に電話してください。`);
+    return false;
+  }
+  const wait = rows.filter(r => r.species === 'イノシシ' && !r.radiation_result);
+  if (!wait.length || carcassOnly || /加工施設/.test(custName || '')) return true;
+  return confirm(`⚠ 放射能検査の結果がまだ入っていません\n\n${wait.map(short).join('・')}\n\n飲食店・一般のお客さんには、結果が出るまで出荷しません（加工施設あての枝肉は出せます）。\n\nそれでも出荷を続けますか？`);
+}
+
+/* ── 資材の数え直し（一覧にまとめて数を入れる。発注点は責任者だけ） ── */
+let supplyCounting = false;
+function supplyCountStart() { supplyCounting = true; supplyCountRender(); }
+function supplyCountCancel() { supplyCounting = false; loadSupplies(); }
+function supplyCountRender() {
+  const adm = isAdminRole();
+  document.getElementById('supplies-body').innerHTML = suppliesData.map(s => `<tr data-sup="${esc2(s.id)}"><td style="font-weight:600;">${esc2(s.name)}</td><td>${esc2(s.category || '-')}</td>
+    <td><input class="form-input sup-q" type="number" min="0" step="any" inputmode="decimal" aria-label="${esc2(s.name)} の在庫数" value="${s.stock_qty != null ? s.stock_qty : ''}" style="width:100px;text-align:right;"></td>
+    <td>${esc2(s.unit || '-')}</td><td>${adm ? `<input class="form-input sup-m" type="number" min="0" step="any" inputmode="decimal" aria-label="${esc2(s.name)} の発注点" value="${s.min_qty != null ? s.min_qty : ''}" style="width:90px;text-align:right;">` : (s.min_qty != null ? s.min_qty : '-')}</td><td>${esc2(s.supplier || '-')}</td><td></td></tr>`).join('');
+  document.getElementById('supply-count-bar').style.display = 'flex';
+  document.getElementById('supply-count-btn').style.display = 'none';
+}
+async function supplyCountSave() {
+  const num = el => el && el.value.trim() !== '' ? Number(el.value) : null, bad = [], ng = []; let ok = 0;
+  const jobs = [...document.querySelectorAll('#supplies-body tr[data-sup]')].map(tr => {
+    const s = suppliesData.find(x => String(x.id) === tr.dataset.sup), q = num(tr.querySelector('.sup-q')), mEl = tr.querySelector('.sup-m'), m = mEl ? num(mEl) : s.min_qty;
+    if ((q != null && !(q >= 0)) || (m != null && !(m >= 0))) bad.push(s.name);
+    const body = {}; if (q != null && q !== (s.stock_qty == null ? null : Number(s.stock_qty))) body.stock_qty = q;
+    if (mEl && m !== (s.min_qty == null ? null : Number(s.min_qty))) body.min_qty = m;
+    return { s, body };
+  }).filter(j => Object.keys(j.body).length);
+  if (bad.length) { toast('数字を確かめてください: ' + bad.join('・'), 'error'); return; }
+  if (!jobs.length) { toast('変わった数がありません', 'info'); supplyCountCancel(); return; }
+  const btn = document.getElementById('supply-count-save'); btn.disabled = true;
+  for (const j of jobs) {
+    try { const r = await sb('PATCH', 'supplies', Object.assign(j.body, { updated_at: new Date().toISOString() }), '?id=eq.' + j.s.id); if (!r || !r.length) throw new Error('0件'); Object.assign(j.s, j.body); ok++; }
+    catch (e) { ng.push(j.s.name); }
+  }
+  btn.disabled = false;
+  if (ng.length) { warnSticky(`⚠ ${ng.join('・')} の数を保存できませんでした。もう一度「まとめて保存」を押してください`); return; }
+  supplyCounting = false; toast(`${ok}品目の数を保存しました`); loadSupplies(); refreshNavBadges();
+}
+
 /* ───────── 資材在庫 ───────── */
 let suppliesData = [];
 let supplyEditId = null;
@@ -12976,6 +13668,9 @@ function supplyIsLow(s) { return s.min_qty != null && s.stock_qty != null && Num
 
 async function loadSupplies() {
   const body = document.getElementById('supplies-body');
+  supplyCounting = false;
+  document.getElementById('supply-count-bar').style.display = 'none';
+  document.getElementById('supply-count-btn').style.display = '';
   body.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--text3);">読み込み中...</td></tr>';
   try {
     suppliesData = await sb('GET', 'supplies', null, '?select=*&deleted_at=is.null&order=category.asc.nullslast,name.asc');
@@ -14104,7 +14799,7 @@ async function loadYield() {
   st.textContent = '最新のデータで計算しています…'; st.style.color = 'var(--text3)'; st.removeAttribute('role'); st.setAttribute('role', 'status');
   try {
     const [inds, packs] = await Promise.all([
-      sb('GET', 'individuals', null, '?select=label_id,species,weight_total&weight_total=gt.0&limit=200000'),
+      sb('GET', 'individuals', null, '?select=label_id,species,weight_total&weight_total=gt.0&deleted_at=is.null&limit=200000'),
       sb('GET', 'inventory', null, '?select=individual_id,part_name,weight_kg,ident_code,status,deleted_at&tier=eq.2&deleted_at=is.null&individual_id=not.is.null&limit=200000'),
     ]);
     const r = yieldCompute(inds, packs, yieldSpecies);
@@ -15019,7 +15714,7 @@ const DOC_DEFS = [
       const [d1, d2] = docMonthRange(m);
       const logs = await sb('GET', 'cleaning_logs', null, `?room=eq.冷蔵・冷凍庫&cleaned_at=gte.${jstTs(d1, '00:00:00')}&cleaned_at=lte.${jstTs(d2, '23:59:59')}&select=*&order=cleaned_at.asc`);
       return { columns: ['日付', '時刻', '記録温度', '確認者', '特記事項'],
-        rows: logs.map(l => { const t = jstParts(l.cleaned_at); return [t.ymd.slice(5), t.hm, l.temperature || '未記録', l.staff_name, l.note || '']; }),
+        rows: logs.map(l => { const t = jstParts(l.cleaned_at); return [t.ymd.slice(5), t.hm, haccpTempPadded(l) && l.temperature ? `未記録（${l.temperature} は後日の追記・測定値ではない）` : l.temperature || '未記録', l.staff_name, l.note || '']; }),
         note: '清掃記録（冷蔵・冷凍庫）の温度入力から自動転記。基準: 冷蔵10℃以下 / 冷凍-15℃以下。' };
     } },
   { key: 'cleaning_record', cat: 'HACCP・衛生管理', title: '清掃・消毒記録表', gen: async (m) => {
@@ -15381,6 +16076,8 @@ function haccpTempJudge(t) {
   const bad = (r && Number(r[1]) > 10) || (f && Number(f[1]) > -15);
   return bad ? '要確認' : (r || f ? '適' : '');
 }
+/* 後から通常の値を補った温度（note に「追記」）は測った値ではない。帳票では値と一緒にそのことを出し、記録の日数に数えない（2026-12-24） */
+function haccpTempPadded(l) { return /追記/.test((l && l.note) || ''); }
 async function haccpMonthlyGen(m) {
   const [d1, d2] = docMonthRange(m);
   const [logs, atts, inds] = await Promise.all([
@@ -15398,7 +16095,7 @@ async function haccpMonthlyGen(m) {
   const anomOf = v => v && v !== 'なし';
   const rooms = ['解体室', '精肉室', '前室・更衣室', 'トイレ', '施設外周'];
   const rows = [];
-  let workDays = 0, tempDays = 0, tempBad = 0, healthMiss = 0, healthBad = 0;
+  let workDays = 0, tempDays = 0, tempPad = 0, tempBad = 0, healthMiss = 0, healthBad = 0;
   for (let d = d1; d <= last; d = new Date(Date.parse(d + 'T00:00:00Z') + 86400000).toISOString().slice(0, 10)) {
     const g = byDay[d];
     const wd = '日月火水木金土'[new Date(d + 'T00:00:00Z').getUTCDay()];
@@ -15410,8 +16107,10 @@ async function haccpMonthlyGen(m) {
     const intake = ni ? `${ni}頭／異常${na ? `あり${na}頭` : 'なし'}` : '受入なし';
     if (na) notes.push('異常個体は異常個体・廃棄記録を参照');
     const temps = (g.logs['冷蔵・冷凍庫'] || []).filter(l => l.temperature);
-    const t = temps[temps.length - 1];
+    const measured = temps.filter(l => !haccpTempPadded(l));
+    const t = measured[measured.length - 1];
     let tempCell = '未記録', judge = '';
+    if (!t && temps.length) { tempPad++; tempCell = `未記録（${temps[temps.length - 1].temperature} は後日の追記・測定値ではない）`; }
     if (t) { tempDays++; tempCell = `${t.temperature}（${jstParts(t.cleaned_at).hm}）`; judge = haccpTempJudge(t.temperature); if (judge === '要確認') tempBad++; }
     const roomCells = rooms.map(r => (g.logs[r] && g.logs[r].length) ? '○' : '未');
     const knife = ['解体室', '精肉室'].some(r => (g.logs[r] || []).some(l => /ナイフ/.test(l.items || ''))) ? '○' : '未';
@@ -15425,7 +16124,7 @@ async function haccpMonthlyGen(m) {
     columns: ['日付', '受入個体の確認', '庫内温度（冷蔵/冷凍）', '温度判定', ...rooms, 'ナイフ等83℃消毒', '従事者の健康', '記録者', '特記事項'],
     rows,
     note: `衛生管理計画書に基づく日々の実施記録（清掃記録・庫内温度・捕獲票・出退勤の体調チェックから自動転記）。基準: 冷蔵10℃以下 / 冷凍-15℃以下、ナイフ等は83℃以上の温湯で1頭ごとに消毒。` +
-      `対象月の作業日 ${workDays}日：温度記録 ${tempDays}日${tempBad ? `（要確認 ${tempBad}日）` : ''}、体調未記録 ${healthMiss}人日${healthBad ? `、体調異常 ${healthBad}件` : ''}。「未記録」「未」は記録が無いことを示す（後から補記しない）。`,
+      `対象月の作業日 ${workDays}日：温度記録 ${tempDays}日${tempBad ? `（要確認 ${tempBad}日）` : ''}${tempPad ? `、後日の追記 ${tempPad}日（測定値ではないため記録に数えない）` : ''}、体調未記録 ${healthMiss}人日${healthBad ? `、体調異常 ${healthBad}件` : ''}。「未記録」「未」は、その日に記録が無いことを示す。`,
   };
 }
 
@@ -15593,6 +16292,9 @@ const HACCP_FACILITY_FIELDS = [
   ['license_date', '許可年月日', ''],
   ['hygiene_manager', '食品衛生責任者', ''],
   ['gibier_manager', '野生鳥獣肉処理衛生管理者', ''],
+  /* 賠償保険（2026-11-04 追加）: 加入者証の内容。回収（別表17 九・十）が起きたときに表紙から辿れるように */
+  ['insurance', '賠償保険（PL・リコール）', '', '（未設定・保険の加入者証を見て入力）'],
+  ['insurance_period', '賠償保険の期間・掛金', '', '（未設定・加入者証の共済期間と掛金）'],
   ['water', '使用水', '水道水（館山市）'],
   ['hokenjo', '管轄保健所', '安房保健所（館山市北条1093-1／0470-22-4511）'],
   ['kachiku', '家畜保健衛生所', '南部家畜保健衛生所（鴨川市八色52／04-7092-2304）'],
@@ -15637,15 +16339,16 @@ async function haccpInit() {
   if (!box) return;
   await haccpLoadFacility();
   if (!box.children.length) {
-    box.innerHTML = HACCP_FACILITY_FIELDS.map(([k, label, def]) => `<div class="form-group" style="margin:0;"><label>${label}</label><input class="form-input" id="hf-${k}" placeholder="${esc2(def || '（未設定・保健所の許可証を見て入力）')}"></div>`).join('');
+    box.innerHTML = HACCP_FACILITY_FIELDS.map(([k, label, def, hint]) => `<div class="form-group" style="margin:0;"><label>${label}</label><input class="form-input" id="hf-${k}" placeholder="${esc2(def || hint || '（未設定・保健所の許可証を見て入力）')}"></div>`).join('');
   }
   HACCP_FACILITY_FIELDS.forEach(([k]) => { const el = document.getElementById('hf-' + k); if (el) el.value = haccpFacilityValue(k); });
   haccpRenderMap();
 }
 async function haccpSaveFacility() {
   if (!requireAdmin('施設情報の保存')) return;
-  const val = {};
-  HACCP_FACILITY_FIELDS.forEach(([k]) => { val[k] = (document.getElementById('hf-' + k).value || '').trim(); });
+  /* 画面に欄の無い項目（古い版の画面で開いた場合など）も消さずに残す */
+  const val = Object.assign({}, haccpFacility || {});
+  HACCP_FACILITY_FIELDS.forEach(([k]) => { const el = document.getElementById('hf-' + k); if (el) val[k] = (el.value || '').trim(); });
   try {
     const rows = await sb('GET', 'app_settings', null, '?key=eq.haccp_facility&select=key');
     if (rows.length) await sb('PATCH', 'app_settings', { value: val, updated_at: new Date().toISOString() }, '?key=eq.haccp_facility');
@@ -16103,13 +16806,15 @@ async function cityReportData(month) {
   const endEx = new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10);
   const [att, inds, cleans] = await Promise.all([
     sb('GET', 'attendance', null, `?work_date=gte.${start}&work_date=lt.${endEx}&select=work_date,staff_id,staff_name,clock_in,clock_out`),
-    sb('GET', 'individuals', null, `?capture_date=gte.${start}&capture_date=lt.${endEx}&species=eq.イノシシ&select=capture_date,intake_status,label_id`),
+    sb('GET', 'individuals', null, `?capture_date=gte.${start}&capture_date=lt.${endEx}&species=eq.イノシシ&deleted_at=is.null&select=capture_date,intake_status,label_id,serial_number`),
     sb('GET', 'cleaning_logs', null, `?cleaned_at=gte.${jstTs(start, '00:00:00')}&cleaned_at=lt.${jstTs(endEx, '00:00:00')}&select=room,staff_name,cleaned_at&limit=2000`)
   ]);
   const attByDay = {}, indByDay = {}, cleanByDay = {};
   att.forEach(a => { if (!a.clock_in) return; (attByDay[a.work_date] = attByDay[a.work_date] || new Set()).add(a.staff_id); });
-  // 市役所報告書の受入頭数はイノシシのみ。搬入待ち・テストデータは除外
-  inds.forEach(i => { if (i.intake_status === '搬入待ち' || /^仮-|TEST/.test(i.label_id || '')) return; indByDay[i.capture_date] = (indByDay[i.capture_date] || 0) + 1; });
+  // 市役所報告書の受入頭数はイノシシのみ。削除した登録（番号の付け直し・二重登録）・搬入待ち・テストデータは除外
+  // 2026-12-24: 削除済みを数えていて、10月分は3日で1頭ずつ多く出ていた（市から指摘）
+  const serials = [];
+  inds.forEach(i => { if (i.intake_status === '搬入待ち' || /^仮-|TEST/.test(i.label_id || '')) return; indByDay[i.capture_date] = (indByDay[i.capture_date] || 0) + 1; serials.push(i.serial_number); });
   // 清掃記録の担当は勤怠から決める（2026-09-18 沖）。清掃アプリの記録は、勤怠が無い日の補いにだけ使う
   cleans.forEach(c => { const d = jstParts(c.cleaned_at).ymd; (cleanByDay[d] = cleanByDay[d] || {})[c.room] = cityInitial(c.staff_name); });
   const attRows = {};
@@ -16118,14 +16823,29 @@ async function cityReportData(month) {
     const kaitai = cityCleanerFor('解体室', attRows[d]), seiniku = cityCleanerFor('精肉室', attRows[d]);
     cleanByDay[d] = { '解体室': cityInitial(kaitai), '精肉室': cityInitial(seiniku), '施設外周': cityInitial(kaitai) };
   });
-  return { y, m, days, month, attByDay, indByDay, cleanByDay };
+  return { y, m, days, month, attByDay, indByDay, cleanByDay, serials };
+}
+/* 受入計を、通し番号の数でも確かめる（番号は詰めて使うので、その月の最初〜最後の番号の数＝頭数になる）。合わなければ文で返す */
+function cityHeadsCheck(d) {
+  const total = Object.values(d.indByDay).reduce((a, b) => a + b, 0), s = (d.serials || []).filter(x => x != null).map(Number);
+  if (!total) return '';
+  const a = Math.min(...s), b = Math.max(...s), n = s.length ? b - a + 1 : 0;
+  if (s.length === total && new Set(s).size === total && n === total) return '';
+  return `受入計 ${total}頭が、通し番号の数と合いません（${s.length ? `${a}〜${b}番＝${n}頭` : '番号なし'}${total > s.length ? `・番号の無い個体 ${total - s.length}頭` : ''}）。二重登録や番号の抜けが無いか、台帳と見比べてください`;
+}
+/* 休みの日曜か: 日曜で、受入も特筆事項も無い日。業務日誌・点検・清掃を空欄にする（これまで提出前に手で消していた分）。
+   手で消していたとき、受入のあった日曜（10/18・3頭）まで消して提出していた。受入のある日曜は、ふつうの日と同じに出す。
+   日曜も解体を受ける 2027-01-04 からは、日曜を休みとして扱わない */
+const CITY_SUNDAY_OPEN_FROM = '2027-01-04';
+function cityDayOff(ds, d, notes) {
+  return new Date(ds + 'T00:00:00Z').getUTCDay() === 0 && ds < CITY_SUNDAY_OPEN_FROM && !d.indByDay[ds] && !(notes || []).length;
 }
 /* 清掃の担当（2026-09-18 沖）: 部屋ごとの担当のうち、その日いちばん遅くまでいた人（退勤時刻の遅い順）。
    沖（代表）と田口（社員・精肉担当）は基本的に清掃しない。担当が誰も出ていない日は 沖。
    姓で照合する（勤怠の staff_name は「大和田薫」のようにフルネーム） */
 const CITY_CLEAN_ROLES = {
-  '解体室': ['大和田', '相川', '大橋', '名取', '今泉'],
-  '精肉室': ['白石', '吉田', '渡邊', '黒川'],
+  '解体室': ['大和田', '相川', '今泉', '川島', '竹内'],   // 2026-12-16 大橋・名取は退職、川島・竹内を追加
+  '精肉室': ['白石', '吉田', '渡邊', '黒川', '石田'],   // 2026-12-16 石田を追加
 };
 const CITY_CLEAN_FALLBACK = '沖';
 function cityCleanerFor(room, rows) {
@@ -16240,6 +16960,137 @@ async function cityInputsSave(kind) {
   } catch (e) { msg.textContent = '保存に失敗: ' + e.message; toast('保存に失敗しました: ' + sbSafeMsg(e), 'error'); }
 }
 /* 打合せ記録簿の転記内容を組み立てる（Excel生成とテストで共用） */
+/* 業務日誌「特筆事項」（2026-12-16 沖「ジビエセンターに関わることを書きたい。毎日報告すればいい」）
+   1日の行に、アプリの記録から自動で書ける事柄と、退勤時・業務アプリで書いた特記事項（daily_report_notes）を並べる。
+   自動: 市役所定例ミーティング／放射性物質検査の結果判明／産廃の搬出／施設チェックの「要改善」 */
+/* 対象月の特筆事項を日ごとに表示（自動の分は灰色、書いた分は取消ボタン付き） */
+async function cityNotesLoad() {
+  const month = cityReportMonthVal();
+  const box = document.getElementById('city-notes-list'), st = document.getElementById('city-notes-state');
+  const dEl = document.getElementById('cn-date');
+  if (dEl && !String(dEl.value).startsWith(month)) dEl.value = month === ymdLocal(new Date()).slice(0, 7) ? ymdLocal(new Date()) : `${month}-01`;
+  box.innerHTML = '<div class="loading"><span class="spin"></span>読み込み中...</div>';
+  const [y, m] = month.split('-').map(Number);
+  const start = `${month}-01`, endEx = new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10);
+  let mine = [];
+  try {
+    mine = await sb('GET', 'daily_report_notes', null, `?note_date=gte.${start}&note_date=lt.${endEx}&deleted_at=is.null&select=id,note_date,note,author,source,created_at&order=note_date.asc,created_at.asc&limit=1000`);
+  } catch (e) {
+    box.innerHTML = `<div style="color:var(--red);font-size:13px;">特記事項を読み込めませんでした（${esc2(sbSafeMsg(e))}）。表の準備（マイグレーション）が済んでいない可能性があります。</div>`;
+    st.textContent = ''; return;
+  }
+  const [x, inputs] = await Promise.all([cityNotesData(month), cityInputsFetch(month).catch(() => ({}))]);
+  x.notes = {};   // 書いた分は下で取消ボタン付きで出す
+  const days = new Date(y, m, 0).getDate();
+  let rows = '', auto = 0;
+  for (let day = 1; day <= days; day++) {
+    const ds = `${month}-${String(day).padStart(2, '0')}`;
+    const a = cityDayNotes(ds, null, inputs, x);
+    const own = mine.filter(n => n.note_date === ds);
+    if (!a.length && !own.length) continue;
+    auto += a.length;
+    rows += `<tr><td style="white-space:nowrap;">${m}/${day}（${'日月火水木金土'[new Date(y, m - 1, day).getDay()]}）</td><td>`
+      + a.map(t => `<div style="color:var(--text2);">🤖 ${esc2(t)}</div>`).join('')
+      + own.map(n => `<div>✍ ${esc2(n.note)} <span style="font-size:11px;color:var(--text2);">（${esc2(n.author || '')}${n.source === '退勤' ? '・退勤時' : ''}）</span> <button class="btn btn-sm" onclick="cityNoteDel('${n.id}')">取消</button></div>`).join('')
+      + '</td></tr>';
+  }
+  st.textContent = `書いた分 ${mine.length}件・自動 ${auto}件` + (x.errors.length ? `（${x.errors.join('、')}を読み込めませんでした）` : '');
+  box.innerHTML = rows ? `<table><thead><tr><th>日</th><th>特筆事項（🤖 自動 ／ ✍ 書いた分）</th></tr></thead><tbody>${rows}</tbody></table>` : '<div style="font-size:13px;color:var(--text2);">この月の特筆事項はまだありません。</div>';
+}
+async function cityNoteAdd() {
+  const date = document.getElementById('cn-date').value, el = document.getElementById('cn-text'), note = el.value.trim();
+  if (!date || !note) { toast('日付と特記事項を入れてください', 'error'); return; }
+  try {
+    await sb('POST', 'daily_report_notes', { note_date: date, note, author: null, source: '業務アプリ' });
+    el.value = ''; toast('特記事項を追加しました'); cityNotesLoad();
+  } catch (e) { toast('特記事項を保存できませんでした: ' + sbSafeMsg(e), 'error'); }
+}
+async function cityNoteDel(id) {
+  if (!confirm('この特記事項を取り消しますか？（報告書に載らなくなります）')) return;
+  try { await sb('PATCH', 'daily_report_notes', { deleted_at: new Date().toISOString() }, `?id=eq.${id}`); toast('取り消しました'); cityNotesLoad(); }
+  catch (e) { toast('取り消せませんでした: ' + sbSafeMsg(e), 'error'); }
+}
+async function cityNotesData(month) {
+  const [y, m] = month.split('-').map(Number);
+  const start = `${month}-01`, endEx = new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10);
+  const out = { notes: {}, rad: {}, waste: {}, ng: {}, errors: [] };
+  const get = async (label, fn) => { try { return await fn(); } catch (e) { out.errors.push(label); return []; } };
+  const [notes, rad, waste, ng] = await Promise.all([
+    get('特記事項（退勤時の入力）', () => sb('GET', 'daily_report_notes', null, `?note_date=gte.${start}&note_date=lt.${endEx}&deleted_at=is.null&select=note_date,note,author,created_at&order=created_at.asc&limit=1000`)),
+    get('放射性物質検査', () => sb('GET', 'individuals', null, `?radiation_result_date=gte.${start}&radiation_result_date=lt.${endEx}&species=eq.イノシシ&deleted_at=is.null&select=radiation_result_date,radiation_result&limit=2000`)),
+    get('産廃の搬出', () => sb('GET', 'waste_weighings', null, `?weighed_on=gte.${start}&weighed_on=lt.${endEx}&deleted_at=is.null&select=weighed_on,net_kg&limit=500`)),
+    get('施設チェック', () => sb('GET', 'facility_check_logs', null, `?check_date=gte.${start}&check_date=lt.${endEx}&result=eq.要改善&select=check_date,room,item,note&limit=500`)),
+  ]);
+  notes.forEach(n => { (out.notes[n.note_date] = out.notes[n.note_date] || []).push(String(n.note || '').trim()); });
+  rad.forEach(r => { const o = out.rad[r.radiation_result_date] = out.rad[r.radiation_result_date] || { n: 0, other: 0 }; o.n++; if (!/検出下限値以下|不検出|ND/i.test(r.radiation_result || '')) o.other++; });
+  waste.forEach(w => { out.waste[w.weighed_on] = (out.waste[w.weighed_on] || 0) + (Number(w.net_kg) || 0); });
+  ng.forEach(f => { (out.ng[f.check_date] = out.ng[f.check_date] || []).push(f.item + (f.note ? `（${f.note}）` : '')); });
+  return out;
+}
+function cityDayNotes(ds, d, inputs, x) {
+  const lines = [];
+  const mt = inputs && inputs.meeting && inputs.meeting.data;
+  if (mt && mt.date === ds) lines.push(`市役所定例ミーティング${mt.no ? `（第${mt.no}回）` : ''}${mt.time ? ' ' + mt.time : ''}`);
+  const rad = x.rad[ds];
+  if (rad) lines.push(`放射性物質検査 結果判明 ${rad.n}頭` + (rad.other ? `（うち${rad.other}頭は要確認）` : '（全頭 検出下限値以下）'));
+  if (x.waste[ds]) lines.push(`産廃搬出 ${Math.round(x.waste[ds]).toLocaleString()}kg`);
+  if (x.ng[ds]) lines.push('施設チェック要改善: ' + x.ng[ds].join('、'));
+  (x.notes[ds] || []).filter(Boolean).forEach(n => lines.push(n));
+  return lines;
+}
+function cityRowHeight(sheetXml, r, ht) {
+  return sheetXml.replace(new RegExp('<row r="' + r + '"[^>]*>'), tag => {
+    const selfClose = /\/>$/.test(tag);
+    return tag.replace(/\s(ht|customHeight)="[^"]*"/g, '').replace(/\s*\/?>$/, ' ht="' + ht + '" customHeight="1"' + (selfClose ? '/>' : '>'));
+  });
+}
+/* 議事録を枠の幅で折り返し、ページに分ける（全角=2・半角=1で数える。「・」で始まる行の続きは1字下げ） */
+function cityMeetingPages(text, wrapZen, perPage) {
+  const wd = ch => /[\u0000-\u00ff\uff61-\uff9f]/.test(ch) ? 1 : 2;
+  const lines = [];
+  String(text || '').split('\n').forEach(line => {
+    if (line === '') { lines.push(''); return; }
+    const indent = line.startsWith('・') ? '　' : '';
+    let cur = '', n = 0;
+    for (const ch of line) {
+      if (n + wd(ch) > wrapZen * 2) { lines.push(cur); cur = indent; n = indent ? 2 : 0; }
+      cur += ch; n += wd(ch);
+    }
+    lines.push(cur);
+  });
+  const pages = [];
+  for (let i = 0; i < lines.length; i += perPage) pages.push(lines.slice(i, i + perPage));
+  return pages.length ? pages : [['']];
+}
+/* 打合せ記録簿の1〜31行目（1ページ分）を n ページ分に複製する（行・セル番地・結合セルを31行ずつずらし、改ページを入れる） */
+function cityMeetingClonePages(sheetXml, n) {
+  const rowRe = /<row r="(\d+)"[^>]*?(?:\/>|>[\s\S]*?<\/row>)/g;
+  const rows = [];
+  sheetXml = sheetXml.replace(rowRe, (all, r) => { if (Number(r) <= 31) { rows.push({ r: Number(r), xml: all }); return all; } return ''; });
+  if (n <= 1) return sheetXml;
+  let extra = '';
+  for (let k = 1; k < n; k++) {
+    const off = 31 * k;
+    rows.forEach(({ r, xml }) => {
+      extra += xml.replace(/<row r="\d+"/, `<row r="${r + off}"`).replace(/(<c r="[A-Z]+)(\d+)"/g, (m0, a, rr) => `${a}${Number(rr) + off}"`);
+    });
+  }
+  sheetXml = sheetXml.replace('</sheetData>', extra + '</sheetData>');
+  const merges = (sheetXml.match(/<mergeCell ref="[^"]+"\s*\/>/g) || []);
+  const shift = (ref, off) => ref.replace(/([A-Z]+)(\d+)/g, (m0, c, rr) => c + (Number(rr) + off));
+  let add = '';
+  for (let k = 1; k < n; k++) merges.forEach(mc => { const ref = mc.match(/ref="([^"]+)"/)[1]; if (Number(ref.match(/\d+/)[0]) >= 2) add += `<mergeCell ref="${shift(ref, 31 * k)}"/>`; });
+  sheetXml = sheetXml.replace(/<mergeCells count="(\d+)">([\s\S]*?)<\/mergeCells>/, (m0, c, body) => {
+    const total = Number(c) + (add.match(/<mergeCell /g) || []).length;
+    return `<mergeCells count="${total}">${body}${add}</mergeCells>`;
+  });
+  const brks = Array.from({ length: n - 1 }, (_, k) => `<brk id="${31 * (k + 1)}" max="16383" man="1"/>`).join('');
+  const rb = `<rowBreaks count="${n - 1}" manualBreakCount="${n - 1}">${brks}</rowBreaks>`;
+  sheetXml = /<headerFooter[\s\S]*?(?:\/>|<\/headerFooter>)/.test(sheetXml)
+    ? sheetXml.replace(/(<headerFooter[\s\S]*?(?:\/>|<\/headerFooter>))/, '$1' + rb)
+    : sheetXml.replace(/(<pageSetup[^>]*\/>)/, '$1' + rb);
+  return sheetXml.replace(/<dimension ref="[^"]*"\/>/, `<dimension ref="A1:L${31 * n}"/>`);
+}
 function cityMeetingCells(m) {
   if (!m) return null;
   // 日付は文字列の年月日をそのまま使う（端末のタイムゾーンで前日にずれないように）
@@ -16302,8 +17153,9 @@ async function cityReportExcel() {
   const month = cityReportMonthVal();
   toast('業務報告書を生成中...', 'info');
   try {
-    const [tplRes, d, inputs, plRow, fchecks] = await Promise.all([fetch('tgc-report-template.xlsx?v=' + Date.now()), cityReportData(month), cityInputsFetch(month), cityPlForReport(month),
-      sb('GET', 'facility_check_logs', null, `?check_date=gte.${month}-01&check_date=lt.${new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 1)).toISOString().slice(0, 10)}&value=not.is.null&select=check_date,item,value,result&limit=2000`).catch(() => [])]);
+    const [tplRes, d, inputs, plRow, fchecks, notesExtra] = await Promise.all([fetch('tgc-report-template.xlsx?v=' + Date.now()), cityReportData(month), cityInputsFetch(month), cityPlForReport(month),
+      sb('GET', 'facility_check_logs', null, `?check_date=gte.${month}-01&check_date=lt.${new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 1)).toISOString().slice(0, 10)}&value=not.is.null&select=check_date,item,value,result&limit=2000`).catch(() => []),
+      cityNotesData(month)]);
     if (!tplRes.ok) throw new Error('テンプレートを取得できませんでした（デプロイ直後は1分ほど待って再試行）');
     const files = await cityUnzip(await tplRes.arrayBuffer());
     const dec = new TextDecoder(), enc = new TextEncoder();
@@ -16345,15 +17197,22 @@ async function cityReportExcel() {
     patch('目次', 'C15', { str: `収支（${plEra}分）` });
     // 1業務日誌
     patch('1業務日誌', 'E1', { str: era });
+    const off = new Set();   // 休みの日曜（空欄にする日）
+    for (let day = 1; day <= d.days; day++) { const ds = `${month}-${String(day).padStart(2, '0')}`; if (cityDayOff(ds, d, cityDayNotes(ds, d, inputs, notesExtra))) off.add(day); }
     const serial = (y, m, day) => Math.round((Date.UTC(y, m - 1, day) - Date.UTC(1899, 11, 30)) / 864e5);
     for (let r = 3; r <= 33; r++) {
       const day = r - 2;
       if (day <= d.days) {
         const ds = `${month}-${String(day).padStart(2, '0')}`;
         patch('1業務日誌', 'A' + r, { num: serial(d.y, d.m, day) });
-        patch('1業務日誌', 'C' + r, { num: (d.attByDay[ds] || new Set()).size });
-        patch('1業務日誌', 'D' + r, { num: d.indByDay[ds] || 0 });
-        patch('1業務日誌', 'E' + r, { str: ' ' });
+        patch('1業務日誌', 'C' + r, off.has(day) ? { blank: true } : { num: (d.attByDay[ds] || new Set()).size });
+        patch('1業務日誌', 'D' + r, off.has(day) ? { blank: true } : { num: d.indByDay[ds] || 0 });
+        const notes = cityDayNotes(ds, d, inputs, notesExtra);
+        patch('1業務日誌', 'E' + r, { str: notes.length ? notes.join('／') : ' ' });
+        if (notes.length) {
+          const len = notes.join('／').length, rows = Math.ceil(len / 30);
+          if (rows > 1) xml['1業務日誌'] = cityRowHeight(xml['1業務日誌'], r, Math.min(15 * rows, 120));
+        }
       } else {
         ['A', 'B', 'C', 'D', 'E'].forEach(c => patch('1業務日誌', c + r, { blank: true }));
       }
@@ -16367,7 +17226,7 @@ async function cityReportExcel() {
     for (const r of CHECK_ROWS) {
       for (let day = 1; day <= 31; day++) {
         const col = cityColLetter(2 + day);
-        patch('2点検保守等実施記録', col + r, day <= d.days ? { str: '○' } : { blank: true });
+        patch('2点検保守等実施記録', col + r, day <= d.days && !off.has(day) ? { str: '○' } : { blank: true });
       }
     }
     const tempByDay = {};   // 'YYYY-MM-DD' → { 正規化した設備名: 値 }
@@ -16376,7 +17235,7 @@ async function cityReportExcel() {
     for (const eq of CITY_TEMP_ROWS) {
       for (let day = 1; day <= 31; day++) {
         const col = cityColLetter(2 + day);
-        if (day > d.days) { patch('2点検保守等実施記録', col + eq.row, { blank: true }); patch('2点検保守等実施記録', col + (eq.row + 1), { blank: true }); continue; }
+        if (day > d.days || off.has(day)) { patch('2点検保守等実施記録', col + eq.row, { blank: true }); patch('2点検保守等実施記録', col + (eq.row + 1), { blank: true }); continue; }
         const rec = (tempByDay[`${month}-${String(day).padStart(2, '0')}`] || {})[normEq(eq.label)];
         const v = rec ? Number(String(rec.value).replace(/[^\d.-]/g, '')) : eq.def;
         patch('2点検保守等実施記録', col + eq.row, { str: rec && rec.result === '要改善' ? '△' : '○' });
@@ -16393,7 +17252,7 @@ async function cityReportExcel() {
     for (let day = 1; day <= 31; day++) {
       const col = cityColLetter(2 + day);
       const ds = `${month}-${String(day).padStart(2, '0')}`;
-      const cl = day <= d.days ? (d.cleanByDay[ds] || {}) : null;
+      const cl = day <= d.days && !off.has(day) ? (d.cleanByDay[ds] || {}) : null;
       patch('3清掃記録', col + '3', (cl && cl['施設外周']) ? { str: cl['施設外周'] } : { blank: true });
       for (const r in dailyRows) patch('3清掃記録', col + r, (cl && cl[dailyRows[r]]) ? { str: cl[dailyRows[r]] } : { blank: true });
       const isSat = day <= d.days && new Date(d.y, d.m - 1, day).getDay() === 6;
@@ -16408,19 +17267,24 @@ async function cityReportExcel() {
       patch('4打ち合わせ記録簿', 'D7', { str: mc.client });
       patch('4打ち合わせ記録簿', 'D9', { str: mc.contractor });
       patch('4打ち合わせ記録簿', 'J9', { str: mc.method });
-      patch('4打ち合わせ記録簿', 'B11', { str: mc.items });
-      // 協議事項は B11:K31（21行）の結合セル。行数が多いときは行の高さを広げて切れないようにする
-      // （幅 ≒ 全角44字/行、1行 ≒ 15pt。既定は 21行×23pt）
-      const lines = mc.items.split('\n').reduce((s, l) => s + Math.max(1, Math.ceil(l.length / 44)), 0);
-      const rowHt = Math.max(23, Math.ceil(lines * 15 / 21));
-      if (rowHt > 23) {
-        for (let r = 11; r <= 31; r++) {
-          xml['4打ち合わせ記録簿'] = xml['4打ち合わせ記録簿'].replace(new RegExp('<row r="' + r + '"[^>]*>'), tag => {
-            const selfClose = /\/>$/.test(tag);
-            return tag.replace(/\s(ht|customHeight)="[^"]*"/g, '').replace(/\s*\/?>$/, ' ht="' + rowHt + '" customHeight="1"' + (selfClose ? '/>' : '>'));
-          });
+      // 協議事項は B11:K31 の枠（全角 約52字 × 30行）。収まらないときは、1〜31行目を同じ書式で下に複製して
+      // 2頁目以降を作り、議事録の続きを流し込む（2026-12-16 沖「議事録はコピペしてエクセルの形式に合わせて」。
+      // それまでは行の高さを伸ばして1枠に詰めていたため、見出しの無いページが続いていた）
+      const pages = cityMeetingPages(mc.items, 52, 30);
+      xml['4打ち合わせ記録簿'] = cityMeetingClonePages(xml['4打ち合わせ記録簿'], pages.length);
+      pages.forEach((pg, k) => {
+        const off = 31 * k;
+        if (k > 0) {
+          patch('4打ち合わせ記録簿', 'B' + (4 + off), { str: mc.no });
+          patch('4打ち合わせ記録簿', 'J' + (7 + off), { str: mc.date });
+          patch('4打ち合わせ記録簿', 'J' + (8 + off), { str: mc.place });
+          patch('4打ち合わせ記録簿', 'D' + (7 + off), { str: mc.client });
+          patch('4打ち合わせ記録簿', 'D' + (9 + off), { str: mc.contractor });
+          patch('4打ち合わせ記録簿', 'J' + (9 + off), { str: mc.method });
         }
-      }
+        if (pages.length > 1) patch('4打ち合わせ記録簿', 'J' + (4 + off), { str: `${k + 1}／${pages.length}` });
+        patch('4打ち合わせ記録簿', 'B' + (11 + off), { str: pg.join('\n') + (k < pages.length - 1 ? '\n（次頁へ続く）' : '') });
+      });
     }
     // 6収支状況（入力欄の収支＝対象月の1か月前を転記。無ければ見出しだけ）
     const fy = plM >= 4 ? plY : plY - 1;
@@ -16442,7 +17306,9 @@ async function cityReportExcel() {
     a.download = `TGC業務報告書_令和${d.y - 2018}年${d.m}月.xlsx`;
     a.click(); URL.revokeObjectURL(a.href);
     playFeedbackSound(true);
-    toast(`業務報告書（${era}）を生成しました。打合せ記録 ${mc ? '転記済み' : '未入力'}・収支 ${plRow ? plEra + '分を転記' : plEra + '分が未入力（空欄）'}。温度記録・点検の△✕はExcel上で仕上げてください`, plRow ? undefined : 'error');
+    const headsNg = cityHeadsCheck(d); if (headsNg) warnSticky('⚠ ' + headsNg);
+    if (notesExtra.errors.length) warnSticky('⚠ 業務日誌の特筆事項のうち、次を読み込めず空欄にしました: ' + notesExtra.errors.join('、') + '。Excel上で補ってください');
+    toast(`業務報告書（${era}）を生成しました。受入計 ${Object.values(d.indByDay).reduce((a, b) => a + b, 0)}頭${off.size ? `・休みの日曜（${[...off].join('・')}日）は空欄` : ''}。打合せ記録 ${mc ? '転記済み' : '未入力'}・収支 ${plRow ? plEra + '分を転記' : plEra + '分が未入力（空欄）'}。温度記録・点検の△✕はExcel上で仕上げてください`, plRow ? undefined : 'error');
   } catch (e) {
     playFeedbackSound(false);
     toast('生成に失敗しました: ' + e.message, 'error');
@@ -16457,7 +17323,7 @@ async function cityReportFiscal() {
     const start = `${fy}-04-01`, endEx = `${fy + 1}-04-01`;
     const [att, inds] = await Promise.all([
       sb('GET', 'attendance', null, `?work_date=gte.${start}&work_date=lt.${endEx}&select=work_date,staff_id,clock_in&limit=5000`),
-      sb('GET', 'individuals', null, `?capture_date=gte.${start}&capture_date=lt.${endEx}&select=capture_date,species,intake_status,label_id&limit=5000`)
+      sb('GET', 'individuals', null, `?capture_date=gte.${start}&capture_date=lt.${endEx}&deleted_at=is.null&select=capture_date,species,intake_status,label_id&limit=5000`)
     ]);
     const byM = {};
     const key = ds => ds ? ds.slice(0, 7) : null;
@@ -16493,8 +17359,8 @@ function toHankakuLabel(s) {
 function radNormLabel(s) {
   let v = toHankakuLabel(s).toUpperCase();
   if (!v) return '';
-  // T176 / M077 / 176 → TGC-08-Txxx。数字だけならTと解釈しない（曖昧なので）
-  const m = v.match(/^(?:TGC-?0?8-?)?([TM])-?0*(\d{1,3})$/);
+  // T176 / M077 / シ018 → TGC-08-xxx。数字だけなら T か M か決められないので解釈しない
+  const m = v.match(/^(?:TGC-?0?8-?)?([TMシキアハタウ])-?0*(\d{1,3})$/);
   if (m) return 'TGC-08-' + m[1] + m[2].padStart(3, '0');
   return v; // それ以外はそのまま（検索でヒットしなければ知らせる）
 }
@@ -16518,40 +17384,67 @@ async function radPendingAdd(label) {
   if (!norm) return;
   if (radPending.some(p => p.label_id === norm)) { toast('すでにリストにあります: ' + norm.replace('TGC-08-', ''), 'error'); return; }
   try {
-    const rows = await sb('GET', 'individuals', null, `?label_id=eq.${encodeURIComponent(norm)}&select=label_id,species,capture_date,radiation_test_date&limit=1`);
+    const rows = await sb('GET', 'individuals', null, `?label_id=eq.${encodeURIComponent(norm)}&deleted_at=is.null&select=label_id,species,capture_date,radiation_test_date,radiation_result&limit=1`);
     if (!rows.length) { toast('個体が見つかりません: ' + norm.replace('TGC-08-', '') + '（先に受入登録が必要です）', 'error'); return; }
     const r = rows[0];
     radPending.push({ label_id: r.label_id, species: r.species, capture_date: r.capture_date });
+    radPending[radPending.length - 1].prev = r.radiation_test_date ? { date: r.radiation_test_date, result: r.radiation_result || '検出下限値以下' } : null;
     if (r.radiation_test_date) toast('※ ' + norm.replace('TGC-08-', '') + ' は既に ' + r.radiation_test_date + ' の検査日あり（上書きになります）', 'info');
     radRenderPending();
   } catch (e) { toast('検索エラー: ' + sbSafeMsg(e), 'error'); }
 }
+/* 検査表を見ながら「T541 T542、M270」のようにまとめて打てるようにする */
+async function radAddMany(text) {
+  const parts = String(text || '').split(/[\s　,、，・/／]+/).filter(Boolean);
+  for (const x of parts) await radPendingAdd(x);
+}
+const RAD_CITY_TEL = '0470-29-5385';   // 農水産課（検査結果速報の用紙に書いてある連絡先）
 async function radSave() {
   const date = document.getElementById('rad-date').value;
   if (!date) { toast('検査日を入れてください', 'error'); return; }
+  if (date > ymdLocal(new Date())) { toast('検査日が今日より先の日付です。検査表の日付を確かめてください', 'error'); return; }
   if (!radPending.length) return;
+  const short = l => String(l).replace('TGC-08-', '');
+  const detect = radResult === '検出あり';
+  const over = radPending.filter(p => p.prev);
+  const ask = `${date.slice(5).replace('-', '/')} の検査として、${radPending.length}頭を記録します。\n\n`
+    + `個体: ${radPending.map(p => short(p.label_id)).join('・')}\n結果: ${detect ? '⚠ 検出あり' : 'なし（検出下限値以下）'}`
+    + (over.length ? `\n\n⚠ 次の個体はすでに記録があります（上書きになります）:\n${over.map(p => `・${short(p.label_id)} … ${p.prev.date} ${p.prev.result}`).join('\n')}` : '')
+    + '\n\n検査表と見比べて、合っていれば OK を押してください。';
+  if (!confirm(ask)) return;
   const btn = document.getElementById('rad-save-btn');
   btn.disabled = true;
   try {
-    const ids = radPending.map(p => `"${p.label_id}"`).join(',');
-    await sb('PATCH', 'individuals',
-      { radiation_test_date: date, radiation_result_date: date, radiation_result: radResult, updated_at: new Date().toISOString() },
-      `?label_id=in.(${ids})`);
+    const want = radPending.map(p => p.label_id);
+    // 2026-12-22: individuals に無い updated_at を一緒に書こうとして、この保存は毎回失敗していた
+    const saved = await sb('PATCH', 'individuals',
+      { radiation_test_date: date, radiation_result_date: date, radiation_result: radResult },
+      `?label_id=in.(${want.map(l => encodeURIComponent('"' + l + '"')).join(',')})&deleted_at=is.null`);
+    // 返ってきた行で確かめる。0件更新はエラーにならないので、書けたつもりにしない
+    const got = new Set((saved || []).map(r => r.label_id));
+    const miss = want.filter(l => !got.has(l));
+    if (miss.length) throw new Error(`${miss.map(short).join('・')} が保存されていません`);
     playFeedbackSound(true);
-    const n = radPending.length;
-    document.getElementById('rad-save-msg').innerHTML = `<span style="color:var(--green);">✅ ${n}個体を ${date} で記録しました（${esc2(radResult)}）</span>`;
+    const n = want.length;
+    document.getElementById('rad-save-msg').innerHTML = detect
+      ? `<div role="alert" style="border:2px solid var(--red);border-radius:var(--radius);padding:10px 12px;color:var(--red);line-height:1.8;"><strong>⚠ 「検出あり」で${n}頭を記録しました（${esc2(want.map(short).join('・'))}）</strong><br>
+         ① その個体の肉を出荷しない（冷蔵・冷凍庫で分けて「出荷止め」と書く）<br>② 市役所 農水産課 ${RAD_CITY_TEL} と責任者にすぐ電話する</div>`
+      : `<span style="color:var(--green);">✅ ${n}頭を ${date} で記録しました（${esc2(radResult)}）: ${esc2(want.map(short).join('・'))}</span>`;
     radPending = []; radRenderPending();
+    radSetResult('検出下限値以下');   // 「検出あり」のまま次の日の分を記録しないように戻す
     document.getElementById('rad-scan').focus();
     loadRadiation();
   } catch (e) {
     playFeedbackSound(false);
+    document.getElementById('rad-save-msg').innerHTML = `<span role="alert" style="color:var(--red);font-weight:700;">✕ 記録できていません: ${esc2(sbSafeMsg(e))}</span>`;
     toast('記録に失敗しました: ' + sbSafeMsg(e), 'error');
     btn.disabled = false;
   }
 }
 async function loadRadiation() {
   const dEl = document.getElementById('rad-date');
-  if (dEl && !dEl.value) dEl.value = ymdLocal(new Date());
+  // 画面を開きっぱなしで日をまたいだら、自動で入れた日付は今日に直す（手で選んだ日付はそのまま）
+  if (dEl && (!dEl.value || (dEl.dataset.auto && dEl.dataset.auto === dEl.value))) dEl.dataset.auto = dEl.value = ymdLocal(new Date());
   const cm = document.getElementById('rad-copy-month');
   if (cm && !cm.value) cm.value = new Date().toISOString().slice(0, 7);
   radSetResult(radResult);
@@ -16616,7 +17509,7 @@ function radRenderDone() {
 document.addEventListener('DOMContentLoaded', () => {
   const el = document.getElementById('rad-scan');
   if (el) el.addEventListener('keydown', e => {
-    if (e.key === 'Enter') { e.preventDefault(); radPendingAdd(el.value); el.value = ''; }
+    if (e.key === 'Enter') { e.preventDefault(); const v = el.value; el.value = ''; radAddMany(v); }
   });
 });
 async function radCopyForDaicho() {
@@ -16624,7 +17517,7 @@ async function radCopyForDaicho() {
   if (!month) { toast('月を選んでください', 'error'); return; }
   try {
     const rows = await sb('GET', 'individuals', null,
-      `?radiation_test_date=gte.${month}-01&radiation_test_date=lt.${nextMonthStr(month)}&select=label_id,radiation_test_date,radiation_result&order=radiation_test_date.asc,label_id.asc`);
+      `?radiation_test_date=gte.${month}-01&radiation_test_date=lt.${nextMonthStr(month)}&deleted_at=is.null&select=label_id,radiation_test_date,radiation_result&order=radiation_test_date.asc,label_id.asc`);
     if (!rows.length) { toast('その月の検査記録はありません', 'error'); return; }
     const text = rows.map(r => `${r.label_id.replace('TGC-08-', '')}\t${r.radiation_test_date}\t${r.radiation_test_date}\t${r.radiation_result || '検出下限値以下'}`).join('\n');
     const header = '個体番号\t検査日\t結果判明日\t結果\n';
@@ -16939,14 +17832,14 @@ const MANUALS = [
       { h: '個体番号を発番', d: 'TGC-08-… の管理番号が自動で付きます。' },
       { h: '「受入して登録する」→ ラベル印刷', d: '本体管理・放射能検査用・背割り管理の3枚が出ます。個体に貼ります。' },
     ], caution: '受入時刻・処理時刻・放血時刻は市役所提出にも使います。分かる範囲で入れてください。' },
-  { id: 'radiation', icon: '🔬', title: '③ 放射能検査', who: 'スタッフ', when: '検査から戻ったら（ほぼ毎日）', where: '業務トップ →「放射能検査」',
+  { id: 'radiation', icon: '🔬', title: '③ 放射能検査の結果（検査表の写真を送る）', who: 'スタッフ', when: '検査表が届いたら（ほぼ毎日）', where: 'スマホのカメラ',
     steps: [
-      { h: '検査日を確認', d: '検査日＝結果判明日。既定は今日です。' },
-      { h: '検査した個体を選ぶ', d: '「未検査の個体」からタップ、または個体番号（T176 等）を入力してEnter。まとめて選べます。' },
-      { h: '結果を確認', d: '通常は「なし（検出下限値以下）」のまま。検出があった日だけ「検出あり」に切替。' },
-      { h: '「この検査日で記録する」', d: '選んだ個体すべてに検査日が保存されます。' },
-      { h: '月末に台帳へ転記', d: '「台帳転記用にコピー」で、台帳スプレッドシートの個体別シートへ貼り付けます。' },
-    ], caution: '検査日は市役所提出の放射能検査資料になります。' },
+      { h: '検査表を明るい所で平らに置く', d: '「放射性物質検査結果速報」を1枚ずつ。影や折り目が番号にかからないようにします。' },
+      { h: '真上から、紙の全体を撮る', d: '上の日付（検査した日）と、個体番号（T541 など）が全部入るように撮ります。' },
+      { h: '写真を大きくして読む', d: '日付と番号がはっきり読めれば大丈夫。ぼけていたら撮り直します。' },
+      { h: '責任者へ送る', d: 'いつもの方法で送ります。番号を手で打ち直さず、写真のまま送ってください（写し間違いを防ぐため）。' },
+      { h: '入ったか確かめる', d: '業務アプリ →「放射能検査」の「未検査の個体」から、その番号が消えていれば記録済みです。検査表はファイルに入れます。', tip: 'この画面に手で入れるのは、責任者に頼まれたときだけです。' },
+    ], caution: '検査表に数字や「検出」と書いてあるときは、写真を送るだけで終わりにせず、すぐに ①その個体の肉を分けて「出荷止め」と書く ②責任者に電話する。市役所 農水産課（0470-29-5385）への連絡は責任者がします。' },
   { id: 'butcher', icon: '🔪', title: '④ 精肉入力（精肉モード）', who: 'スタッフ', when: '熟成後、精肉するとき', where: '業務トップ →「精肉入力」',
     steps: [
       { h: '作業者を選ぶ', d: '上のメニューで自分（作業者）を選びます。' },
@@ -16977,7 +17870,7 @@ const MANUALS = [
       { h: '売上は自動で反映', d: '3道の駅の売上は毎晩メールから自動取込。手で入れるときは「販売報告」。' },
       { h: '在庫がずれたら直す', d: '在庫数をタップすると、その場で正しい数に直せます。' },
     ], caution: 'とみうら・枇杷倶楽部は、バーコードを事前にセンターで打ち出して商品に貼ってから納品します。' },
-  { id: 'shipping', icon: '📤', title: '⑦ 出荷処理（注文・BASE）', who: 'スタッフ全員', when: '注文が入ったら', where: '業務トップ →「出荷処理」',
+  { id: 'shipping', naigyo: 4, icon: '📤', title: '⑦ 出荷処理（注文・BASE）', who: 'スタッフ全員', when: '注文が入ったら', where: '業務トップ →「出荷処理」',
     steps: [
       { h: '通知をONにしておく', d: '出荷処理タブの「🔔 通知」を一度押すと、この端末に新しい注文をお知らせします（音＋通知）。端末ごとに1回押せばOK。' },
       { h: '新しい注文を受け付ける', d: '一覧の🆕が付いた注文で「📌 この注文に割当」を押すと、その場で受付（確認済）になります。受発注管理を開く必要はありません。' },
@@ -17127,6 +18020,92 @@ const MANUALS = [
       { h: '商品と紐づける', d: '加工調理の商品を選ぶと、商品名の「200g」から 1袋の内容量 が入ります。保存すると加工調理の商品カードにも料理と栄養成分が出ます。' },
       { h: '「🏷 栄養成分表示」', d: '名称・原材料名（重量順）・内容量・製造者・栄養成分表示をまとめて確認。40×60mm ラベル（精肉ラベルと同じ用紙）か A4 で印刷できます。' },
     ], caution: '数値は成分表による推定値です。表示可能面積がおおむね30cm²以下の小さな包装（今の40×60mmラベル）は栄養成分表示・原材料名を省略できます。アレルゲンは原料の表示を確認して書き足してください。' },
+  { id: 'naigyo_start', naigyo: 1, icon: '🗂', title: '⑯ 事務の仕事のはじめ方', who: '事務（内業）の人', when: '出勤したら最初に', where: '業務アプリ →「🗂 事務の仕事（内業）」',
+    steps: [
+      { h: '業務アプリを開く', d: 'tateyama-gibier.vercel.app を開き、4桁のアクセスコードを入れます。左のメニューの上から2番目「🗂 事務の仕事（内業）」を押します。' },
+      { h: '赤い字の仕事から順に片づける', d: '「未出荷 2件」「空欄 5件」のように、残っている数が出ます。「開く」でその画面へ移ります。' },
+      { h: 'はじめての仕事は「📖 手順」を読む', d: 'この紙と同じ手順が画面でも読めます。' },
+      { h: '保存の前に、紙と画面を見比べる', d: '番号・重さ・日付の3つを指でなぞって確かめます。確認の画面が出たら、読んでから OK を押します。' },
+      { h: '迷ったら保存しない', d: '「✋ 責任者に伝える」に、何について・どう困ったかを書いて送ります。責任者のダッシュボードに出ます。急ぎは電話で。' },
+      { h: '終わりに、もう一度この画面を見る', d: '赤い字が減っていれば、記録は入っています。減っていなければ、保存できていません。' },
+    ], caution: '赤い字で「できませんでした」「✕」と出たときは、記録は入っていません。同じものを2回入れると二重になるので、押し直す前に画面を読み直してください。' },
+  { id: 'ship_ed', naigyo: 2, icon: '🥩', title: '⑰ 枝肉の出荷（紙の納品書から）', who: '事務', when: '枝肉の納品書（控え）が届いたら、その日か次の日に', where: '業務アプリ →「事務の仕事」→「🥩 枝肉の出荷」',
+    steps: [
+      { h: '出荷先・出荷日・段ボールの数を入れる', d: '出荷先は、下に出る「最近の出荷先」のボタンを押すと早いです。緑の✅と単価が出れば大丈夫。' },
+      { h: '1袋を1行で入れる', d: '通し番号（827）か個体番号（T541）→ 中身 → 重さ → 解体した日。次の袋は「＋ 1袋ふやす」。', tip: '胴体とウデモモの両方に丸が付いていて、重さが1つだけのときは「胴体＋ウデモモ2本（1袋）」を選びます。' },
+      { h: '番号の下に出た個体を見る', d: '捕獲した日と体重が出ます。納品書の重さに対して体重が軽すぎるときは、番号の読み違いです。' },
+      { h: '合計を納品書と比べる', d: '画面の「合計 ○袋・○kg」が、納品書の合計と同じか確かめます。' },
+      { h: '「この納品書を登録する」を押す', d: '確認の画面を読んで OK。在庫への登録と出荷の記録が一度に終わります。' },
+      { h: '終わったか確かめる', d: '緑の枠に出荷番号（DIR-…）と金額が出たら完了。番号を納品書の控えに書いて、ファイルに入れます。' },
+    ], caution: '「この個体の枝肉はすでにあります」「同じ日の出荷がすでにあります」と出たら、二重かもしれません。登録せずに責任者へ。赤い枠で「出荷の記録が途中で止まりました」と出たときも、もう一度押さずに責任者へ。' },
+  { id: 'ship_direct', naigyo: 3, icon: '📦', title: '⑱ 袋のお肉の出荷（ラベルを読む）', who: '出荷・事務', when: '箱に詰めながら その場で', where: '業務アプリ →「出荷処理」→「⚡ 注文なし出荷」',
+    steps: [
+      { h: '先に、注文が入っていないか見る', d: '出荷処理の「出荷待ち注文一覧」に同じお店の注文があれば、そちらで出します（⑦の手順）。' },
+      { h: '箱に入れる袋のラベルを1枚ずつ読む', d: 'バーコードをピッと読むと、下の表に1行ずつ増えます。読めないときは、ラベルの8桁の数字を打って「＋ 追加」。', tip: '読んだ袋だけを箱に入れると、数え間違いが起きません。' },
+      { h: '袋の数と合計の重さを見る', d: '箱の袋の数と、表の点数が同じか確かめます。' },
+      { h: '出荷先を選ぶ', d: '名前の一部を打つと候補が出ます。候補に無いときは、名前の打ち間違いか新しいお店です。新しいお店のときは「出荷確定」のあとに住所と電話を聞かれるので、送り状を見て入れます（分からなければ「住所はあとで」）。価格の欄は変えずに、責任者へ伝えます。' },
+      { h: '受け渡しと送料を選ぶ', d: '送るとき:「発送する」→ 運送会社・箱のサイズ・クール。送料は自動で入ります。お店が取りに来た・届けたとき:「手渡し」。' },
+      { h: '「出荷確定」を押す', d: '確認の画面で、お店・送料・点数を読んでから OK。' },
+      { h: '終わったか確かめる', d: '「直販出荷を記録しました」と番号（DIR-…）が出れば完了です。' },
+    ], caution: '「出荷済のため出せません」と出た袋は、箱に入れずに分けて置き、責任者へ。「検査の結果がまだ」と出たら、飲食店・一般のお客さんには出しません。「⛔ 出荷できません」は必ず責任者に電話。値段・値引きは変えません。' },
+  { id: 'pay_check', naigyo: 5, icon: '💴', title: '㉔ 入金チェック（振込と請求書を合わせる）', who: '事務', when: '週に1回・銀行データが届いたとき', where: '業務アプリ →「事務の仕事」→「💴 入金チェック」',
+    steps: [
+      { h: '「確認する人」で自分の名前を選ぶ', d: '事務所のパソコンで開きます。上の「① 銀行の入金」から始めます。' },
+      { h: '左の入金と、右の請求書を見比べる', d: '金額が同じか、名前がそのお店の人か会社らしいかを見ます。合っていれば左の四角に✓。', tip: '「◎ ほかの月も同じ組み合わせ」は、いちばん確かです。振込の名義は、お店の名前ではなく持ち主の名前のことがよくあります。' },
+      { h: '候補が2つ以上あるときは、1つ選ぶ', d: '△のところは、請求日と金額を見て、合うほうの丸を押します。2枚分をまとめて払っているときは「ほかの請求書を選ぶ」で2枚に✓。' },
+      { h: '下の緑のボタンを押す', d: '✓を付けた件数と合計を読んで OK。「○件を入金済にしました」と出れば完了です。' },
+      { h: '請求書ではない入金を分ける', d: 'さとふる・BASE・まいぷれなどの通販や、利息は「請求書ではない入金」→ 種類を選びます。' },
+      { h: '「② 紙の通帳で確認」に進む', d: '2026年7月より前の分です。表を印刷し、紙の通帳で請求日より後の同じ金額を探します。あったら日付を入れて「通帳にあった」。最後まで見て無ければ「見つからない」。' },
+      { h: '迷ったら「分からない」', d: '分かったことを一言書くと、責任者の確認待ちに入ります。間違えたときは「④ 終わったもの」→「取り消す」で戻せます。' },
+    ], caution: '名前がまったく違うのに金額だけ同じときは、✓を付けずに「分からない」へ。「⚠ 二重の振込かもしれません」と出たものも、必ず「分からない」で責任者へ回します。お客さんに入金の催促の電話やメールはしません（責任者がします）。' },
+  { id: 'doc_other', naigyo: 6, icon: '📝', title: '㉕ お肉以外の見積書・納品書・請求書・領収書', who: '事務', when: '頼まれたとき', where: '業務アプリ →「事務の仕事」→「📝 見積書・納品書…」',
+    steps: [
+      { h: '書類の種類を選ぶ', d: '見積書・納品書・請求書・領収書のボタンを押します。「内容」は「📝 お肉以外」になっています。' },
+      { h: 'どこから出すかを選ぶ', d: '「館山ジビエセンター」か「合同会社アルコ（本体）」。請求書に載る振込先が変わるので、頼んだ人に聞きます。' },
+      { h: '宛名を入れる', d: '台帳にある相手なら候補から選びます。無い相手は、そのまま打てば大丈夫です。会社は「御中」、個人は「様」。' },
+      { h: '日付・期限・件名を入れる', d: '件名は「解体体験 講師料」のように、何の書類か分かるように書きます。' },
+      { h: '明細を入れる', d: '品名・数量・単位・単価（税抜）を入れます。消費税は10%から始まります。食べ物・飲み物（お酒以外）は8%に変えます。' },
+      { h: '右の見本で確かめる', d: '宛名・合計（税込）・振込先・日付を読みます。急がないときは「💾 下書き保存」にして、責任者に見てもらいます。' },
+      { h: '「🖨 発行する」を押す', d: '番号が決まり、PDFが出ます。発行したあとは直せません。間違えたときは、一覧の「取消」→「複製」で作り直します。' },
+    ], caution: '金額・値引き・支払期限を自分で決めないでください。領収書は、入金を確かめてから出します（先に出すと、払っていないのに払ったことになります）。お肉の請求書は、この画面では作らず責任者に任せます。' },
+  { id: 'freight_fill', naigyo: 7, icon: '🚚', title: '⑲ 送料の空欄をうめる', who: '事務', when: '週に1回・月末の請求書の前', where: '業務アプリ →「事務の仕事」→「🚚 送料が空いている出荷」',
+    steps: [
+      { h: '送り状の控えを用意する', d: '出荷日とお店の名前で、控えを探します。' },
+      { h: '箱のサイズ・クール・箱の数を合わせる', d: '控えと違っていたら直します。住所が分かるお店は、送料が自動で入ります。' },
+      { h: '自動で入らないときは、控えの金額を入れる', d: '入れるのは税抜の金額です。箱が2つ以上なら合計を入れます。' },
+      { h: '着払いなら「着払い（0円）」', d: '送り状の色や「着払」の印で分かります。元払いのときは押しません。' },
+      { h: '「保存」を押す', d: '確認の画面を読んで OK。その行が一覧から消えれば完了です。' },
+    ], caution: '「請求書は送料なしで発行済み」と赤く出た行は、保存したあと「責任者に伝える」にも書いてください（請求書は自動では直りません）。控えが見つからないときは、想像で入れずに空けておきます。' },
+  { id: 'cust_addr', naigyo: 8, icon: '📮', title: '⑳ お店の住所を調べる', who: '事務', when: '週に1回', where: '業務アプリ →「事務の仕事」→「📮 住所が分からないお店」',
+    steps: [
+      { h: 'お店の公式サイトを探す', d: 'お店の名前と地名で検索します。公式サイトが無ければ、公式の Instagram か Google マップ。' },
+      { h: '同じ名前の別のお店でないか確かめる', d: '料理の種類・場所が合っているか見ます。送り状の控えがあれば、それがいちばん確かです。' },
+      { h: '「調べたことを書く」を押す', d: '郵便番号・住所（ビル名・階まで）・電話・調べたページを書きます。' },
+      { h: '書いた人を選んで「送る」', d: '責任者が確かめて台帳に入れます。入ると一覧から消えます。' },
+    ], caution: '調べるのはお店・会社だけです。個人のお客さんの住所や電話は、調べたり書いたりしません。' },
+  { id: 'waste_weigh', naigyo: 9, icon: '🗑', title: '㉑ 産廃の計量票を入れる', who: '事務・搬出した人', when: '搬出した日（週に1回くらい）', where: '業務アプリ →「産廃搬出」',
+    steps: [
+      { h: '処理業者の計量票を用意する', d: '1回の搬出で1枚です。' },
+      { h: '搬出日・時刻・車番・回数を入れる', d: '票のとおりに入れます。日付は令和でも出るので、票の年月日と見比べます。' },
+      { h: '総重と風袋を入れる', d: '正味は自動で出ます。票の正味と同じか確かめます。' },
+      { h: '処理業者・搬入先・記録した人を選ぶ', d: 'マニフェスト番号が分かれば入れます。' },
+      { h: '「この計量票を記録する」を押す', d: '下の「記録した計量票」に、その日の行が増えていれば完了。票はファイルに入れます。' },
+    ], caution: '正味が票と違うときは、総重か風袋の打ち間違いです。直してから記録してください。' },
+  { id: 'supplies_count', naigyo: 10, icon: '🧴', title: '㉒ 資材を数える', who: '事務', when: '週に1回（曜日を決める）', where: '業務アプリ →「資材在庫」',
+    steps: [
+      { h: '「🔢 数え直す」を押す', d: '品目ごとに、数を入れる欄が出ます。' },
+      { h: '棚を見て、今ある数を入れる', d: '数え方は「単位」の列に合わせます（枚・箱・袋など）。数えなかったものは、そのままで大丈夫です。', tip: '開けた箱は「0.5」のように入れてもかまいません。' },
+      { h: '「まとめて保存」を押す', d: '「○品目の数を保存しました」と出れば完了です。' },
+      { h: '「要発注」を責任者に伝える', d: '赤い「要発注」が出たら、「🖨 発注リスト」を印刷して渡します。' },
+    ], caution: '注文するかどうか・いくつ注文するかは、責任者が決めます。発注点（これ以下になったら注文する数）も責任者が入れます。' },
+  { id: 'ledger_copy', icon: '📋', title: '㉓ 台帳へ検査日を書き写す', who: '責任者', when: '月の初めに、前の月の分', where: '業務アプリ →「放射能検査」→ 台帳スプレッドシート',
+    steps: [
+      { h: '「検査済みの個体」で前の月を選ぶ', d: '月の欄を、書き写す月に合わせます。' },
+      { h: '「📋 台帳転記用にコピー」を押す', d: '個体番号・検査日・判明日・結果が、まとめてコピーされます。' },
+      { h: '空のシートに貼り付けて、見ながら写す', d: '台帳「イノシシの搬入・処理管理台帳」の、数字だけの名前のシート（通し番号）を開きます。1枚に3頭分あります。' },
+      { h: '検査日・結果判明日・結果を入れる', d: '「検査日」「検査機関（館山市）」「結果判明日」「セシウム」の欄です。検出が無ければ「検出下限値以下」。' },
+      { h: '写した数を数える', d: 'コピーした行の数と、写した頭数が同じなら完了です。' },
+    ], caution: 'ほかの欄（捕獲日・体重・買取など）は触りません。間違えて消したら、すぐに Ctrl+Z で戻してください。' },
 ];
 function loadManual() {
   const box = document.getElementById('manual-index');
@@ -17154,20 +18133,20 @@ function manualSheetHtml(m) {
        ${s.d ? `<div class="mv-d">${esc2(s.d)}</div>` : ''}
        ${s.tip ? `<div class="mv-tip">💡 ${esc2(s.tip)}</div>` : ''}
      </div></div>`).join('');
-  return `<div class="mv-sheet${m.dense ? ' mv-dense' : ''}">
-    <h1>${m.icon} ${esc2(m.title.replace(/^[①-⑳]\s*/, ''))}</h1>
+  return `<div class="mv-sheet${m.dense ? ' mv-dense' : ''}${m.naigyo ? ' mv-big' : ''}">
+    <h1>${m.icon} ${esc2(m.title.replace(/^[①-⑳㉑-㉟]\s*/, ''))}</h1>
     <div class="mv-sub">館山ジビエセンター 業務マニュアル</div>
     <div class="mv-meta"><span><b>対象</b> ${esc2(m.who)}</span><span><b>タイミング</b> ${esc2(m.when)}</span><span><b>場所</b> ${esc2(m.where)}</span>${m.version ? `<span><b>版</b> ${esc2(m.version)}</span>` : ''}</div>
     ${steps}
     ${m.caution ? `<div class="mv-caution">⚠ ${esc2(m.caution)}</div>` : ''}
-    <div class="mv-foot"><span>館山ジビエセンター運営（合同会社アルコ）</span><span>${m.title.replace(/^([①-⑳]).*/, '$1')}</span></div>
+    <div class="mv-foot"><span>館山ジビエセンター運営（合同会社アルコ）</span><span>${m.title.replace(/^([①-⑳㉑-㉟]).*/, '$1')}</span></div>
   </div>`;
 }
 function manualOpen(id) {
   let ov = document.getElementById('manualView');
   if (!ov) { ov = document.createElement('div'); ov.id = 'manualView'; document.body.appendChild(ov); }
-  const list = id === 'all' ? MANUALS : MANUALS.filter(m => m.id === id);
-  const title = id === 'all' ? '全手順（A4・各ページ1手順）' : list[0].title;
+  const list = id === 'all' ? MANUALS : id === 'naigyo' ? MANUALS.filter(m => m.naigyo).sort((a, b) => a.naigyo - b.naigyo) : MANUALS.filter(m => m.id === id);
+  const title = id === 'all' ? '全手順（A4・各ページ1手順）' : id === 'naigyo' ? '事務の仕事（内業）の手順書' : list[0].title;
   ov.innerHTML =
     '<div class="mv-bar">' +
       '<button type="button" class="mv-print" onclick="window.print()">🖨 印刷 / PDF保存（A4縦）</button>' +
@@ -17417,6 +18396,7 @@ async function loadTodayTodos() {
     if (!tempDone) items.push({ n: 1, label: '冷蔵・冷凍庫の温度が未記録（本日）', tab: 'cleaning', warn: true });
   } catch (e) { failed.push('清掃・温度の記録'); }
   try { const s = await sb('GET', 'supplies', null, '?select=stock_qty,min_qty&deleted_at=is.null'); add(s.filter(supplyIsLow).length, '資材が発注点割れ', 'supplies', true); } catch (e) { failed.push('資材の在庫'); }
+  try { const r = await sb('GET', 'data_flags', null, `?target=like.${encodeURIComponent(NG_ASK_PREFIX + ':*')}&status=eq.未対応&select=id`); add(r.length, '✋ 内業から責任者への連絡', 'naigyo', true); } catch (e) { failed.push('内業からの連絡'); }
   try { const r = await sb('GET', 'report_docs', null, '?status=in.(確認待ち,差戻し)&select=id'); add(r.length, '書類が確認待ち・差戻し', 'docs', false); } catch (e) { failed.push('書類の確認待ち'); }
   const failedHtml = failed.length
     ? `<div role="alert" id="today-todos-failed" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:12px 14px;border:1px solid rgba(200,80,80,.45);border-radius:var(--radius);background:rgba(200,80,80,.06);color:var(--red);font-size:14px;"><span style="flex:1;min-width:200px;">⚠ 確認できなかった項目があります（${[...new Set(failed)].join('・')}）。要対応が無いとは限りません</span><button class="btn btn-sm" onclick="loadTodayTodos()">🔄 もう一度確認</button></div>`
@@ -18016,5 +18996,6 @@ loadOrgInfo();
   inputs[0].focus();
 })();
 </script><script src="recipes.js"></script>
+<script src="field-voice.js?v=1"></script>
 </body>
 </html>
