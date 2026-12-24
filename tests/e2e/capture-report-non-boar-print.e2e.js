@@ -24,7 +24,7 @@ async function stubSupabase(ctx) {
         from: () => {
           const builder = {
             select: () => builder, order: () => builder, gte: () => builder, lte: () => builder,
-            eq: () => builder, neq: () => builder, or: () => builder,
+            eq: () => builder, neq: () => builder, or: () => builder, is: () => builder,
             limit: async () => ({ data: [], error: null }),
           };
           return builder;

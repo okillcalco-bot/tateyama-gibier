@@ -1,4 +1,5 @@
 import { normalizeKeyword } from "./hunter-keywords";
+import { jstDate } from "./jst";
 import { matchWeightMeasure, parseWeightKg, type WeightMeasure } from "./weight-service";
 
 /**
@@ -189,7 +190,14 @@ export function parseJapaneseDate(value: string, today: Date = new Date()): stri
   if (jp) return toIso(Number(jp[1]), Number(jp[2]), Number(jp[3]));
 
   const md = text.match(/^(\d{1,2})[/月-](\d{1,2})日?$/);
-  if (md) return toIso(today.getFullYear(), Number(md[1]), Number(md[2]));
+  if (md) {
+    // 年は日本時間の今日から。年始に「12/31」と書いたら前の年（1か月以上先の日付にはしない）
+    const base = jstDate(today);
+    const year = Number(base.slice(0, 4));
+    const iso = toIso(year, Number(md[1]), Number(md[2]));
+    const limit = jstDate(new Date(today.getTime() + 31 * 24 * 60 * 60 * 1000));
+    return iso && iso > limit ? toIso(year - 1, Number(md[1]), Number(md[2])) : iso;
+  }
 
   return null;
 }

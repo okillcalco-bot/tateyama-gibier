@@ -1,5 +1,11 @@
 # CLAUDE.md（リポジトリルート）
 
+## 表記の決まり
+
+- **合同会社アルコの英字は `alco`（ALCO）。`arco` は誤り。** 部門コード・ファイル名・変数名・URL・文書、
+  すべて `alco`。（2026-10-25 沖「何度も言うけどアルコの綴りは alco」。会計の部門コードを
+  `arco`→`alco` に直した: migrations/20261025_alco_spelling.sql。本番は 2026-10-31 に「消さずに付け替え」で適用済み）
+
 ## 進め方の約束（2026-08-26 合意）
 
 **軸は「1個体の一生が1本の線で繋がっていること」。**
@@ -36,6 +42,10 @@
 
 ## 1. ジビエ基幹システム（本番稼働中・ルート直下）
 
+全体の設計書: `docs/system-design.md`（業務の流れ・画面・データ・権限・弱いところ。変更したら更新する）
+変更履歴: `docs/CHANGELOG.md`。**PR ごとに1行足し、仕様（表・列・関数・採番・画面の流れ）が変わったら同じ PR で設計書も直す。**
+作業を始める前に設計書と変更履歴を読み、前提（表の持ち方・番号の決まり）を確かめてから手を入れる（会話が長くなって前提が薄れるのを防ぐ）。
+
 `index.html` / `capture-form.html` / `order-portal.html` / `punch.html` など、
 静的HTML + Supabase 直結の PWA 群。館山ジビエセンターの現場で毎日使われている。
 
@@ -50,10 +60,13 @@
 - Supabase project_id: `clpdyrehdgzgiidbfucj` / 本番: https://tateyama-gibier.vercel.app
 - ブランチ: `claude/tateyama-gibier-ux-ws4c5p`
   毎回 `git fetch origin main && git checkout -B <branch> origin/main` から始める
-- E2E: `CHROME=/opt/pw-browsers/chromium-1194/chrome-linux/chrome
+- E2E: `CHROME=/opt/pw-browsers/chromium
   NODE_PATH=/opt/node22/lib/node_modules /opt/node22/bin/node tests/e2e/<name>.e2e.js`
+  （`/opt/pw-browsers/chromium` は版番号つきの実体へのリンク。2026-11-03 に chromium-1194 → 1243 へ入れ替わり、
+  版番号を直書きした旧パスでは起動できなくなった）
   **変更したら関連する既存テストも全部流す**（tests/e2e/ 配下）
 - デプロイ: PRを作って squash merge → Vercelが自動反映（**約6分**）
+- **Supabase MCP（apply_migration / execute_sql）は、DROP・DELETE などを含む文を流すと「本人への確認」を出し、答えが無いと60秒で止まる**（何も適用されない）。マイグレーションにトップレベルの DROP は書かない（`create or replace trigger` を使う、不要になった関数は残す）。関数本体に delete が要るものは、沖に確認プロンプトへ答えてもらうか、Supabase の SQL Editor で流してもらう。1回の文は 7KB 程度に分けると通りやすい（2026-10-24 実測）
 - 反映確認: サンドボックスからvercel.appへ直接出られないため、Supabaseの
   `execute_sql` で `select position('目印' in (extensions.http_get('https://tateyama-gibier.vercel.app/index.html')).content)`
 - **元データ（individuals / inventory / orders）は書き換えない。** 復元や補完は追記のみ。
@@ -101,6 +114,8 @@ download_file_content + exportMimeType=xlsx で全シート取得可。text/csv�
 画像URL / ステータス。
 
 DBへの同期は label_id をキーに individuals へupsert（市役所報告書の受入頭数はここから、イノシシのみ）。
+
+**過去年度（令和3〜7年度）の台帳はDBの `individuals_history` に取り込み済み**（「変更履歴」ではない。R7イノシシ818頭）。複数年の比較は `individuals_history`＋`individuals` を合わせて数える。令和8年度の通し番号は17始まり（頭数＝通し番号−16）。
 将来この同期を自動化予定。
 
 ## 放射能検査の記録（台帳の個体別シート & 検査表速報）
@@ -144,3 +159,8 @@ DB: individuals に radiation_test_date / radiation_result_date / radiation_resu
 現状館山ジビエセンターが受け入れる個体はほぼ館山市・南房総市産のため、この解除は当面の
 実務には影響しない。今後、解除地区（いすみ市等）からの搬入を受け入れる場合は上記条件の
 遵守と台帳・表示対応が必要になる点に注意。
+
+## 南房総市の有害鳥獣処理施設（焼却）と捕獲の電子申請（2026-11-24〜）
+
+`docs/minamiboso-harmful-animal-procedures.md` に整理（場所・受付時間・持ち込めるもの・電子申請フォーム・尾の提出方法）。
+処理施設は南房総市内で捕獲された個体のみ・無料。電子申請の尾は袋に「電子」と書き、申請した日に提出。
