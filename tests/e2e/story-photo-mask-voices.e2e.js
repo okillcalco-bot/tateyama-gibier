@@ -34,7 +34,7 @@ const base = (over) => Object.assign({
 
 async function open(story, onAdd) {
   const browser = await chromium.launch({ executablePath: process.env.CHROME || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome' });
-  const page = await browser.newContext({ viewport: { width: 390, height: 844 } }).then(c => c.newPage());
+  const page = await browser.newContext({ locale: 'ja-JP', viewport: { width: 390, height: 844 } }).then(c => c.newPage());
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   let cur = story;
   await page.route('**/*', r => {

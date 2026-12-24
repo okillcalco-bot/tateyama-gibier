@@ -11,7 +11,7 @@
 :root {
   --bg: #f5f6f2; --surface: #ffffff; --surface2: #eff1ea;
   --border: #dfe3d6; --gold: #8d6a1d; --gold2: #97772a;
-  --text: #23271c; --text2: #626854; --text3: #9aa08c;
+  --text: #23271c; --text2: #626854; --text3: #6c7260;/* 2026-11-10: #9aa08c は 2.5:1 と薄く、下の注意書きが読みにくかった → 4.9:1 */
   --red: #b93d3d; --green: #3d7a34; --radius: 12px;
 }
 * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -91,7 +91,7 @@ h1 { text-align: center; font-size: 16px; color: var(--text2); font-weight: 600;
 .footer-note { text-align: center; color: var(--text3); font-size: 12px; margin-top: 26px; line-height: 1.9; }
 .admin-bar { background: #fdf6e3; border: 2px solid var(--gold2); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 14px; font-size: 14px; color: var(--gold); line-height: 1.8; }
 .admin-bar input[type=date], .admin-bar input[type=time] { font-family: inherit; font-size: 16px; padding: 8px; border: 1px solid var(--border); border-radius: 8px; }
-.link-btn { background: none; border: none; color: var(--text3); font-size: 12px; text-decoration: underline; cursor: pointer; font-family: inherit; }
+.link-btn { background: none; border: none; color: var(--text3); font-size: 12px; text-decoration: underline; cursor: pointer; font-family: inherit; min-height: 36px; padding: 6px 10px; }
 /* 施設チェック表（市役所提出用・監査様式） */
 .fc-cycle { border: 1px solid var(--border); border-radius: 10px; background: var(--surface); margin-bottom: 10px; overflow: hidden; }
 .fc-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
@@ -208,7 +208,8 @@ h1 { text-align: center; font-size: 16px; color: var(--text2); font-weight: 600;
       <div style="margin-top:14px;">
         <label style="font-size:13px;color:var(--text2);display:block;margin-bottom:6px;">🔪🚚 止めさし・搬入（引き取り）を行った回数（該当者のみ・任意）</label>
         <div class="hint" style="margin-top:-2px;margin-bottom:6px;">止めさし手当は搬入（引き取り）だけの日も対象です。今日どちらかをやったら回数を入れてください。</div>
-        <input type="number" id="stopkill-count" min="0" step="1" placeholder="回数" style="width:110px;font-size:18px;padding:10px;border:1px solid var(--border);border-radius:10px;font-family:inherit;">
+        <input type="number" id="stopkill-count" min="0" step="1" placeholder="回数" oninput="stopkillAuto=false" style="width:110px;font-size:18px;padding:10px;border:1px solid var(--border);border-radius:10px;font-family:inherit;">
+        <div class="hint" id="stopkill-auto" role="status" style="display:none;margin-top:6px;"></div>
       </div>
 
       <h3 style="margin-top:16px;">🧹 清掃（できていない所だけチェックを外す）</h3>
@@ -225,6 +226,12 @@ h1 { text-align: center; font-size: 16px; color: var(--text2); font-weight: 600;
       <div style="margin-top:10px;">
         <label style="font-size:13px;color:var(--text2);display:block;margin-bottom:4px;">気づいたこと・異常（任意）</label>
         <textarea id="report-note" rows="2" style="width:100%;padding:10px;font-family:inherit;font-size:15px;border:1px solid var(--border);border-radius:10px;" placeholder="例: 前室の石鹸が残りわずか"></textarea>
+      </div>
+      <!-- 2026-12-16 沖: 市役所へ出す業務報告書「業務日誌」の特筆事項に載せる一言 -->
+      <div style="margin-top:14px;">
+        <label for="day-note" style="font-size:13px;color:var(--text2);display:block;margin-bottom:4px;">🏛 今日の特記事項（市役所の業務報告書に載ります・任意）</label>
+        <div class="hint" style="margin-top:-2px;margin-bottom:6px;">ジビエセンターに関わる出来事を一言。来客・視察・取材・イベント・機械の故障や修理・行政とのやりとり など。</div>
+        <textarea id="day-note" rows="2" maxlength="200" style="width:100%;padding:10px;font-family:inherit;font-size:15px;border:1px solid var(--border);border-radius:10px;" placeholder="例: 〇〇高校の解体見学（10名）"></textarea>
       </div>
     </div>
 
@@ -491,7 +498,10 @@ function resetReport() {
   // 温度は基準の値をあらかじめ入れておく（2026-09-16: 温度記録が0件だったため。表示が違うときだけ直す運用）
   roomTemp = (ROOMS.find(r => r.temp) || {}).tempDefault || '';
   const n = document.getElementById('report-note'); if (n) n.value = '';
+  const dn = document.getElementById('day-note'); if (dn) dn.value = '';
   const sk = document.getElementById('stopkill-count'); if (sk) sk.value = '';
+  stopkillAuto = false;
+  const ska = document.getElementById('stopkill-auto'); if (ska) { ska.style.display = 'none'; ska.textContent = ''; }
   fcReset();
   renderWorkChips(); renderRooms(); renderFacilityChecks();
 }
@@ -672,7 +682,53 @@ async function select(id) {
   loading = true; todayRec = null;
   renderState();
   await refreshRecord();
+  fillStopkillFromIntake();
   loadFixDays();
+}
+
+/* ── 止めさし・引取回数を、捕獲票の「引き取り者」から自動で入れる ──
+   その日（workDate）に捕獲された個体のうち、搬入方法が持込以外で
+   引き取り者がこの人の個体を数える。名前は「沖」「沖浩志」のような姓だけ／フルネームの両方を同じ人とみなす。
+   すでに勤怠に回数が保存されている日、または本人が手で入れた後は上書きしない。 */
+let stopkillAuto = false;
+function sameStaffName(a, b) {
+  const x = String(a || '').replace(/[\s　]/g, ''), y = String(b || '').replace(/[\s　]/g, '');
+  if (!x || !y) return false;
+  return x === y || x.startsWith(y) || y.startsWith(x);
+}
+async function fillStopkillFromIntake() {
+  const el = document.getElementById('stopkill-count');
+  const hint = document.getElementById('stopkill-auto');
+  if (!el || !hint || !selected) return;
+  const who = selected;
+  let rows;
+  try {
+    rows = await sb('GET', 'individuals', null,
+      `?capture_date=eq.${workDate}&deleted_at=is.null&intake_staff=not.is.null&select=label_id,intake_staff,intake_method`);
+  } catch (e) {
+    if (selected !== who) return;
+    hint.style.display = 'block'; hint.style.color = '#b93d3d';
+    hint.textContent = '引き取り記録を読み込めませんでした。回数は手で入れてください。';
+    return;
+  }
+  if (selected !== who) return;
+  const mine = (rows || []).filter(r => r.intake_method !== '持込' && sameStaffName(r.intake_staff, who.name));
+  const saved = todayRec && todayRec.stopkill_count != null;
+  hint.style.color = '';
+  if (saved) {
+    el.value = todayRec.stopkill_count;
+    hint.style.display = 'block';
+    hint.textContent = `保存済み: ${todayRec.stopkill_count}回` + (mine.length !== todayRec.stopkill_count ? `（捕獲票の引き取りは ${mine.length}件）` : '');
+    return;
+  }
+  if (!mine.length) { hint.style.display = 'none'; return; }
+  if (el.value.trim() === '' || stopkillAuto) {
+    el.value = mine.length;
+    stopkillAuto = true;
+  }
+  const ids = mine.map(r => r.label_id ? String(r.label_id).replace(/^TGC-\d+-/, '') : '番号未定');
+  hint.style.display = 'block';
+  hint.textContent = `捕獲票の引き取りから自動: ${mine.length}回（${ids.join('・')}）。違うときは直してください。`;
 }
 
 async function refreshRecord() {
@@ -969,6 +1025,14 @@ async function punchOut() {
       const skipped = ROOMS.filter(r => roomsDone[r.key] === false).map(r => r.key);
       cleanMsg = `<br>清掃 ${n}か所を記録` + (skipped.length ? `（未実施: ${esc(skipped.join('・'))}）` : '');
     } catch (e) { cleanMsg = '<br><span style="color:#b93d3d;">※清掃記録の保存に失敗しました。業務アプリから入力してください。</span>'; }
+    // 特記事項（市役所の業務報告書）。書けなかったら画面に出す（黙って捨てない）
+    const dayNote = (document.getElementById('day-note').value || '').trim();
+    if (dayNote) {
+      try {
+        await sb('POST', 'daily_report_notes', { note_date: workDate, note: dayNote, author: selected.name, source: '退勤' });
+        cleanMsg += `<br>特記事項: ${esc(dayNote)}`;
+      } catch (e) { cleanMsg += '<br><span style="color:#b93d3d;">※特記事項を保存できませんでした。業務アプリの「市役所提出」から入れてください。</span>'; }
+    }
     const skDone = stopkillValue();
     showDone(`${selected.name}さん お疲れさまでした`,
       `退勤 <strong>${t}</strong> ／ 休憩 ${brk}分 ／ 体調: ${esc(hv)}` + (works ? `<br>作業: ${esc(works)}` : '')
@@ -992,8 +1056,15 @@ async function saveReportOnly() {
       if (sk !== null) patch.stopkill_count = sk;
       await sb('PATCH', 'attendance', patch, `?id=eq.${todayRec.id}`);
     }
+    const dnEl = document.getElementById('day-note');
+    const dayNote = (dnEl.value || '').trim();
+    let noteMsg = '';
+    if (dayNote) {
+      await sb('POST', 'daily_report_notes', { note_date: workDate, note: dayNote, author: selected.name, source: '退勤' });
+      dnEl.value = ''; noteMsg = '／特記事項 1件';
+    }
     beep(true);
-    showToast(`報告を保存しました（清掃 ${n}か所／施設チェック ${fc}項目）`);
+    showToast(`報告を保存しました（清掃 ${n}か所／施設チェック ${fc}項目${noteMsg}）`);
   } catch (e) { beep(false); showToast('報告の保存に失敗しました。通信を確認してください。'); }
   busy = false;
 }
@@ -1130,7 +1201,11 @@ function onAdminDateChange() {
   const v = document.getElementById('admin-date').value;
   if (!v) return;
   workDate = v;
-  if (selected) refreshRecord(); else renderState();
+  if (selected) {
+    const sk = document.getElementById('stopkill-count');
+    if (sk && stopkillAuto) { sk.value = ''; stopkillAuto = false; }
+    refreshRecord().then(fillStopkillFromIntake);
+  } else renderState();
   showToast(`${workDate} の記録を入力します`);
 }
 

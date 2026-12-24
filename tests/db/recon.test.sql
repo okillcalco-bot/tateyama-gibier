@@ -102,7 +102,7 @@ begin
 
   -- 5. 取消 → 再計算
   r := staff_recon_undo(k,t1,'tester');
-  perform pg_temp.chk('取消: 入金の行が消え、請求書が未入金に戻る', (r->>'ok')::boolean and (select billing_status from documents where id=v_d1) = '未入金' and (select count(*) from payments where document_id=v_d1) = 0, r::text);
+  perform pg_temp.chk('取消: 請求書が未入金に戻り、入金の行は0円で理由つきで残る（2026-12-22〜。消さない）', (r->>'ok')::boolean and (select billing_status from documents where id=v_d1) = '未入金' and (select count(*) from payments where document_id=v_d1 and amount=0 and bank_transaction_id is null and note ~ '取消（元 ')=1, r::text);
   r := staff_recon_undo(k,t1,'tester');
   perform pg_temp.chk('取消をもう一度しても何も起きない', (r->>'ok')::boolean = false, r::text);
   r := staff_recon_confirm(k,t4,jsonb_build_array(jsonb_build_object('document_id',v_d3,'amount',5000)),'manual','amount_only',0.3);

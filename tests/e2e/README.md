@@ -21,9 +21,15 @@ OFFLINE=1 bash tests/e2e/run-all.sh
 |---|---|
 | PDF の余白・ページ数を測るもの（buyback-print-margins など） | Python の `pymupdf`（`pip install pymupdf`） |
 | QR を実寸で読むもの（menu-voices など） | Python の `zxing-cpp`（`pip install zxing-cpp`） |
-| invoice-batch-month の個別PDF（ZIP） | `html2canvas` `jspdf` `jszip` を入れた node_modules を `INV_PDF_LIBDIR` で指定 |
+| invoice-batch-month の個別PDF（ZIP）・invoice-pdf-text-overlap・invoice-pdf-single-save | `html2canvas` `jspdf` `jszip` を入れた node_modules を `INV_PDF_LIBDIR` で指定 |
 
 道具が無いとそのテストは失敗する（黙って通さない）。
+
+## 本番の表の定義と合っているか
+
+- `schema-columns.e2e.js`: 画面のコードを構文解析し、読み書きしている表・列・関数を `tests/schema/public-schema.json` と突き合わせる（ブラウザは使わない・約1秒）。道具は `acorn`。`-v` で読み取れなかった箇所も出す
+- `helpers/mem-supabase.js`: 書いたものが次の読み込みに出る小さなモック。本番と同じく無い列を断る。**新しいテストはこちらを使う**（何でも成功するモックは、無い列への書き込みを見逃す）
+- 表・列・関数を足したら `public-schema.json` も足す（名前だけ。値は入れない）
 
 ## 日付に依存するテスト
 
