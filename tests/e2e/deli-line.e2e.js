@@ -2,7 +2,7 @@
 //
 //   ここで測ること（商品・個体・作業者・JANはすべて架空。はかりはシリアル通信の偽物）
 //     1. スキャナ（キーボード）だけで商品と原料が入る。QRのURL・記号が化けたURL・8桁・JAN
-//     2. 使えない原料は止める（加工済・出荷済・獣種違い・検査結果なし・二重）。産地違いは登録の前に確かめる
+//     2. 使えない原料は止める（加工済・出荷済・獣種違い・検査結果なし・二重）
 //     3. はかり: 通信の速さを自動で探す。揺れているあいだ・軽い袋・載せたままの2回目は登録できない
 //     4. 登録で、原料→加工済、線（個体→まとまり→袋）、完成の記録、店頭在庫＋1、BASEへの反映
 //     5. ラベル: 80×110mm・はみ出さない・JANと袋のQRが読み戻せる
@@ -11,6 +11,7 @@
 //     8. スキャナの Enter で、直前に押したボタンがもう一度押されない
 //    10. 区分（TGC・アルコ惣菜・アルコ食肉製品）: 商品が区分ごとに並び、同じ袋を区分をまたいで使えない。区分の無い商品は作れない
 //    11. アルコの商品にあけた原料は、スタートメンバー価格でTGCからアルコへ売った記録がつく（注文・明細・出荷・合計）。取り消しで0円に戻る。TGCの商品では売らない
+//    12. ラベルの産地: 館山市だけ→千葉県館山市産、南房総市だけ→千葉県南房総市産、両方→千葉県産。混ぜる前に聞く。開き直して刷り直しても同じ
 //     9. 1280×800 で「登録」まで見える。スマホ幅でも横にはみ出さない
 const { chromium } = require('/opt/node22/lib/node_modules/playwright');
 const path = require('path'), fs = require('fs');
@@ -125,7 +126,7 @@ const report = extra => { let ok = 0; results.forEach(([n, c, g]) => { console.l
   await scan(p, 'https://tateyama-gibier.vercel.app/s.html?c=20000001'); ck('1) 袋のQR（URL）で原料が入る', /ok\|原料: モモ 2\.50kg（T001）/.test(await say(p)), await say(p));
   await scan(p, 'https+--tateyama/gibier.vercel.app-s.html_c^20000007', 'Tab'); ck('1) キー配列の違いで記号が化けたURLでも入る（末尾がTabでも）。混ざった袋は個体が全部出る', /ok\|原料: ミンチ肉（粗挽き） 2\.50kg（T001・T004）/.test(await say(p)), await say(p));
   // ── 2. 使えない原料
-  for (const [c, re, n] of [['20000001', /もう原料に入って/, '二重'], ['20000004', /もう加工に使った袋/, '加工済'], ['20000005', /「出荷済」.*事務所へ/, '出荷済'], ['20000003', /検査の結果がまだ/, '検査結果なし'], ['20000006', /獣種が混ざります/, '獣種まざり'], ['29999999', /在庫表にない/, '無い番号']]) {
+  for (const [c, re, n] of [['20000001', /もう原料に入って/, '二重'], ['20000004', /もう加工に使った袋/, '加工済'], ['20000005', /「出荷済」.*事務所へ/, '出荷済'], ['20000003', /検査の結果がまだ/, '検査結果なし'], ['20000006', /原材料は「猪」ですが、この袋はシカです/, '獣種ちがい'], ['29999999', /在庫表にない/, '無い番号']]) {
     await scan(p, c); const s = await say(p); ck(`2) ${n}は止めて理由を出す`, s.startsWith('ng|') && re.test(s) && (await p.$$('.mat')).length === 2, s); }
   // ── 3. はかり
   const g0 = await go(p); ck('3) はかりが無いうちは登録できない', g0.off && /はかりをつなぐか/.test(g0.j), g0);
@@ -178,12 +179,13 @@ const report = extra => { let ok = 0; results.forEach(([n, c, g]) => { console.l
 
   // ── 原料を変えると、まとまりが分かれる・産地の確かめ
   await scan(p, '20000002'); ck('2) 途中で原料を読むと、混ぜるか入れ替えるかを聞く', await p.isVisible('dialog[open]'), await say(p));
+  ck('12) 産地が混ざることも知らせる', /産地が混ざります。混ぜるとラベルは「千葉県産」.*いまは「千葉県館山市産」、この袋だけなら「千葉県南房総市産」/s.test(await p.textContent('#dlg-text')), await p.textContent('#dlg-text'));
   await p.keyboard.type(J('902')); await p.keyboard.press('Enter'); await p.waitForTimeout(150); ck('8) 確認中に読んでも、確認のボタンは押されない', await p.isVisible('dialog[open]'), '');
   await pick(p, '入れ替える'); ck('2) 入れ替えると原料は1袋になる', (await p.$$('.mat')).length === 1 && /T002/.test(await p.textContent('#mats')), await p.textContent('#mats'));
-  ck('2) ラベルの産地と違う個体は、画面に出す', /館山産.*T002（南房総市）/.test(await p.textContent('#mats')), await p.textContent('#mats'));
-  await p.click('#go'); await p.waitForTimeout(250); const n2 = packs().length; await pick(p, 'やめて原料'); await p.waitForTimeout(300);
-  ck('2) 産地が違うときは登録の前に聞き、やめたら何も変わらない', packs().length === n2 && D.inventory.find(x => x.id === 'm2').status === '在庫', n2);
-  await p.click('#go'); await p.waitForTimeout(250); await pick(p, 'このまま登録'); await p.waitForTimeout(900);
+  ck('12) 入れ替えると、産地もその袋だけの市になる', /ラベルの産地: 千葉県南房総市産/.test(await p.textContent('#mats')), await p.textContent('#mats'));
+  await p.click('#go'); await p.waitForTimeout(900);
+  const prints = await p.evaluate(() => window.__printed);
+  ck('12) 館山市だけのまとまりは「千葉県館山市産」、南房総市だけは「千葉県南房総市産」と刷る', prints[0].includes('猪肉（千葉県館山市産）') && prints[prints.length - 1].includes('猪肉（千葉県南房総市産）'), prints.map(h => (h.match(/猪肉（[^）]*）/) || [])[0]));
   const b2 = packs().slice(-1)[0]; ck('4) 新しい原料は別のまとまり（002）になり、前の袋に混ざらない', packs().length === 3 && /-002$/.test(b2.individual_code) && D.processing_log.filter(x => x.child_ident_code === batch).every(x => x.individual_id !== 'TGC-99-T002'), b2);
 
   // ── 6. 通信
@@ -232,6 +234,19 @@ const report = extra => { let ok = 0; results.forEach(([n, c, g]) => { console.l
   // ほかの画面が先に使った
   D.inventory.find(x => x.id === 'm1').status = '出荷済'; await p.click('#go'); await p.waitForTimeout(600);
   ck('2) 読んだあとに、ほかの画面で使われていたら止める', /ng\|原料 20000001 は、ほかの画面で/.test(await say(p)) && D.inventory.find(x => x.id === 'm1').status === '出荷済', await say(p));
+
+  // ── 12. 産地が混ざるとき・刷り直し
+  D = db(); net = { log: [] }; await p.context().close(); p = await open(D, net, { serial: false });
+  await p.click('[data-pid=pa]'); await scan(p, '20000001'); await scan(p, '20000002');
+  ck('12) 作り始める前でも、産地が混ざるなら聞く', await p.isVisible('dialog[open]') && /混ぜる（千葉県産になる）/.test(await p.textContent('#dlg-btns')), '');
+  await pick(p, 'やめる'); ck('12) やめると原料は変わらない', (await p.$$('.mat')).length === 1 && /千葉県館山市産/.test(await p.textContent('#mats')), '');
+  await scan(p, '20000007'); ck('12) 同じ市の袋なら聞かない', !(await p.isVisible('dialog[open]')) && (await p.$$('.mat')).length === 2, '');
+  await scan(p, '20000002'); await pick(p, '混ぜる'); await p.click('#man-btn'); await p.fill('#man', '250'); await p.click('#go'); await p.waitForTimeout(900);
+  ck('12) 両方入れると「千葉県産」と刷る', (await p.evaluate(() => window.__printed.slice(-1)[0])).includes('猪肉（千葉県産）') && /ラベルの産地: 千葉県産/.test(await p.textContent('#mats')), '');
+  await p.context().close(); p = await open(D, net, { serial: false }); await p.click('[data-re="0"]'); await p.waitForTimeout(500);
+  ck('12) 開き直して刷り直しても同じ産地', (await p.evaluate(() => window.__printed.slice(-1)[0] || '')).includes('猪肉（千葉県産）'), await say(p));
+  D.processing_log.filter(x => x.individual_id === 'TGC-99-T002').forEach(x => { x.individual_id = 'TGC-99-T001'; }); await p.context().close(); p = await open(D, net, { serial: false }); await p.click('[data-re="0"]'); await p.waitForTimeout(500);
+  ck('12) 刷り直しの産地は、そのまとまりの原料から決まる', (await p.evaluate(() => window.__printed.slice(-1)[0] || '')).includes('猪肉（千葉県館山市産）'), await say(p));
 
   // ── 11. アルコの商品（肉をアルコへ売ってから作る）
   D = db(); net = { log: [] }; await p.context().close(); p = await open(D, net, { serial: false });

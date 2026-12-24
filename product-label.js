@@ -1,6 +1,14 @@
 /* 商品ラベルの組版（outlet.html と deli-line.html で共通。2026-12-25 に outlet.html から切り出した）
    使う側に必要なもの: esc() / productCodes（{products.id: JANまたは自前の番号}） / JsBarcode
    変えたら、読み込む側の ?v= も上げる（sw.js が .js をキャッシュ優先で返すため、上げないと古いまま残る） */
+/* 原材料名の産地（2026-12-24 沖「ロットごとに館山市産・南房総市産を分けて。両方入った時は千葉県産で」）
+   登録してある原材料名の「千葉県○○産」を、その袋の原料に合わせて差し替える。「国産」などはそのまま。
+   どの個体の肉か分からないラベル（道の駅の画面から刷るもの）は「千葉県産」にする */
+function labelOriginOf(cities) {   // 原料の個体の捕獲市町村（分からないものは空）→ 表示する産地
+  const c = (cities || []).map(x => String(x || '').trim()), one = [...new Set(c)];
+  return one.length === 1 && /[市町村]$/.test(one[0]) ? `千葉県${one[0]}産` : '千葉県産';
+}
+function labelRaw(raw, origin) { return String(raw || '').replace(/千葉県[^（）、産]{0,8}産/g, origin || '千葉県産'); }
 function labelExpiry(item, base) {
   const d = new Date(base || Date.now());
   if (item.days) d.setDate(d.getDate() + item.days);
@@ -27,7 +35,7 @@ function barcodeSvg(code, h) {
 function skuLabelHtml(list, labels, today) {
   labels = labels || {};
   const items = labels.items || {}, mk = labels.maker || {}, fc = labels.factory || {};
-  const body = list.map(({ product, n }) => {
+  const body = list.map(({ product, n, origin }) => {
     const code = productCodes[product.id];
     const it = items[product.id];
     const m = String(product.name).match(/^(.*?)\s*(\d+\s*g)$/);
@@ -36,7 +44,7 @@ function skuLabelHtml(list, labels, today) {
     if (it) {
       one = `<div class="lb full" data-pid="${esc(product.id)}"><div class="t">${esc(it.title || nm)}</div><div class="tb">
         <div class="r"><b>名称</b> ${esc(it.kind || '')}</div>
-        <div class="r"><b>原材料名</b> ${esc(it.raw || '')}</div>
+        <div class="r"><b>原材料名</b> ${esc(labelRaw(it.raw, origin))}</div>
         ${(it.extra || []).map(([k, v]) => `<div class="r"><b>${esc(k)}</b> ${esc(v)}</div>`).join('')}
         <div class="r"><b>内容量</b> <span class="big">${esc(it.amount || amt)}</span>　<b class="nw">保存方法</b> <span class="nw">${esc(it.storage || '−18℃以下')}</span></div>
         <div class="r"><b>賞味期限</b> <span class="big">${labelExpiry(it, today)}</span></div>
@@ -81,12 +89,12 @@ function skuLabelHtml(list, labels, today) {
 function skuLabelHtmlLarge(list, labels, today) {
   const items = labels.items || {}, mk = labels.maker || {}, fc = labels.factory || {};
   const row = (k, v) => `<tr><th>${esc(k)}</th><td>${v}</td></tr>`;
-  const body = list.map(({ product, n, packs }) => {
+  const body = list.map(({ product, n, packs, origin }) => {
     const code = productCodes[product.id], it = items[product.id];
     const m = String(product.name).match(/(\d+\s*g)$/), title = it.title || product.name;
     const one = q => `<div class="lb full lg" data-pid="${esc(product.id)}"><div class="t${title.length > 15 ? ' s' : ''}">${esc(title)}</div><table class="tb">
       ${row('名称', esc(it.kind || ''))}
-      ${row('原材料名', esc(it.raw || ''))}
+      ${row('原材料名', esc(labelRaw(it.raw, origin)))}
       ${(it.extra || []).map(([k, v]) => row(k, esc(v))).join('')}
       ${row('内容量', `<b class="big">${esc(it.amount || (m ? m[1] : ''))}</b>`)}
       ${row('賞味期限', `<b class="big">${labelExpiry(it, today)}</b>`)}

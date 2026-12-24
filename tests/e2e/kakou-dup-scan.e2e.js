@@ -89,7 +89,7 @@ const http = require('http'); const fs = require('fs'); const path = require('pa
   T('3. 入っている原料を「在庫から選ぶ」で足そうとしても増えない・知らせる', pick.afterDup === 2 && pick.dupToast.some(([m, k]) => k === 'error' && /すでに原料に入っています/.test(m)), JSON.stringify(pick));
   // 4. 別のパックは入る・合計
   T('4. 別のパックは入る（3点）', pick.after === 3, String(pick.after));
-  T('4. 原料の点数と合計kgが正しい（3点 / 6.23kg）', pick.total === '原料 3点 / 合計 6.23kg', pick.total);
+  T('4. 原料の点数と合計kgが正しい（3点 / 6.23kg）', pick.total.startsWith('原料 3点 / 合計 6.23kg / 産地 '), pick.total);
 
   // 5. 万一2行あっても記録しない
   const sub = await p.evaluate(async (A) => {

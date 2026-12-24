@@ -3764,6 +3764,7 @@ async function baseOrderShip(key) {
         await sb('PATCH', 'products', { stock_qty: nq, updated_at: new Date().toISOString() }, `?id=eq.${p.id}`);
         p.stock_qty = nq;
         baseSyncStock(p.id, nq);
+        await retailBagsOutSafe([{ name: p.name, qty: it.amount || 1 }]);
       } else {
         unmatched.push(it.title);
       }
@@ -4044,6 +4045,7 @@ async function mpShip(id) {
       await sb('PATCH', 'products', { stock_qty: nq, updated_at: new Date().toISOString() }, `?id=eq.${l.p.id}`);
       l.p.stock_qty = nq;
       if (typeof baseSyncStock === 'function') baseSyncStock(l.p.id, nq);
+      await retailBagsOutSafe([{ name: l.p.name, qty: l.need }]);
     } catch (e) { fails.push(`${l.p.name} の在庫を引けませんでした（${sbSafeMsg(e)}）`); }
   }
   if (orderId) { try { await sb('PATCH', 'marketplace_orders', { order_id: orderId, updated_at: new Date().toISOString() }, `?id=eq.${id}`); } catch (e) { /* 紐づけだけなので出荷は済んでいる */ } }
@@ -14439,7 +14441,9 @@ function kkRenderMaterials() {
     <button class="btn btn-sm" style="color:var(--red);padding:2px 8px;" onclick="kkRemoveMaterial(${i})">✕</button>
   </div>`).join('');
   const total = kkMaterials.reduce((s, m) => s + kkMatWeight(m), 0);
-  if (tot) tot.textContent = `原料 ${kkMaterials.length}点 / 合計 ${total.toFixed(2)}kg`;
+  // 産地はロットごとに分けるのが理想（2026-12-24 沖）。混ざると市の名前で出せず「千葉県産」になる
+  const mixed = new Set(kkMaterials.map(m => kkOriginOf(m.individual_id)).filter(Boolean)).size > 1;
+  if (tot) tot.textContent = `原料 ${kkMaterials.length}点 / 合計 ${total.toFixed(2)}kg / 産地 ${kkBlendOrigin()}` + (mixed ? '（⚠ 館山と南房総が混ざっています。分けて作ると市の名前で出せます）' : '');
 }
 function kkRemoveMaterial(i) { kkMaterials.splice(i, 1); kkRenderMaterials(); kkUpdateSummary(); }
 
@@ -15518,6 +15522,12 @@ function outletMoveOpen(type) {
   document.getElementById('outletMoveModal').style.display = 'block';
 }
 
+/* 数だけで出した小売の袋を、在庫表でも古い順に出荷済にする（retail-bags.js）。売上や納品の記録は済んでいるので、失敗しても止めずに知らせる */
+async function retailBagsOutSafe(list) {
+  const ng = [];
+  for (const x of list) { try { await retailBagsOut(sb, x.name, x.qty); } catch (e) { ng.push(x.name); } }
+  if (ng.length) warnSticky(`⚠ 記録はできましたが、在庫表の袋を「出荷済」にできませんでした: ${ng.join('・')}。在庫表の袋の数が実物より多く残ります`);
+}
 async function outletMoveSave() {
   const outlet = document.getElementById('om-outlet').value;
   const date = document.getElementById('om-date').value;
@@ -15556,6 +15566,7 @@ async function outletMoveSave() {
         await sb('PATCH', 'products', { stock_qty: newQty, updated_at: new Date().toISOString() }, `?id=eq.${r.pid}`);
         baseSyncStock(r.pid, newQty);
       }
+      await retailBagsOutSafe(rows.map(r => ({ name: prodById[r.pid].name, qty: r.qty })));
     }
     playFeedbackSound(true);
     toast(`${outlet} への${label} ${rows.length}品目を記録しました`);
@@ -19131,7 +19142,7 @@ loadOrgInfo();
   }
   inputs[0].focus();
 })();
-</script><script src="recipes.js"></script><script src="product-line.js?v=20261225"></script>
+</script><script src="recipes.js"></script><script src="product-line.js?v=20261225"></script><script src="retail-bags.js?v=20261226"></script>
 <script src="field-voice.js?v=1"></script>
 </body>
 </html>

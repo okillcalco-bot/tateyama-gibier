@@ -30,6 +30,7 @@ const { chromium } = require(require.resolve('playwright', { paths: [__dirname, 
       if (table === 'staff') return send([{name:'テスト担当'}]);
       if (table === 'products') return send([{id:'a',name:'テスト スライス2mm 300g',stock_qty:20}]);
       if (table === 'inventory') {
+        if (!url.searchParams.get('scan_code')) return send([]);   // 数だけの分に当てる古い袋（ここでは無し）
         const code = url.searchParams.get('scan_code').slice(3);
         return send([{id:'i'+code,scan_code:code,status:'在庫',process_type:'スライス肉（2mm）',weight_kg:0.3}]);
       }
