@@ -40,7 +40,7 @@ const results = []; const T = (n, ok, got) => results.push([n, !!ok, got == null
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, permissions: ['camera'] }); const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
     await p.route('**/*', r => {
       const u = decodeURIComponent(r.request().url()), J = x => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(x) });
-      if (/\/product-label\.js/.test(u)) return r.fulfill({ contentType: 'application/javascript', body: fs.readFileSync(path.join(root, 'product-label.js'), 'utf8') });
+      const lib = (u.match(/\/(product-label|retail-bags)\.js/) || [])[1]; if (lib) return r.fulfill({ contentType: 'application/javascript', body: fs.readFileSync(path.join(root, lib + '.js'), 'utf8') });
       if (u.startsWith('http://localhost')) return r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(root, 'outlet.html'), 'utf8') });
       if (/zxing/.test(u)) return r.fulfill({ contentType: 'application/javascript', body: fs.readFileSync(ZX, 'utf8') });
       if (/jsbarcode/.test(u)) return r.fulfill({ contentType: 'application/javascript', body: fs.readFileSync(JSB, 'utf8') });

@@ -7,7 +7,8 @@
 <meta name="apple-mobile-web-app-title" content="納品">
 <title>道の駅 納品・店頭在庫 | 館山ジビエセンター</title>
 <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
-<script src="product-label.js?v=20261225"></script>
+<script src="product-label.js?v=20261226"></script>
+<script src="retail-bags.js?v=20261226"></script>
 <style>
 :root {
   --bg: #f5f6f2; --surface: #ffffff; --surface2: #eff1ea;
@@ -547,13 +548,23 @@ async function saveForm() {
       // 別端末の処理などで条件に合わず、HTTP成功でも一部しか更新されない場合。
       if (updated.length !== invIds.length) throw new Error('袋の更新件数が一致しません');
     }
+    // 番号を読まずに数だけ入れた分は、在庫表の古い袋から同じ数だけ出荷済にする（納品の記録は済んでいるので、失敗しても止めずに知らせる）
+    let oldBags = 0;
+    if (delivery) {
+      try {
+        for (const r of rows) {
+          const read = scanPacks.filter(x => String(x.pid) === String(r.pid) && /^[0-8]\d{7}$/.test(x.code)).length;   // 袋の番号（8桁）を読んだ分
+          oldBags += await retailBagsOut(sb, byId[r.pid].name, r.qty - read, invIds);
+        }
+      } catch (e) { alert('納品は記録しました。数だけ入れた分の袋を、在庫表で「出荷済」にできませんでした（通信）。在庫表の袋の数が実物より多く残ります。'); }
+    }
     if (formType === '完成' && document.getElementById('f-print').checked) {
       try { await skuLabelsPrint(rows.map(r => ({ product: byId[r.pid], n: r.qty })), document.getElementById('f-size').value); }
       catch (e) { alert('完成は記録しましたが、ラベルを印刷できませんでした: ' + (e.message || e)); }
     }
     if (delivery) {
       deliveryMark('');
-      deliveryResult(summary + ' を記録しました。' + (baseFails.length ? ' BASEの在庫を確認してください。' : ''));
+      deliveryResult(summary + ' を記録しました。' + (oldBags ? `在庫表の古い袋 ${oldBags}袋も出荷済みにしました。` : '') + (baseFails.length ? ' BASEの在庫を確認してください。' : ''));
     }
     toast(`${typeLabel} ${rows.length}品目を記録しました`);
   } catch (e) {
