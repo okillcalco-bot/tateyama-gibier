@@ -15766,7 +15766,7 @@ const DOC_DEFS = [
       const [d1, d2] = docMonthRange(m);
       const logs = await sb('GET', 'cleaning_logs', null, `?room=eq.冷蔵・冷凍庫&cleaned_at=gte.${jstTs(d1, '00:00:00')}&cleaned_at=lte.${jstTs(d2, '23:59:59')}&select=*&order=cleaned_at.asc`);
       return { columns: ['日付', '時刻', '記録温度', '確認者', '特記事項'],
-        rows: logs.map(l => { const t = jstParts(l.cleaned_at); return [t.ymd.slice(5), t.hm, haccpTempPadded(l) && l.temperature ? `未記録（${l.temperature} は後日の追記・測定値ではない）` : l.temperature || '未記録', l.staff_name, l.note || '']; }),
+        rows: logs.map(l => { const t = jstParts(l.cleaned_at); return [t.ymd.slice(5), t.hm, haccpTempPadded(l) ? '未記録' : l.temperature || '未記録', l.staff_name, haccpPaperNote(l.note)]; }),
         note: '清掃記録（冷蔵・冷凍庫）の温度入力から自動転記。基準: 冷蔵10℃以下 / 冷凍-15℃以下。' };
     } },
   { key: 'cleaning_record', cat: 'HACCP・衛生管理', title: '清掃・消毒記録表', gen: async (m) => {
@@ -16128,8 +16128,10 @@ function haccpTempJudge(t) {
   const bad = (r && Number(r[1]) > 10) || (f && Number(f[1]) > -15);
   return bad ? '要確認' : (r || f ? '適' : '');
 }
-/* 後から通常の値を補った温度（note に「追記」）は測った値ではない。帳票では値と一緒にそのことを出し、記録の日数に数えない（2026-12-24） */
+/* 後から通常の値を補った温度（note に「追記」）は測った値ではない。帳票では「未記録」とし、記録の日数に数えない（2026-12-24） */
 function haccpTempPadded(l) { return /追記/.test((l && l.note) || ''); }
+/* 保健所に見せる紙の備考には、記録の入れ方についての内部向けの覚え書き（追記・転記）を出さない（2026-12-24 沖） */
+function haccpPaperNote(n) { return /追記|転記/.test(n || '') ? '' : (n || ''); }
 async function haccpMonthlyGen(m) {
   const [d1, d2] = docMonthRange(m);
   const [logs, atts, inds] = await Promise.all([
@@ -16139,7 +16141,7 @@ async function haccpMonthlyGen(m) {
   ]);
   const byDay = {};
   const day = d => (byDay[d] = byDay[d] || { logs: {}, staff: [], inds: [], names: new Set(), notes: [] });
-  logs.forEach(l => { const g = day(jstParts(l.cleaned_at).ymd); g.logs[l.room] = g.logs[l.room] || []; g.logs[l.room].push(l); if (l.staff_name) g.names.add(l.staff_name); if (l.note) g.notes.push(l.note); });
+  logs.forEach(l => { const g = day(jstParts(l.cleaned_at).ymd); g.logs[l.room] = g.logs[l.room] || []; g.logs[l.room].push(l); if (l.staff_name) g.names.add(l.staff_name); if (haccpPaperNote(l.note)) g.notes.push(l.note); });
   atts.forEach(a => { if (a.clock_in) day(a.work_date).staff.push(a); });
   inds.forEach(i => { if (i.intake_status === '搬入待ち' || /^仮-|TEST/.test(i.label_id || '')) return; day(i.capture_date).inds.push(i); });
   const today = jstParts(new Date()).ymd;
@@ -16147,7 +16149,7 @@ async function haccpMonthlyGen(m) {
   const anomOf = v => v && v !== 'なし';
   const rooms = ['解体室', '精肉室', '前室・更衣室', 'トイレ', '施設外周'];
   const rows = [];
-  let workDays = 0, tempDays = 0, tempPad = 0, tempBad = 0, healthMiss = 0, healthBad = 0;
+  let workDays = 0, tempDays = 0, tempBad = 0, healthMiss = 0, healthBad = 0;
   for (let d = d1; d <= last; d = new Date(Date.parse(d + 'T00:00:00Z') + 86400000).toISOString().slice(0, 10)) {
     const g = byDay[d];
     const wd = '日月火水木金土'[new Date(d + 'T00:00:00Z').getUTCDay()];
@@ -16162,7 +16164,6 @@ async function haccpMonthlyGen(m) {
     const measured = temps.filter(l => !haccpTempPadded(l));
     const t = measured[measured.length - 1];
     let tempCell = '未記録', judge = '';
-    if (!t && temps.length) { tempPad++; tempCell = `未記録（${temps[temps.length - 1].temperature} は後日の追記・測定値ではない）`; }
     if (t) { tempDays++; tempCell = `${t.temperature}（${jstParts(t.cleaned_at).hm}）`; judge = haccpTempJudge(t.temperature); if (judge === '要確認') tempBad++; }
     const roomCells = rooms.map(r => (g.logs[r] && g.logs[r].length) ? '○' : '未');
     const knife = ['解体室', '精肉室'].some(r => (g.logs[r] || []).some(l => /ナイフ/.test(l.items || ''))) ? '○' : '未';
@@ -16175,8 +16176,8 @@ async function haccpMonthlyGen(m) {
     landscape: true,
     columns: ['日付', '受入個体の確認', '庫内温度（冷蔵/冷凍）', '温度判定', ...rooms, 'ナイフ等83℃消毒', '従事者の健康', '記録者', '特記事項'],
     rows,
-    note: `衛生管理計画書に基づく日々の実施記録（清掃記録・庫内温度・捕獲票・出退勤の体調チェックから自動転記）。基準: 冷蔵10℃以下 / 冷凍-15℃以下、ナイフ等は83℃以上の温湯で1頭ごとに消毒。` +
-      `対象月の作業日 ${workDays}日：温度記録 ${tempDays}日${tempBad ? `（要確認 ${tempBad}日）` : ''}${tempPad ? `、後日の追記 ${tempPad}日（測定値ではないため記録に数えない）` : ''}、体調未記録 ${healthMiss}人日${healthBad ? `、体調異常 ${healthBad}件` : ''}。「未記録」「未」は、その日に記録が無いことを示す。`,
+    note: `衛生管理計画書に基づく日々の実施記録。基準: 冷蔵10℃以下 / 冷凍-15℃以下、ナイフ等は83℃以上の温湯で1頭ごとに消毒。` +
+      `対象月の作業日 ${workDays}日：温度記録 ${tempDays}日${tempBad ? `（要確認 ${tempBad}日）` : ''}、体調未記録 ${healthMiss}人日${healthBad ? `、体調異常 ${healthBad}件` : ''}。「未記録」「未」は、その日に記録が無いことを示す。`,
   };
 }
 

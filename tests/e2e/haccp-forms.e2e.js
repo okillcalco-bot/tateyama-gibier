@@ -4,12 +4,13 @@
 //     「保健所からHACCPの記録表の提出を求められたから…今年度分を作成した上でダウンロードできるように」
 //     「出店時の自主管理ファイルも電子化したい」。
 //     温度は 7/1〜9/15 が 10/8 に通常の値で補われていて、そのまま出すと測った値に見えてしまう。
+//     「HACCPの記録表は保健所に見せるから内部事情書かないで」（同日）→ 紙は記録と空欄だけ。確認が要ることは画面にだけ出す
 //
 //   ここで測ること
-//     1. 紙に出る温度は、記録した値・転記・点検だけ（温度なし）・記録なし・作業なし を区別する。後から補った値（追記）は紙に出ない
-//     2. 基準（冷蔵10℃以下・冷凍−15℃以下）の外は「要確認」。後日まとめて入れた点検は「○/○入力」と出る
+//     1. 紙に出る温度は記録した値だけ。測っていない日は「—」。後から補った値（追記）は紙に出ない（値で埋めない）
+//     2. 基準（冷蔵10℃以下・冷凍−15℃以下）の外は「要確認」。後日に入れた点検は、時刻の欄に「○/○記入」と出る
 //     3. どの紙も A4 1枚に収まり、欄から文字がはみ出さない（長い名前・31日の月）
-//     4. 様式7 の［要確認］・様式8 の下書きが、画面と紙の両方で分かる。確定は空欄や［要…］が残っていると止まる
+//     4. 様式7 の［要確認］・温度の無い作業日・様式8 の下書きは画面の確認リストに出て、紙には内部向けの文が1つも出ない。確定は空欄や［要…］が残っていると止まる
 //     5. 出店: 委託は候補に出ない。×は特記事項が無いと保存できない。後日に入れた点検は、紙に記入日が出る
 //     6. 保存・読み込みの失敗は画面に出る。読み込みに失敗した状態では書類を出せない
 //     7. PDF が枚数どおりの A4 で保存される（INV_PDF_LIBDIR があるとき）。スマホ幅で画面が横にはみ出さない
@@ -34,7 +35,7 @@ function data() {
   att.push({ id: 'x1', work_date: '2026-10-04' });
   return { cleaning_logs: temps, facility_check_logs: checks, attendance: att,
     app_settings: [{ key: 'haccp_facility', value: { operator: '試験合同会社', license_no: '第0-0号', hygiene_manager: '試験 責任者' } }],
-    haccp_corrective_actions: [{ id: 'k1', occurred_on: '2026-07-01', occurred_to: '2026-09-15', process: '冷蔵・冷凍による製品の保管', staff_name: null, manager_name: '試験 責任者', deviation: '温度の数値を記録していなかった。', action: '入力を必須にした。', evaluation: null, status: '下書き' }],
+    haccp_corrective_actions: [{ id: 'k1', occurred_on: '2026-07-01', occurred_to: '2026-09-15', process: '冷蔵・冷凍による製品の保管', staff_name: null, manager_name: '試験 責任者', deviation: '温度の数値を記録していなかった。', action: '7台とも記録するようにした。', evaluation: null, status: '下書き' }],
     event_hygiene_logs: [{ id: 'e1', event_date: '2026-08-29', event_name: '試験夜店市', place: '試験広場', open_time: '16:00〜20:00', menu: '串焼き、唐揚げ', staff_names: '試験花子', sale_event_id: 's1', checks: {}, recorded_at: null }],
     sale_events: [{ id: 's1', event_date: '2026-08-29', title: '試験夜店市', venue_name: '試験夜店市', sale_event_items: [] }, { id: 's2', event_date: '2026-11-22', title: '試験マルシェ', venue_name: '試験ホール', start_time: '10:00', end_time: '15:00', staff_names: '見本', event_venues: null, sale_event_items: [{ item_name: 'コロッケ' }, { part_name: 'ミンチ' }] },
       { id: 's3', event_date: '2026-09-26', title: '9月直売会', venue_name: '直売会', event_venues: { consignment: true }, sale_event_items: [] }, { id: 's4', event_date: '2026-11-21', title: '産業フェスタ（委託）', venue_name: '産業フェスタ', event_venues: null, sale_event_items: [] }] };
@@ -73,27 +74,27 @@ const measure = p => p.evaluate(() => { const z = parseFloat(document.getElement
     const all = await p.textContent('#sheets');
     T('エラーなしで開く', !st.errors.length && !(await p.locator('#errs .err').count()), st.errors);
     let r = await sheetRow(p, 'temp', '2026-04', 1);
-    T('転記: 冷蔵0・冷凍−18・時刻は「—」・備考に転記・記名なし', r && r[1] === '—' && r[2] === '0' && r[3] === '−18' && r[5] === '記名なし' && r[6] === '転記', r);
+    T('月次報告の値: 冷蔵0・冷凍−18・時刻と記録者は「—」・備考は空', r && r[1] === '—' && r[2] === '0' && r[3] === '−18' && r[5] === '—' && r[6] === '', r);
     r = await sheetRow(p, 'temp', '2026-07', 1);
-    T('後から補った温度は出さず「温度の記録なし」。点検は8/7入力と分かる', r && r[1] === '8/7入力' && /温度の記録なし.*「可」/.test(r[2]) && !/-1|−1|20/.test(r[2]), r);
-    r = await sheetRow(p, 'temp', '2026-08', 3); T('追記だけで点検も無い日は「記録なし」', r && r[2] === '記録なし', r);
+    T('後から補った温度は出さず7台とも「—」。点検は可・8/7記入と分かる', r && r[1] === '8/7記入' && r.slice(2, 10).every(x => x === '—') && r[11] === '点検 可', r);
+    r = await sheetRow(p, 'temp', '2026-08', 3); T('追記だけで点検も無い日は「—」（値で埋めない）', r && r.slice(1, 11).every(x => x === '—'), r);
     r = await sheetRow(p, 'temp', '2026-10', 1); T('1台ずつの記録は7台とも出る', r && r.slice(2, 9).join() === '−1,−18,−20,−20,−20,−20,−60' && r[1] === '16:02' && r[9] === '適', r);
     r = await sheetRow(p, 'temp', '2026-10', 6); T('冷蔵12℃は「要確認」', r && r[9] === '要確認', r);
     r = await sheetRow(p, 'temp', '2026-10', 7); T('冷凍−10℃は「要確認」', r && r[9] === '要確認', r);
-    r = await sheetRow(p, 'temp', '2026-10', 4); T('出勤だけの日は「記録なし」', r && r[2] === '記録なし', r);
+    r = await sheetRow(p, 'temp', '2026-10', 4); T('出勤だけの日は「—」', r && r.slice(1, 11).every(x => x === '—'), r);
     r = await sheetRow(p, 'temp', '2026-08', 20); T('何も無い日は「作業なし」', r && r[2] === '作業なし', r);
     r = await sheetRow(p, 'metal', '2026-10', 1); T('金属探知機: 場所・可・記録者', r && r[2] === '事務室' && r[3] === '可' && r[4] === '試験花子', r);
     T('今日（まだ記録していない日）は載せない', !(await p.locator('.sheet[data-m="2026-11"]').count()));
-    T('入力欄に目安の温度が入っている方式だと、紙にも書いてある', /あらかじめ入っていて、違うときに書き換える方式/.test(all));
-    const cov = await p.textContent('.sheet[data-part=cover]');
-    T('表紙: 補った日数と、測定値ではないことが出る', /のうち28日は/.test(cov) && /測定した値ではない/.test(cov), cov.slice(-300));
+    const INNER = /転記|追記|入力|システム|未記入|要記入|要確認：|記録なし|測定した値ではない|記録のしかた|書き足す|手引書|あらかじめ|様式のみ|後日/;
+    T('紙に内部向けの文が1つも出ない', !INNER.test(all), (all.match(new RegExp('.{0,20}(' + INNER.source + ').{0,20}', 'g')) || []).slice(0, 5));
+    T('後から補った値（−1・−20 の7月分）が紙のどこにも無い', !/[−-]\d/.test((await p.textContent('.sheet[data-part=temp][data-m="2026-07"] tbody'))));
     T('A4 1枚に収まり、欄からはみ出さない', !(await measure(p)).length, await measure(p));
     const hs = await p.evaluate(() => { const z = parseFloat(document.getElementById('sheets').style.zoom) || 1; return [...document.querySelectorAll('.daily tbody tr')].map(r => +(r.getBoundingClientRect().height / z / 3.7795).toFixed(2)).filter(h => h > 7.2); });
     T('日ごとの表は、どの行も1行に収まる（折り返しで行が太らない）', !hs.length, hs.slice(0, 5));
     const px = await p.evaluate(() => [...new Set([...document.querySelectorAll('.sheet *')].filter(e => [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())).map(e => parseFloat(getComputedStyle(e).fontSize)).filter(f => f < 10))]);
     T('紙の字は10px（7.5pt）より小さくしない', !px.length, px);
-    T('様式7の要確認・様式8の下書きが画面に出る', /要確認/.test(await p.textContent('#todo')) && /下書き 1件/.test(await p.textContent('#todo')));
-    T('紙にも「下書き」と黄色い印が出る', await p.locator('.sheet[data-part=act] .stamp').count() === 1 && await p.locator('.sheet[data-part=plan] mark').count() >= 5);
+    const todo = await p.textContent('#todo'); T('様式7の要確認・様式8の下書き・温度の無い作業日は、画面の確認リストに出る', /要確認/.test(todo) && /下書き 1件/.test(todo) && /7月 27日、8月 2日、10月 1日/.test(todo), todo);
+    T('下書きの様式8には「下書き」の印が出る・テストピースの寸法は書き込めるように空く', await p.locator('.sheet[data-part=act] .stamp').count() === 1 && /Fe：φ　+mm、SUS：φ　+mm/.test(await p.textContent('#sheets')));
     T('1,000行を超える記録も続きを読む（offset）', st.reads.some(u => /offset=0/.test(u)) && st.reads.every(u => !/facility_check_logs/.test(u) || /limit=1000/.test(u)));
     // 様式7
     await p.click('#plan-ed summary'); const ta = p.locator('textarea[data-p=metal][data-id=limit]'); await ta.fill('すべての製品が、テストピース（Fe：φ1.0mm、SUS：φ2.0mm）で…'); await p.click('#plan-save'); await p.waitForTimeout(200);
@@ -110,7 +111,7 @@ const measure = p => p.evaluate(() => { const z = parseFloat(document.getElement
 
   jobs.push(async () => { const { p, st } = await open(b, { hash: '#stand', now: '2026-12-24T10:00:00+09:00' });
     T('出店: 未記入が分かる・委託は候補に出ない', /点検 未記入/.test(await p.textContent('#ev-list')) && /試験マルシェ/.test(await p.textContent('#ev-sug')) && !/直売会|産業フェスタ/.test(await p.textContent('#ev-sug')), await p.textContent('#ev-sug'));
-    T('出店: 未記入のまま出すと［要記入］と出る', await p.locator('.sheet[data-part=stand] mark').count() === 1);
+    T('出店: 未記入のまま出しても、紙は空欄だけ', !/要記入/.test(await p.textContent('#sheets')));
     await p.click('[data-ev=e1]');
     for (const k of ['receive', 'cross', 'tools', 'toilet', 'health', 'hot']) await p.click(`.tri[data-c=${k}] [data-v="○"]`);
     await p.click('.tri[data-c=hands] [data-v="×"]'); for (const k of ['raw', 'hold', 'reheat', 'cool']) await p.click(`.tri[data-c=${k}] [data-v="－"]`);
@@ -120,7 +121,7 @@ const measure = p => p.evaluate(() => { const z = parseFloat(document.getElement
     const w = st.writes[st.writes.length - 1];
     T('点検・温度・記入日時を保存', w.t === 'event_hygiene_logs' && w.m === 'PATCH' && w.body.checks.hands === '×' && w.body.checks.raw === '－' && w.body.fridge_temp === '4' && w.body.freezer_temp === null && !!w.body.recorded_at, w);
     const row = await p.evaluate(() => [...document.querySelector('.sheet[data-m="2026-08"] tr.ev').cells].map(c => c.textContent));
-    T('紙: 29日に、温度4℃・×・12/24記入 と出る', row[0] === '29' && row[4] === '4℃' && row.includes('×') && /12\/24記入/.test(row[17]), row);
+    T('紙: 29日に、温度4℃・×。記入した日は記録者の欄に出て、特記事項には書いたことだけ', row[0] === '29' && row[4] === '4℃' && row.includes('×') && row[16] === '試験花子12/24記入' && row[17] === '手洗いの水が切れたため、くみ直して手洗いをした', row);
     const px2 = await p.evaluate(() => [...new Set([...document.querySelectorAll('.sheet *')].filter(e => [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())).map(e => parseFloat(getComputedStyle(e).fontSize)).filter(f => f < 10))]);
     T('出店の紙の字も10pxより小さくしない', !px2.length, px2);
     T('出店の紙も A4 1枚に収まる', !(await measure(p)).length, await measure(p));
@@ -162,9 +163,9 @@ const measure = p => p.evaluate(() => { const z = parseFloat(document.getElement
   }); else console.log('  -- INV_PDF_LIBDIR が無いので PDF の実測は省略');
 
   jobs.push(async () => { const { p, st } = await open(b, { url: 'file://' + path.resolve(__dirname, '../../index.html'), noWait: true }); await p.waitForTimeout(600);
-    const g = await p.evaluate(async () => { const a = await haccpMonthlyGen('2026-07'), t = await DOC_DEFS.find(d => d.key === 'temp_log').gen('2026-07'); return { cell: a.rows[0][2], note: a.note, log: t.rows.find(r => r[0] === '07-01')[2] }; });
-    T('既存の月間記録: 追記した温度は「未記録」で、日数に数えない', /^未記録（.*測定値ではない）/.test(g.cell) && /温度記録 0日、後日の追記 27日/.test(g.note), g);
-    T('既存の温度記録表: 追記した温度は「未記録」', /^未記録（/.test(g.log), g.log);
+    const g = await p.evaluate(async () => { const a = await haccpMonthlyGen('2026-07'), t = await DOC_DEFS.find(d => d.key === 'temp_log').gen('2026-07'); const l1 = t.rows.find(r => r[0] === '07-01'); return { cell: a.rows[0][2], note: a.note, rows: JSON.stringify(a.rows), log: l1[2], logNote: l1[4] }; });
+    T('既存の月間記録: 追記した温度は「未記録」で、日数に数えない・内部向けの文を出さない', g.cell === '未記録' && /温度記録 0日/.test(g.note) && !/追記|転記/.test(g.note + g.rows), g);
+    T('既存の温度記録表: 追記した温度は「未記録」・備考に内部向けの文を出さない', g.log === '未記録' && !/追記/.test(g.logNote), g);
     T('業務アプリから開ける（書類・帳票と出店）', await p.getAttribute('#haccp-forms-link', 'href') === 'haccp.html' && await p.getAttribute('#ev-hygiene-link', 'href') === 'haccp.html#stand'); });
   const run = async () => { while (jobs.length) await jobs.shift()(); };
   await Promise.all([run(), run(), run(), run()]);
