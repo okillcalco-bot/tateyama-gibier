@@ -4759,7 +4759,7 @@ async function qrLabelPrefill() {
     } else {
       const yy = (document.getElementById('qrYear').value || reiwaFiscalYY()).padStart(2, '0');
       const kana = QR_SPECIES[sp].kana;
-      const r = await sb('GET', 'individuals', null, `?select=label_id&label_id=like.TGC-${yy}-${encodeURIComponent(kana)}*&order=label_id.desc&limit=1`);
+      const r = await sb('GET', 'individuals', null, `?select=label_id&label_id=like.TGC-${yy}-${encodeURIComponent(kana)}*&deleted_at=is.null&order=label_id.desc&limit=1`);
       let max = 0;
       if (r[0] && r[0].label_id) { const mm = r[0].label_id.match(/(\d+)$/); if (mm) max = parseInt(mm[1], 10); }
       document.getElementById('qrFrom').value = max + 1;
@@ -11796,7 +11796,7 @@ async function indShowNextNumbers() {
       const pre = sp ? getIndividualPrefix(sp, indGetVal('capture_city')) : null;
       if (!pre) { hint.textContent = '駆除外の個体: 種別（イノシシは市町村も）を選ぶと、駆除とは別の番号（例: TGC-08-アコ001）を案内します'; return; }
       const kp = `TGC-08-${pre}コ`;
-      const rows = await sb('GET', 'individuals', null, `?label_id=like.${encodeURIComponent(kp)}*&select=label_id&order=label_id.desc&limit=1`);
+      const rows = await sb('GET', 'individuals', null, `?label_id=like.${encodeURIComponent(kp)}*&deleted_at=is.null&select=label_id&order=label_id.desc&limit=1`);
       const n = rows.length ? (parseInt(String(rows[0].label_id).replace(kp, ''), 10) || 0) + 1 : 1;
       const next = kp + String(n).padStart(3, '0');
       hint.innerHTML = `駆除外の次の番号 → <strong>${esc2(next)}</strong>（駆除の番号・通し番号とは別。市役所の捕獲票・様式には出ません）`
@@ -11808,8 +11808,8 @@ async function indShowNextNumbers() {
     // （以前は削除済みも数えていたため、532を削除→再利用した後に「次は537」と案内していた）。
     const [sr, tr, mr] = await Promise.all([
       sb('GET', 'individuals', null, '?species=eq.イノシシ&serial_number=not.is.null&deleted_at=is.null&select=serial_number&order=serial_number.desc&limit=1'),
-      sb('GET', 'individuals', null, '?label_id=like.TGC-08-T*&select=label_id&order=label_id.desc&limit=1'),
-      sb('GET', 'individuals', null, '?label_id=like.TGC-08-M*&select=label_id&order=label_id.desc&limit=1'),
+      sb('GET', 'individuals', null, '?label_id=like.TGC-08-T*&deleted_at=is.null&select=label_id&order=label_id.desc&limit=1'),
+      sb('GET', 'individuals', null, '?label_id=like.TGC-08-M*&deleted_at=is.null&select=label_id&order=label_id.desc&limit=1'),
     ]);
     const nextNum = (rows, pre) => {
       if (!rows.length) return 1;
@@ -14716,7 +14716,7 @@ async function loadYield() {
   st.textContent = '最新のデータで計算しています…'; st.style.color = 'var(--text3)'; st.removeAttribute('role'); st.setAttribute('role', 'status');
   try {
     const [inds, packs] = await Promise.all([
-      sb('GET', 'individuals', null, '?select=label_id,species,weight_total&weight_total=gt.0&limit=200000'),
+      sb('GET', 'individuals', null, '?select=label_id,species,weight_total&weight_total=gt.0&deleted_at=is.null&limit=200000'),
       sb('GET', 'inventory', null, '?select=individual_id,part_name,weight_kg,ident_code,status,deleted_at&tier=eq.2&deleted_at=is.null&individual_id=not.is.null&limit=200000'),
     ]);
     const r = yieldCompute(inds, packs, yieldSpecies);
@@ -16715,13 +16715,15 @@ async function cityReportData(month) {
   const endEx = new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10);
   const [att, inds, cleans] = await Promise.all([
     sb('GET', 'attendance', null, `?work_date=gte.${start}&work_date=lt.${endEx}&select=work_date,staff_id,staff_name,clock_in,clock_out`),
-    sb('GET', 'individuals', null, `?capture_date=gte.${start}&capture_date=lt.${endEx}&species=eq.イノシシ&select=capture_date,intake_status,label_id`),
+    sb('GET', 'individuals', null, `?capture_date=gte.${start}&capture_date=lt.${endEx}&species=eq.イノシシ&deleted_at=is.null&select=capture_date,intake_status,label_id,serial_number`),
     sb('GET', 'cleaning_logs', null, `?cleaned_at=gte.${jstTs(start, '00:00:00')}&cleaned_at=lt.${jstTs(endEx, '00:00:00')}&select=room,staff_name,cleaned_at&limit=2000`)
   ]);
   const attByDay = {}, indByDay = {}, cleanByDay = {};
   att.forEach(a => { if (!a.clock_in) return; (attByDay[a.work_date] = attByDay[a.work_date] || new Set()).add(a.staff_id); });
-  // 市役所報告書の受入頭数はイノシシのみ。搬入待ち・テストデータは除外
-  inds.forEach(i => { if (i.intake_status === '搬入待ち' || /^仮-|TEST/.test(i.label_id || '')) return; indByDay[i.capture_date] = (indByDay[i.capture_date] || 0) + 1; });
+  // 市役所報告書の受入頭数はイノシシのみ。削除した登録（番号の付け直し・二重登録）・搬入待ち・テストデータは除外
+  // 2026-12-24: 削除済みを数えていて、10月分は3日で1頭ずつ多く出ていた（市から指摘）
+  const serials = [];
+  inds.forEach(i => { if (i.intake_status === '搬入待ち' || /^仮-|TEST/.test(i.label_id || '')) return; indByDay[i.capture_date] = (indByDay[i.capture_date] || 0) + 1; serials.push(i.serial_number); });
   // 清掃記録の担当は勤怠から決める（2026-09-18 沖）。清掃アプリの記録は、勤怠が無い日の補いにだけ使う
   cleans.forEach(c => { const d = jstParts(c.cleaned_at).ymd; (cleanByDay[d] = cleanByDay[d] || {})[c.room] = cityInitial(c.staff_name); });
   const attRows = {};
@@ -16730,7 +16732,22 @@ async function cityReportData(month) {
     const kaitai = cityCleanerFor('解体室', attRows[d]), seiniku = cityCleanerFor('精肉室', attRows[d]);
     cleanByDay[d] = { '解体室': cityInitial(kaitai), '精肉室': cityInitial(seiniku), '施設外周': cityInitial(kaitai) };
   });
-  return { y, m, days, month, attByDay, indByDay, cleanByDay };
+  return { y, m, days, month, attByDay, indByDay, cleanByDay, serials };
+}
+/* 受入計を、通し番号の数でも確かめる（番号は詰めて使うので、その月の最初〜最後の番号の数＝頭数になる）。合わなければ文で返す */
+function cityHeadsCheck(d) {
+  const total = Object.values(d.indByDay).reduce((a, b) => a + b, 0), s = (d.serials || []).filter(x => x != null).map(Number);
+  if (!total) return '';
+  const a = Math.min(...s), b = Math.max(...s), n = s.length ? b - a + 1 : 0;
+  if (s.length === total && new Set(s).size === total && n === total) return '';
+  return `受入計 ${total}頭が、通し番号の数と合いません（${s.length ? `${a}〜${b}番＝${n}頭` : '番号なし'}${total > s.length ? `・番号の無い個体 ${total - s.length}頭` : ''}）。二重登録や番号の抜けが無いか、台帳と見比べてください`;
+}
+/* 休みの日曜か: 日曜で、受入も特筆事項も無い日。業務日誌・点検・清掃を空欄にする（これまで提出前に手で消していた分）。
+   手で消していたとき、受入のあった日曜（10/18・3頭）まで消して提出していた。受入のある日曜は、ふつうの日と同じに出す。
+   日曜も解体を受ける 2027-01-04 からは、日曜を休みとして扱わない */
+const CITY_SUNDAY_OPEN_FROM = '2027-01-04';
+function cityDayOff(ds, d, notes) {
+  return new Date(ds + 'T00:00:00Z').getUTCDay() === 0 && ds < CITY_SUNDAY_OPEN_FROM && !d.indByDay[ds] && !(notes || []).length;
 }
 /* 清掃の担当（2026-09-18 沖）: 部屋ごとの担当のうち、その日いちばん遅くまでいた人（退勤時刻の遅い順）。
    沖（代表）と田口（社員・精肉担当）は基本的に清掃しない。担当が誰も出ていない日は 沖。
@@ -16909,7 +16926,7 @@ async function cityNotesData(month) {
   const get = async (label, fn) => { try { return await fn(); } catch (e) { out.errors.push(label); return []; } };
   const [notes, rad, waste, ng] = await Promise.all([
     get('特記事項（退勤時の入力）', () => sb('GET', 'daily_report_notes', null, `?note_date=gte.${start}&note_date=lt.${endEx}&deleted_at=is.null&select=note_date,note,author,created_at&order=created_at.asc&limit=1000`)),
-    get('放射性物質検査', () => sb('GET', 'individuals', null, `?radiation_result_date=gte.${start}&radiation_result_date=lt.${endEx}&species=eq.イノシシ&select=radiation_result_date,radiation_result&limit=2000`)),
+    get('放射性物質検査', () => sb('GET', 'individuals', null, `?radiation_result_date=gte.${start}&radiation_result_date=lt.${endEx}&species=eq.イノシシ&deleted_at=is.null&select=radiation_result_date,radiation_result&limit=2000`)),
     get('産廃の搬出', () => sb('GET', 'waste_weighings', null, `?weighed_on=gte.${start}&weighed_on=lt.${endEx}&deleted_at=is.null&select=weighed_on,net_kg&limit=500`)),
     get('施設チェック', () => sb('GET', 'facility_check_logs', null, `?check_date=gte.${start}&check_date=lt.${endEx}&result=eq.要改善&select=check_date,room,item,note&limit=500`)),
   ]);
@@ -17089,14 +17106,16 @@ async function cityReportExcel() {
     patch('目次', 'C15', { str: `収支（${plEra}分）` });
     // 1業務日誌
     patch('1業務日誌', 'E1', { str: era });
+    const off = new Set();   // 休みの日曜（空欄にする日）
+    for (let day = 1; day <= d.days; day++) { const ds = `${month}-${String(day).padStart(2, '0')}`; if (cityDayOff(ds, d, cityDayNotes(ds, d, inputs, notesExtra))) off.add(day); }
     const serial = (y, m, day) => Math.round((Date.UTC(y, m - 1, day) - Date.UTC(1899, 11, 30)) / 864e5);
     for (let r = 3; r <= 33; r++) {
       const day = r - 2;
       if (day <= d.days) {
         const ds = `${month}-${String(day).padStart(2, '0')}`;
         patch('1業務日誌', 'A' + r, { num: serial(d.y, d.m, day) });
-        patch('1業務日誌', 'C' + r, { num: (d.attByDay[ds] || new Set()).size });
-        patch('1業務日誌', 'D' + r, { num: d.indByDay[ds] || 0 });
+        patch('1業務日誌', 'C' + r, off.has(day) ? { blank: true } : { num: (d.attByDay[ds] || new Set()).size });
+        patch('1業務日誌', 'D' + r, off.has(day) ? { blank: true } : { num: d.indByDay[ds] || 0 });
         const notes = cityDayNotes(ds, d, inputs, notesExtra);
         patch('1業務日誌', 'E' + r, { str: notes.length ? notes.join('／') : ' ' });
         if (notes.length) {
@@ -17116,7 +17135,7 @@ async function cityReportExcel() {
     for (const r of CHECK_ROWS) {
       for (let day = 1; day <= 31; day++) {
         const col = cityColLetter(2 + day);
-        patch('2点検保守等実施記録', col + r, day <= d.days ? { str: '○' } : { blank: true });
+        patch('2点検保守等実施記録', col + r, day <= d.days && !off.has(day) ? { str: '○' } : { blank: true });
       }
     }
     const tempByDay = {};   // 'YYYY-MM-DD' → { 正規化した設備名: 値 }
@@ -17125,7 +17144,7 @@ async function cityReportExcel() {
     for (const eq of CITY_TEMP_ROWS) {
       for (let day = 1; day <= 31; day++) {
         const col = cityColLetter(2 + day);
-        if (day > d.days) { patch('2点検保守等実施記録', col + eq.row, { blank: true }); patch('2点検保守等実施記録', col + (eq.row + 1), { blank: true }); continue; }
+        if (day > d.days || off.has(day)) { patch('2点検保守等実施記録', col + eq.row, { blank: true }); patch('2点検保守等実施記録', col + (eq.row + 1), { blank: true }); continue; }
         const rec = (tempByDay[`${month}-${String(day).padStart(2, '0')}`] || {})[normEq(eq.label)];
         const v = rec ? Number(String(rec.value).replace(/[^\d.-]/g, '')) : eq.def;
         patch('2点検保守等実施記録', col + eq.row, { str: rec && rec.result === '要改善' ? '△' : '○' });
@@ -17142,7 +17161,7 @@ async function cityReportExcel() {
     for (let day = 1; day <= 31; day++) {
       const col = cityColLetter(2 + day);
       const ds = `${month}-${String(day).padStart(2, '0')}`;
-      const cl = day <= d.days ? (d.cleanByDay[ds] || {}) : null;
+      const cl = day <= d.days && !off.has(day) ? (d.cleanByDay[ds] || {}) : null;
       patch('3清掃記録', col + '3', (cl && cl['施設外周']) ? { str: cl['施設外周'] } : { blank: true });
       for (const r in dailyRows) patch('3清掃記録', col + r, (cl && cl[dailyRows[r]]) ? { str: cl[dailyRows[r]] } : { blank: true });
       const isSat = day <= d.days && new Date(d.y, d.m - 1, day).getDay() === 6;
@@ -17196,8 +17215,9 @@ async function cityReportExcel() {
     a.download = `TGC業務報告書_令和${d.y - 2018}年${d.m}月.xlsx`;
     a.click(); URL.revokeObjectURL(a.href);
     playFeedbackSound(true);
+    const headsNg = cityHeadsCheck(d); if (headsNg) warnSticky('⚠ ' + headsNg);
     if (notesExtra.errors.length) warnSticky('⚠ 業務日誌の特筆事項のうち、次を読み込めず空欄にしました: ' + notesExtra.errors.join('、') + '。Excel上で補ってください');
-    toast(`業務報告書（${era}）を生成しました。打合せ記録 ${mc ? '転記済み' : '未入力'}・収支 ${plRow ? plEra + '分を転記' : plEra + '分が未入力（空欄）'}。温度記録・点検の△✕はExcel上で仕上げてください`, plRow ? undefined : 'error');
+    toast(`業務報告書（${era}）を生成しました。受入計 ${Object.values(d.indByDay).reduce((a, b) => a + b, 0)}頭${off.size ? `・休みの日曜（${[...off].join('・')}日）は空欄` : ''}。打合せ記録 ${mc ? '転記済み' : '未入力'}・収支 ${plRow ? plEra + '分を転記' : plEra + '分が未入力（空欄）'}。温度記録・点検の△✕はExcel上で仕上げてください`, plRow ? undefined : 'error');
   } catch (e) {
     playFeedbackSound(false);
     toast('生成に失敗しました: ' + e.message, 'error');
@@ -17212,7 +17232,7 @@ async function cityReportFiscal() {
     const start = `${fy}-04-01`, endEx = `${fy + 1}-04-01`;
     const [att, inds] = await Promise.all([
       sb('GET', 'attendance', null, `?work_date=gte.${start}&work_date=lt.${endEx}&select=work_date,staff_id,clock_in&limit=5000`),
-      sb('GET', 'individuals', null, `?capture_date=gte.${start}&capture_date=lt.${endEx}&select=capture_date,species,intake_status,label_id&limit=5000`)
+      sb('GET', 'individuals', null, `?capture_date=gte.${start}&capture_date=lt.${endEx}&deleted_at=is.null&select=capture_date,species,intake_status,label_id&limit=5000`)
     ]);
     const byM = {};
     const key = ds => ds ? ds.slice(0, 7) : null;
@@ -17406,7 +17426,7 @@ async function radCopyForDaicho() {
   if (!month) { toast('月を選んでください', 'error'); return; }
   try {
     const rows = await sb('GET', 'individuals', null,
-      `?radiation_test_date=gte.${month}-01&radiation_test_date=lt.${nextMonthStr(month)}&select=label_id,radiation_test_date,radiation_result&order=radiation_test_date.asc,label_id.asc`);
+      `?radiation_test_date=gte.${month}-01&radiation_test_date=lt.${nextMonthStr(month)}&deleted_at=is.null&select=label_id,radiation_test_date,radiation_result&order=radiation_test_date.asc,label_id.asc`);
     if (!rows.length) { toast('その月の検査記録はありません', 'error'); return; }
     const text = rows.map(r => `${r.label_id.replace('TGC-08-', '')}\t${r.radiation_test_date}\t${r.radiation_test_date}\t${r.radiation_result || '検出下限値以下'}`).join('\n');
     const header = '個体番号\t検査日\t結果判明日\t結果\n';

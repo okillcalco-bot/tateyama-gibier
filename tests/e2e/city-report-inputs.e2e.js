@@ -90,6 +90,8 @@ function rowHt(xml, r) { const m = xml.match(new RegExp('<row r="' + r + '"[^>]*
       if (global.__notesFail) return r.fulfill({ status: 404, contentType: 'application/json', body: '{"code":"42P01","message":"relation does not exist"}' });
       return J(/2026-08-01/.test(u) ? [{ note_date: '2026-08-23', note: '解体体験（5名）', author: '沖浩志', created_at: '2026-08-23T09:00:00Z' }, { note_date: '2026-08-23', note: '取材（地元紙）', author: '沖浩志', created_at: '2026-08-23T10:00:00Z' }] : []);
     }
+    // 8/2（日）に2頭、8/3 に1頭。通し番号 102 が抜けている（検算で気づけるか）
+    if (/\/individuals\?capture_date/.test(u) && /2026-08-01/.test(u)) return J([['2026-08-02', 100], ['2026-08-02', 101], ['2026-08-03', 103]].map(([d, n]) => ({ capture_date: d, intake_status: null, label_id: 'TGC-08-T' + n, serial_number: n })));
     if (/radiation_result_date/.test(u)) return J(/2026-08-01/.test(u) ? [{ radiation_result_date: '2026-08-07', radiation_result: '検出下限値以下' }, { radiation_result_date: '2026-08-07', radiation_result: '検出下限値以下' }] : []);
     if (/waste_weighings/.test(u)) return J(/2026-08-01/.test(u) ? [{ weighed_on: '2026-08-12', net_kg: 410.5 }] : []);
     if (/facility_check_logs/.test(u) && /result=eq/.test(u)) return J(/2026-08-01/.test(u) ? [{ check_date: '2026-08-05', room: '冷蔵・冷凍庫', item: 'ユニット冷蔵庫', note: '庫内5℃' }] : []);
@@ -160,6 +162,16 @@ function rowHt(xml, r) { const m = xml.match(new RegExp('<row r="' + r + '"[^>]*
   T('ユニット冷蔵庫: 8/5 は要改善 → 上段△・下段 5、他の日は○・-1', cell(ck, 'G20') === '△' && cell(ck, 'G21') === 5 && cell(ck, 'C20') === '○' && cell(ck, 'C21') === -1, [cell(ck, 'G20'), cell(ck, 'G21'), cell(ck, 'C20'), cell(ck, 'C21')].join(' | '));
   T('冷凍庫(ホシザキ): アプリの「冷凍庫1（ホシザキ）」の記録 8/6 = -17 を拾い、他は -18', cell(ck, 'H41') === -17 && cell(ck, 'C41') === -18 && cell(ck, 'C47') === -20 && cell(ck, 'C39') === -60, [cell(ck, 'H41'), cell(ck, 'C41'), cell(ck, 'C47'), cell(ck, 'C39')].join(' | '));
   T('苦情: 「令和8年8月の苦情はありません」', cell(cp, 'B4') === '－' && cell(cp, 'E4') === '令和8年8月の苦情はありません', [cell(cp, 'B4'), cell(cp, 'E4')].join(' | '));
+
+  // 3b2) 休みの日曜は空欄。受入や特筆事項のある日曜は、ふつうの日と同じに出す（2026-12-24: 手で消していて、受入のあった10/18まで消えていた）
+  const cs0 = sheetXml(f8, '3清掃記録');
+  T('休みの日曜（8/9）は、出勤・受入・点検・温度・清掃が空欄', [cell(nj, 'C11'), cell(nj, 'D11'), cell(ck, 'K3'), cell(ck, 'K20'), cell(ck, 'K21'), cell(cs0, 'K4')].every(v => v === null), [cell(nj, 'C11'), cell(nj, 'D11'), cell(ck, 'K3'), cell(ck, 'K21')].join(' | '));
+  T('受入のある日曜（8/2・2頭）は、頭数も点検も出す', cell(nj, 'D4') === 2 && cell(ck, 'D3') === '○', [cell(nj, 'D4'), cell(ck, 'D3')].join(' | '));
+  T('特筆事項のある日曜（8/23）は、点検も出す', cell(nj, 'D25') === 0 && cell(ck, 'Y3') === '○', [cell(nj, 'D25'), cell(ck, 'Y3')].join(' | '));
+  T('日曜も解体を受ける 2027-01-04 からは、日曜を休みにしない', (await page.evaluate(() => [cityDayOff('2027-01-03', { indByDay: {} }, []), cityDayOff('2027-01-10', { indByDay: {} }, []), cityDayOff('2026-12-26', { indByDay: {} }, [])])).join() === 'true,false,false');
+  const warn8 = await page.evaluate(() => [...document.querySelectorAll('.toast-error')].map(x => x.textContent).join('｜'));
+  T('受入計を通し番号でも検算し、合わないときは画面に残す（3頭・100〜103番）', /受入計 3頭が、通し番号の数と合いません（100〜103番＝4頭）/.test(warn8), warn8);
+  T('番号が続いていれば、検算の警告は出ない', (await page.evaluate(() => cityHeadsCheck({ indByDay: { a: 2, b: 1 }, serials: [7, 9, 8] }))) === '');
 
   // 3c) 清掃記録の担当は勤怠から（2026-09-18）: 解体側＝解体担当で最後に帰った人、カット側＝精肉担当で最後に帰った人。沖・田口だけの日は沖
   const cs = sheetXml(f8, '3清掃記録');
