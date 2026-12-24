@@ -128,6 +128,11 @@ button:disabled { opacity: .6; }
       <label id="f-qty-label">数量（商品ごと）</label>
       <div id="f-products"></div>
       <label id="f-print-row"><input type="checkbox" id="f-print" checked>バーコードラベルも印刷する（袋に貼る・納品のときに読めます）</label>
+      <div id="f-size-row" style="display:none;"><label for="f-size">ラベルの紙の大きさ</label>
+        <select id="f-size" onchange="labelSizeSave(this.value)">
+          <option value="small">小（40×60mm・精肉ラベルと同じ紙）</option>
+          <option value="large">大（80×110mm・カラープリンタ TM-C3500）</option>
+        </select></div>
       <label id="f-note-label">メモ（任意）</label><input type="text" id="f-note" placeholder="例: 週末分">
       <div class="btnrow" style="margin-top:12px;">
         <button class="bigbtn b2" onclick="closeForm()">キャンセル</button>
@@ -400,6 +405,8 @@ async function openForm(type) {
   document.getElementById('scan-panel').style.display = type === '納品' ? 'block' : 'none';
   document.getElementById('f-print-row').style.display = type === '完成' ? 'block' : 'none';
   document.getElementById('f-print').checked = true;
+  document.getElementById('f-size-row').style.display = type === '完成' || type === 'ラベル' ? 'block' : 'none';
+  document.getElementById('f-size').value = labelSize();
   document.getElementById('f-save').textContent = type === 'ラベル' ? '🖨 印刷する' : '記録する';
   document.getElementById('f-staff').style.display = storeMode ? 'none' : '';
   const staffLabel = [...document.querySelectorAll('#form-area label')].find(l => l.textContent === '担当者');
@@ -530,7 +537,7 @@ async function saveForm() {
       if (updated.length !== invIds.length) throw new Error('袋の更新件数が一致しません');
     }
     if (formType === '完成' && document.getElementById('f-print').checked) {
-      try { await skuLabelsPrint(rows.map(r => ({ product: byId[r.pid], n: r.qty }))); }
+      try { await skuLabelsPrint(rows.map(r => ({ product: byId[r.pid], n: r.qty })), document.getElementById('f-size').value); }
       catch (e) { alert('完成は記録しましたが、ラベルを印刷できませんでした: ' + (e.message || e)); }
     }
     if (delivery) {
@@ -836,7 +843,11 @@ function scanCamStop() {
   const sku = document.getElementById('scan-sku-btn');
   sku.disabled = false; sku.textContent = '商品バーコードで＋1';
 }
-// ── 商品ラベル（40×60mm・精肉ラベルと同じ用紙）──
+// ── 商品ラベル（小 40×60mm・精肉ラベルと同じ用紙／大 80×110mm・カラーラベルプリンタ TM-C3500）──
+// 紙の大きさは端末ごとに覚える（プリンタは端末につながっているため）。覚えられない端末でも選べば刷れる
+const LABEL_MM = { small: '40×60mm', large: '80×110mm' };
+function labelSize() { try { return localStorage.getItem('outlet_label_size') === 'large' ? 'large' : 'small'; } catch (_) { return 'small'; } }
+function labelSizeSave(v) { try { localStorage.setItem('outlet_label_size', v); } catch (_) {} }
 // 表示の内容が登録されている商品（app_settings.product_labels）は、食品表示一式＋JANの1枚を刷る（2026-12-08）。
 // 登録が無い商品は、これまでどおり商品名とバーコードだけのラベル。
 //   product_labels = { maker:{name,addr,tel}, factory:{name,addr}, items:{ products.id: {title,kind,raw,amount?,months?|days?,storage?,note?,extra?:[[見出し,内容]]} } }
@@ -921,24 +932,71 @@ function skuLabelHtml(list, labels, today) {
     .full .bct { font-size:6pt; }`;
   return `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>商品ラベル</title><style>${css}</style></head><body>${body}</body></html>`;
 }
-async function skuLabelsPrint(list) {
+// 大きい紙のラベル（80×110mm）。中身は小さいラベルと同じ app_settings.product_labels から作る。
+//   文字は7.5pt、JANは基本寸法（1モジュール0.33mm・バーの高さ22.85mm）で刷る。小さい紙ではバーが29×8mmまで縮んでいる
+//   表のデザインラベルは別にあるので、これは裏に貼る表示用（2026-12-11 沖「表ラベルはあるから裏だけ」）
+function skuLabelHtmlLarge(list, labels, today) {
+  const items = labels.items || {}, mk = labels.maker || {}, fc = labels.factory || {};
+  const row = (k, v) => `<tr><th>${esc(k)}</th><td>${v}</td></tr>`;
+  const body = list.map(({ product, n }) => {
+    const code = productCodes[product.id], it = items[product.id];
+    const m = String(product.name).match(/(\d+\s*g)$/), title = it.title || product.name;
+    return `<div class="lb full lg" data-pid="${esc(product.id)}"><div class="t${title.length > 15 ? ' s' : ''}">${esc(title)}</div><table class="tb">
+      ${row('名称', esc(it.kind || ''))}
+      ${row('原材料名', esc(it.raw || ''))}
+      ${(it.extra || []).map(([k, v]) => row(k, esc(v))).join('')}
+      ${row('内容量', `<b class="big">${esc(it.amount || (m ? m[1] : ''))}</b>`)}
+      ${row('賞味期限', `<b class="big">${labelExpiry(it, today)}</b>`)}
+      ${row('保存方法', esc(it.storage || '−18℃以下'))}
+      ${row('製造者', [mk.name, mk.addr, mk.tel ? 'TEL ' + mk.tel : ''].filter(Boolean).map(x => `<span class="nw">${esc(x)}</span>`).join(' '))}
+      ${fc.name || fc.addr ? row('製造所', [fc.name, fc.addr].filter(Boolean).map(x => `<span class="nw">${esc(x)}</span>`).join(' ')) : ''}</table>
+      <div class="note">${esc(it.note || '中心まで十分加熱してください')}</div>
+      <div class="sp"></div>
+      <div class="foot"><div class="pm">${PLA_MARK_SVG}</div><div class="fb"><div class="bc">${barcodeSvg(code, 140)}</div><div class="bct">${esc(code)}</div></div></div></div>`.repeat(Math.max(0, n));
+  }).join('');
+  const css = `@page { size: 80mm 110mm; margin: 0; } * { box-sizing:border-box; margin:0; padding:0; }
+    .lb { width:80mm; height:110mm; font-family:'Meiryo','Yu Gothic','Noto Sans JP',sans-serif; color:#000; padding:3mm; display:flex; flex-direction:column; overflow:hidden; page-break-after:always; }
+    .lb > * { flex:none; }
+    .t { font-size:13pt; font-weight:bold; line-height:1.25; padding-bottom:1mm; border-bottom:.8pt solid #000; }
+    .t.s { font-size:11pt; }
+    .nw { display:inline-block; }
+    .tb { width:100%; border-collapse:collapse; font-size:7.5pt; line-height:1.35; margin-top:1mm; }
+    .tb th { width:20mm; text-align:left; vertical-align:top; font-weight:bold; padding:.4mm 1mm .4mm 0; }
+    .tb td { padding:.4mm 0; overflow-wrap:anywhere; }
+    .tb tr + tr th, .tb tr + tr td { border-top:.3pt solid #999; }
+    .big { font-size:10pt; }
+    .note { margin-top:1.5mm; border:.8pt solid #b3261e; color:#b3261e; font-weight:bold; font-size:8.5pt; text-align:center; padding:.8mm; }
+    .lb > .sp { flex:1 1 auto; }
+    .foot { display:flex; align-items:flex-end; justify-content:space-between; }
+    .pm svg { display:block; width:9mm; height:9mm; }
+    .bc svg { display:block; width:37.95mm; height:22.85mm; }
+    .bct { font-size:8.5pt; font-weight:bold; text-align:center; font-family:monospace; letter-spacing:1px; line-height:1.2; }`;
+  return `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>商品ラベル</title><style>${css}</style></head><body>${body}</body></html>`;
+}
+async function skuLabelsPrint(list, size) {
+  size = size === 'large' ? 'large' : 'small';
   list = list.filter(x => x.product && x.n > 0);
   if (!list.length) return;
   if (typeof JsBarcode !== 'function') throw new Error('バーコードの部品を読み込めませんでした（通信を確かめてください）');
   await productCodeEnsure(list.map(x => x.product));
   let labels = {};
   try { labels = await productLabelsLoad(); } catch (e) { throw new Error('商品の表示内容を読み込めませんでした（通信を確かめてください）'); }
-  const html = skuLabelHtml(list, labels);
+  if (size === 'large') {
+    // 大きいラベルは食品表示を読ませるためのもの。中身の登録が無い商品は、空欄のまま刷らずに止める
+    const none = list.filter(x => !(labels.items || {})[x.product.id]).map(x => x.product.name);
+    if (none.length) throw new Error('表示の内容（原材料など）が登録されていないので、大きいラベルは刷れません: ' + none.join('、') + '。この商品は「小」で刷ってください');
+  }
+  const html = size === 'large' ? skuLabelHtmlLarge(list, labels) : skuLabelHtml(list, labels);
   const iframe = document.createElement('iframe');
   iframe.id = 'sku-label-frame';
   iframe.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;border:none;opacity:0;';
   document.body.appendChild(iframe);
   const doc = iframe.contentDocument || iframe.contentWindow.document;
   doc.open(); doc.write(html); doc.close();
-  // 表示が40×60mmに入りきらない商品があれば刷らない（表示の欠けたラベルを出さない）
+  // 表示が紙に入りきらない商品があれば刷らない（表示の欠けたラベルを出さない）
   const over = [...new Set([...doc.querySelectorAll('.lb.full')].filter(l => l.scrollHeight > l.clientHeight + 1)
     .map(l => (products.find(p => String(p.id) === l.dataset.pid) || {}).name || l.dataset.pid))];
-  if (over.length) { try { iframe.remove(); } catch (_) {} throw new Error('表示が40×60mmに入りきりません: ' + over.join('、') + '。原材料などの文字数を見直してください'); }
+  if (over.length) { try { iframe.remove(); } catch (_) {} throw new Error('表示が' + LABEL_MM[size] + 'に入りきりません: ' + over.join('、') + '。原材料などの文字数を見直してください'); }
   iframe.contentWindow.focus();
   iframe.contentWindow.print();
   setTimeout(() => { try { iframe.remove(); } catch (_) {} }, 8000);
@@ -947,7 +1005,7 @@ async function labelOnlyPrint() {
   const byId = {}; products.forEach(p => byId[p.id] = p);
   const list = [...document.querySelectorAll('.f-qty')].map(el => ({ product: byId[el.dataset.pid], n: parseInt(el.value) || 0 })).filter(x => x.n > 0);
   if (!list.length) { toast('印刷する枚数を入れてください'); return; }
-  try { await skuLabelsPrint(list); toast(`ラベル ${list.reduce((a, x) => a + x.n, 0)}枚を印刷に送りました`); }
+  try { await skuLabelsPrint(list, document.getElementById('f-size').value); toast(`ラベル ${list.reduce((a, x) => a + x.n, 0)}枚を印刷に送りました`); }
   catch (e) { alert('ラベルを印刷できませんでした: ' + (e.message || e)); }
 }
 
