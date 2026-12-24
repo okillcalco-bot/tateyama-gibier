@@ -9,6 +9,7 @@
 //     6. 通信が切れても、袋が2件にならない。続きの記録は赤い帯に残り、送り直せて、二重に足さない
 //     7. 取り消すと在庫も店頭在庫も戻る。全部取り消したら原料も戻せる
 //     8. スキャナの Enter で、直前に押したボタンがもう一度押されない
+//    10. 区分（TGC・アルコ惣菜・アルコ食肉製品）: 商品が区分ごとに並び、同じ袋を区分をまたいで使えない。区分の無い商品は作れない
 //     9. 1280×800 で「登録」まで見える。スマホ幅でも横にはみ出さない
 const { chromium } = require('/opt/node22/lib/node_modules/playwright');
 const path = require('path'), fs = require('fs');
@@ -24,10 +25,11 @@ function db() {
   const inv = (id, code, o) => ({ id, ident_code: 'TGC-99-X-' + id, scan_code: code, part_name: 'モモ', process_type: 'モモ', weight: 2.5, weight_kg: 2.5, species: 'イノシシ', individual_id: 'TGC-99-T001', individual_code: 'TGC-99-T001', grade: '上', status: '在庫', tier: 2, deleted_at: null, ...o });
   return {
     products: [{ id: 'pa', name: 'テスト味付け肉 甘辛 250g', stock_qty: 5, base_item_id: '77', category: '小売', deleted_at: null }, { id: 'pb', name: 'テスト味付け肉 甘辛 120g', stock_qty: null, base_item_id: null, category: '小売', deleted_at: null },
-      { id: 'pc', name: 'テスト表示なし 100g', stock_qty: 0, category: '小売', deleted_at: null }],
-    app_settings: [{ key: 'product_barcodes', value: { map: { pa: J('901'), pb: J('902'), pc: J('903') } } },
+      { id: 'pc', name: 'テスト表示なし 100g', stock_qty: 0, category: '小売', deleted_at: null }, { id: 'pd', name: '味付けミンチ 山さんが 210g', stock_qty: 0, category: '小売', deleted_at: null }, { id: 'pe', name: 'テスト区分なし 100g', stock_qty: 0, category: '小売', deleted_at: null }],
+    app_settings: [{ key: 'product_barcodes', value: { map: { pa: J('901'), pb: J('902'), pc: J('903'), pd: J('904'), pe: J('905') } } },
       { key: 'product_labels', value: { maker: { name: 'テスト合同会社', addr: 'テスト県テスト市本町1-1', tel: '000-0000-0000' }, factory: { name: 'テスト工房', addr: 'テスト県テスト市二丁目2-2' },
-        items: { pa: { title: 'テスト味付け肉（甘辛味）', kind: '味付け肉', raw: RAW, amount: '250g', months: 6 }, pb: { title: 'テスト味付け肉（甘辛味）', kind: '味付け肉', raw: RAW, months: 6 } } } }],
+        items: { pa: { title: 'テスト味付け肉（甘辛味）', kind: '味付け肉', raw: RAW, amount: '250g', months: 6, line: 'tgc' }, pb: { title: 'テスト味付け肉（甘辛味）', kind: '味付け肉', raw: RAW, months: 6, line: 'tgc' },
+          pd: { title: '山さんが', kind: '惣菜半製品', raw: RAW, months: 6 }, pe: { title: 'テスト', kind: 'テスト', raw: RAW, months: 6 } } } }],
     staff: [{ name: 'テスト作業者', is_active: true, deleted_at: null }],
     individuals: [lab('001', '館山市', '検出下限値以下'), lab('002', '南房総市', '検出下限値以下'), lab('003', '館山市', null), lab('004', '館山市', '検出下限値以下')],
     inventory: [inv('m1', '20000001'), inv('m2', '20000002', { individual_id: 'TGC-99-T002', individual_code: 'TGC-99-T002' }), inv('m3', '20000003', { individual_id: 'TGC-99-T003', individual_code: 'TGC-99-T003' }),
@@ -107,7 +109,9 @@ const report = extra => { let ok = 0; results.forEach(([n, c, g]) => { console.l
 
   // ── 1. 読み取り
   let D = db(), net = { log: [] }, p = await open(D, net);
-  ck('1) 表示の登録がある商品だけを選べる', JSON.stringify(await p.$$eval('.pbtn', b => b.map(x => x.textContent))) === JSON.stringify(['テスト味付け肉 甘辛 120g', 'テスト味付け肉 甘辛 250g']), await p.textContent('#prod'));
+  ck('1) 表示の登録がある商品だけを選べる', JSON.stringify(await p.$$eval('.pbtn', b => b.map(x => x.textContent))) === JSON.stringify(['テスト味付け肉 甘辛 120g', 'テスト味付け肉 甘辛 250g', '味付けミンチ 山さんが 210g']), await p.textContent('#prod'));
+  ck('10) 商品が区分ごとに並ぶ（「味付けミンチ 山さんが」はアルコの惣菜）', /TGC（味付け肉）.*甘辛 120g.*甘辛 250g.*アルコ（惣菜）.*山さんが/s.test(await p.textContent('#prod')), await p.textContent('#prod'));
+  await scan(p, J('905')); ck('10) 区分の決まっていない商品は作れない', /ng\|.*どれか決まっていない/.test(await say(p)), await say(p));
   await scan(p, J('901')); ck('1) JANを読むと商品が決まる', /ok\|商品: テスト味付け肉 甘辛 250g/.test(await say(p)), await say(p));
   await scan(p, J('903')); ck('1) 表示の登録が無い商品は理由を出す', /ng\|.*登録されていない/.test(await say(p)), await say(p));
   await scan(p, '4900000000000'); ck('1) 知らないJANは理由を出す', /ng\|.*登録のない商品/.test(await say(p)), await say(p));
@@ -138,7 +142,7 @@ const report = extra => { let ok = 0; results.forEach(([n, c, g]) => { console.l
   ck('4) 線: 原料の重さは袋につき1回だけ（合計5.0kg）', L.reduce((s, x) => s + (x.weight || 0), 0) === 5, L.map(x => x.weight));
   ck('4) 線: まとまり→袋', D.processing_log.some(x => x.parent_ident_code === batch && x.child_ident_code === k.ident_code && x.result_weight_kg === .253), '');
   const mv = D.product_movements;
-  ck('4) 完成の記録（センター・原料の重さ入り）と店頭在庫＋1', mv.length === 1 && mv[0].movement_type === '完成' && mv[0].qty === 1 && mv[0].destination === 'センター' && /原料 イノシシ肉 5\.00kg/.test(mv[0].note) && mv[0].note.includes(batch) && D.products[0].stock_qty === 6, [mv, D.products[0].stock_qty]);
+  ck('4) 完成の記録（センター・原料の重さ入り）と店頭在庫＋1', mv.length === 1 && mv[0].movement_type === '完成' && mv[0].qty === 1 && mv[0].destination === 'センター' && /TGC（味付け肉） 原料 イノシシ肉 5\.00kg/.test(mv[0].note) && mv[0].note.includes(batch) && D.products[0].stock_qty === 6, [mv, D.products[0].stock_qty]);
   ck('4) BASEにも新しい数を送る', D.baseCalls.length === 1 && D.baseCalls[0].p_stock === 6 && D.baseCalls[0].p_item_id === '77', D.baseCalls);
   // 載せたまま2回目
   { const s = await go(p); ck('3) 同じ袋を載せたままでは2回登録できない', s.off && /次の袋に載せかえて/.test(s.j), s); }
@@ -197,7 +201,8 @@ const report = extra => { let ok = 0; results.forEach(([n, c, g]) => { console.l
   // 開き直し
   await p.context().close(); p = await open(D, net, { serial: false });
   ck('4) 開き直しても今日の袋が出る', (await p.$$('.pk')).length === packs().length, String(packs().length));
-  await p.click('[data-pid=pa]'); await scan(p, '20000001'); ck('2) 今日あけた袋の続きは使える', /ok\|原料/.test(await say(p)) && /使用中/.test(await p.textContent('#mats')), await say(p));
+  await p.click('[data-pid=pd]'); await scan(p, '20000001'); ck('10) TGCの商品にあけた袋は、アルコの惣菜には使えない', /ng\|20000001.*TGC（味付け肉）の商品にあけた袋/.test(await say(p)) && (await p.$$('.mat')).length === 0, await say(p));
+  await p.click('#prod-change'); await p.click('[data-pid=pa]'); await scan(p, '20000001'); ck('2) 今日あけた袋の続きは使える', /ok\|原料/.test(await say(p)) && /使用中/.test(await p.textContent('#mats')), await say(p));
   // 手入力（はかりが無くても作れる）
   await p.click('#scale-btn'); ck('3) はかりをつなげないブラウザでは理由を出す', /ng\|このブラウザでは/.test(await say(p)), await say(p));
   await p.click('#man-btn'); await p.fill('#man', '250'); const w0 = D.processing_log.length; await p.keyboard.press('Enter'); await p.click('#go'); await p.waitForTimeout(900);
@@ -205,6 +210,9 @@ const report = extra => { let ok = 0; results.forEach(([n, c, g]) => { console.l
   ck('4) 続きの袋では、原料の重さを2回数えない', D.processing_log.slice(w0).reduce((s, x) => s + (x.weight || 0), 0) === 0, D.processing_log.slice(w0));
   await p.focus('#man'); await p.keyboard.type('20000005'); await p.keyboard.press('Enter'); await p.waitForTimeout(250);
   ck('8) 重さの欄にカーソルがあるまま袋を読んでも、重さにならない', /ng\|20000005/.test(await say(p)) && (await p.inputValue('#man')) === '', await say(p));
+  await scan(p, J('904')); ck('10) 区分の違う商品に変えると、あけた袋を外して知らせる', /ng\|商品: 味付けミンチ 山さんが 210g。20000001 は.*外しました/.test(await say(p)) && (await p.$$('.mat')).length === 0, await say(p));
+  const LN = await p.evaluate(() => ['味付け肉 うま辛 250g', '味付けミンチ つくね串 200g', '味付けミンチ ミニバーグ 200g', '味付けミンチ 山さんが 210g', '猪肉まん', '猪餃子', '猪コロッケ', '猪もつ煮', '猪ソーセージ', '猪の燻製', '猪生ハム', '猪ジャーキー', 'イノシシ スライス2mm 300g'].map(n => productLineOf(n)).concat(productLineOf('イノシシジャーキー キューブ 50g', { kind: '犬用おやつ' }), productLineOf('なんでも', { line: 'souzai' }), productLineOf('味付け肉', { line: '打ち間違い' })));
+  ck('10) 区分の決め方', LN.join() === 'tgc,tgc,tgc,souzai,souzai,souzai,souzai,souzai,shokuniku,shokuniku,shokuniku,shokuniku,,pet,souzai,', LN);
   // 全部取り消して原料を戻す
   D = db(); net = { log: [] }; await p.context().close(); p = await open(D, net, { serial: false });
   await p.click('[data-pid=pa]'); await scan(p, '20000001'); await p.click('#man-btn'); await p.fill('#man', '250'); await p.click('#go'); await p.waitForTimeout(800);

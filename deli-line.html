@@ -6,6 +6,7 @@
 <title>惣菜・小売ライン | 館山ジビエセンター</title>
 <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
 <script src="product-label.js?v=20261225"></script>
+<script src="product-line.js?v=20261225"></script>
 <style>
 :root {
   --bg: #f5f6f2; --surface: #ffffff; --surface2: #eff1ea; --border: #dfe3d6; --gold: #8d6a1d; --gold2: #97772a;
@@ -34,6 +35,9 @@ select, input[type=number], input[type=text] { min-height: 48px; padding: 6px 10
 .no { display: inline-flex; width: 26px; height: 26px; border-radius: 50%; background: var(--gold); color: #fff; align-items: center; justify-content: center; font-size: 15px; flex: none; }
 .pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
 .pbtn { min-height: 64px; padding: 8px 10px; border: 2px solid var(--border); border-radius: 10px; background: #fff; font-weight: 700; font-size: 16px; text-align: left; line-height: 1.35; }
+.gl { font-weight: 700; margin: 12px 0 6px; display: flex; align-items: center; gap: 8px; } .gl:first-child { margin-top: 0; }
+.ln { display: inline-block; padding: 2px 10px; border-radius: 6px; font-size: 14.5px; font-weight: 700; color: #fff; background: #2f7029; white-space: nowrap; }
+.ln.souzai { background: #8a4b00; } .ln.shokuniku { background: #7d2f4f; } .ln.pet { background: #46527a; }
 .picked { display: flex; align-items: center; gap: 12px; }
 .picked b { font-size: 24px; line-height: 1.3; flex: 1; }
 .mat { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 6px; }
@@ -96,6 +100,7 @@ dialog .btn { display: block; width: 100%; margin-top: 8px; min-height: 58px; }
   </div>
   <details class="card"><summary>使い方と、機材のつなぎ方</summary><ul>
     <li>商品は、画面で選ぶか、商品のバーコード（JAN）を読みます。原料は、袋のQRか8桁を読みます。どの画面の状態でも、読むだけで入ります。</li>
+    <li>商品は、TGC（味付け肉）・アルコ（惣菜）・アルコ（食肉製品）に分かれています。1つの原料の袋を、違う区分の商品には使えません（どちらが何kg使ったか分からなくなるため）。</li>
     <li>袋をはかりに載せて「登録してラベルを出す」を押すと、在庫と店頭在庫が1つ増え、ラベルが1枚出ます。</li>
     <li>内容量より軽い袋（計量法で認められた差を超えるもの）は登録できません。</li>
     <li>はかり: A&amp;D の Bluetooth はかり＋受信機 AD-8541-PC をUSBに挿し、「はかりをつなぐ」を押します。次からは自動でつながります（Windows の Chrome か Edge）。</li>
@@ -152,6 +157,8 @@ function ask(text, buttons) {   // 大きいボタンの確認。返り値は押
 
 /* ── 商品 ── */
 const labelOf = p => p && (labels.items || {})[p.id];
+const lineOf = p => p ? productLineOf(p.name, labelOf(p)) : null;
+const lineTag = k => `<span class="ln ${k}">${esc(productLineLabel(k))}</span>`;
 function nominalG(p) {
   const it = labelOf(p);
   const m = String((it && it.amount) || '').match(/^(\d+(?:\.\d+)?)\s*g/) || String(p.name).match(/(\d+(?:\.\d+)?)\s*g$/);
@@ -172,9 +179,16 @@ async function pickProduct(p) {
   if (!labelOf(p)) { say('ng', `「${p.name}」は表示の内容（原材料など）が登録されていないので、ここでは作れません`); return; }
   if (!productCodes[p.id]) { say('ng', `「${p.name}」はJANコードが決まっていないので、ここでは作れません`); return; }
   if (!nominalG(p)) { say('ng', `「${p.name}」は内容量（g）が分からないので、ここでは作れません`); return; }
+  if (!lineOf(p)) { say('ng', `「${p.name}」は、TGC・アルコ惣菜・アルコ食肉製品のどれか決まっていないので、ここでは作れません。事務所へ知らせてください`); return; }
   if (st.product && String(st.product.id) === String(p.id)) { say('ok', `商品はもう「${p.name}」になっています`); return; }
   // 商品を変えたら、まとまりを分ける（原料の残りはそのまま使える）
   st.product = p; st.batch = null; $('tare').value = lsGet('deli_tare_' + p.id) || '';
+  // 区分（TGC・アルコ惣菜・アルコ食肉製品）をまたいで同じ袋を使うと、どちらが何kg使ったか分からなくなる
+  const off = st.mats.filter(m => m.opened && m.line !== lineOf(p));
+  if (off.length) {
+    st.mats = st.mats.filter(m => !off.includes(m));
+    say('ng', `商品: ${p.name}。${off.map(m => m.scan_code).join('・')} は${productLineLabel(off[0].line)}の商品にあけた袋なので外しました。${productLineLabel(lineOf(p))}用の袋を読んでください`); render(); return;
+  }
   say('ok', st.mats.length ? `商品: ${p.name}（原料はそのまま使います）` : `商品: ${p.name}。次に、原料の袋のQRを読んでください`);
   render();
 }
@@ -220,9 +234,10 @@ async function matAdd(q, shown) {
   if (m.status === '加工済') {
     // この画面で今日あけた袋の続き（画面を開き直したときなど）なら使える
     let l = [];
-    try { l = await sb('GET', 'processing_log', null, `?parent_ident_code=eq.${enc(m.ident_code)}&child_ident_code=like.TGC-DLB-*&select=child_ident_code,created_at&order=created_at.desc&limit=1`); } catch (e) { say('ng', `${shown}: 読み込めませんでした${why(e)}`); return; }
+    try { l = await sb('GET', 'processing_log', null, `?parent_ident_code=eq.${enc(m.ident_code)}&child_ident_code=like.TGC-DLB-*&select=child_ident_code,process_type,created_at&order=created_at.desc&limit=1`); } catch (e) { say('ng', `${shown}: 読み込めませんでした${why(e)}`); return; }
     if (!l.length || Date.now() - new Date(l[0].created_at) > 3 * 864e5) { say('ng', `${shown}（${name}）は、もう加工に使った袋です`); return; }
-    m.opened = true;
+    m.opened = true; m.line = lineOf(products.find(p => p.name === l[0].process_type) || { name: l[0].process_type });
+    if (st.product && m.line !== lineOf(st.product)) { say('ng', `${shown}（${name}）は${productLineLabel(m.line)}の商品にあけた袋です。${productLineLabel(lineOf(st.product))}の商品には、別の袋を使ってください`); return; }
   } else if (m.status !== '在庫') { say('ng', `${shown}（${name}）は在庫表で「${m.status}」です。この袋が手元にあるなら、使う前に事務所へ知らせてください`); return; }
   const same = st.mats.find(x => spKey(x.species) !== spKey(m.species));
   let mode = 'add';
@@ -431,9 +446,9 @@ async function batchOpen(op) {
       return m.labels.length === 1 ? [row(m, m.labels[0], w)] : [row(m, null, w), ...m.labels.map(l => row(m, l, null))]; }));
   } catch (e) { await back(); throw e; }
   const kg = taken.reduce((s, m) => s + kgOf(m), 0);
-  taken.forEach(m => { m.opened = true; m.mine = code; });
+  taken.forEach(m => { m.opened = true; m.mine = code; m.line = lineOf(st.product); });
   const species = st.mats[0].species;
-  return { code, n: 0, product: st.product, species, note: `惣菜・小売ラインから自動（${code}）原料 ${species}肉 ${kg > 0 ? kg.toFixed(2) + 'kg' : '前のまとまりの残り'}` };
+  return { code, n: 0, product: st.product, species, note: `惣菜・小売ラインから自動（${code}）${productLineLabel(lineOf(st.product))} 原料 ${species}肉 ${kg > 0 ? kg.toFixed(2) + 'kg' : '前のまとまりの残り'}` };
 }
 async function packPost(batch, net, op) {
   const pre = `TGC-DL-${ymd()}-`, now = new Date().toISOString();
@@ -566,7 +581,7 @@ async function cancelPack(i) {
     // このまとまりの袋が全部なくなったら、原料も在庫に戻せる
     const mine = st.mats.filter(m => m.mine === p.batch);
     if (!batchCount(p.batch) && mine.length && await ask(`このまとまりの袋は全部取り消しました。\n原料（${mine.map(m => m.scan_code).join('・')}）を在庫に戻しますか？`, [['yes', '在庫に戻す'], ['no', 'そのまま続けて使う']]) === 'yes') {
-      for (const m of mine) { await sb('PATCH', 'inventory', { status: '在庫', updated_at: new Date().toISOString() }, `?id=eq.${m.id}&status=eq.${enc('加工済')}`); m.opened = false; delete m.mine; }
+      for (const m of mine) { await sb('PATCH', 'inventory', { status: '在庫', updated_at: new Date().toISOString() }, `?id=eq.${m.id}&status=eq.${enc('加工済')}`); m.opened = false; m.line = null; delete m.mine; }
       st.mats = st.mats.filter(m => !mine.includes(m)); st.batch = null; say('ok', '原料を在庫に戻しました');
     }
   } catch (e) { say('ng', `取り消しの途中で失敗しました${why(e)}。一覧を確かめてください`); }
@@ -581,8 +596,9 @@ function render() {
   if (pk !== prodKey) {   // 重さが動くたびに商品のボタンを作り直さない（押せなくなるため）
     prodKey = pk;
     $('prod').innerHTML = st.product
-      ? `<div class="picked"><b>${esc(st.product.name)}</b><button class="btn" type="button" id="prod-change" ${busy ? 'disabled' : ''}>変える</button></div>`
-      : `<div class="pgrid">${products.filter(labelOf).map(p => `<button type="button" class="pbtn" data-pid="${esc(p.id)}">${esc(p.name)}</button>`).join('') || '<span class="hint">作れる商品がありません</span>'}</div>`;
+      ? `<div class="picked"><b>${lineTag(lineOf(st.product))}<br>${esc(st.product.name)}</b><button class="btn" type="button" id="prod-change" ${busy ? 'disabled' : ''}>変える</button></div>`
+      : Object.keys(PRODUCT_LINES).map(k => [k, products.filter(p => labelOf(p) && lineOf(p) === k)]).filter(x => x[1].length)
+        .map(([k, ps]) => `<div class="gl">${lineTag(k)}</div><div class="pgrid">${ps.map(p => `<button type="button" class="pbtn" data-pid="${esc(p.id)}">${esc(p.name)}</button>`).join('')}</div>`).join('') || '<span class="hint">作れる商品がありません</span>';
   }
   const mk = JSON.stringify([st.mats.map(m => [m.id, m.opened]), st.product && st.product.id, busy]);
   if (mk !== render.mk) {
