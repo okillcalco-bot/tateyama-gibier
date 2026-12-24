@@ -312,6 +312,7 @@ function rcLabelSettings(r) { return Object.assign({}, RC_LABEL_DEFAULT, r.label
 // 原料原産地名の既定: いちばん重い原材料が肉なら「いのしし肉（千葉県産）」
 function rcOriginDefault(r) {
   const first = ((r.nutrition || {}).ingredients || [])[0] || '';
+  if (/（[^）]*産）$/.test(first)) return first;   // 原材料名に産地が書いてあれば重ねて付けない（「（千葉県産）（千葉県産）」になっていた）
   if (/いのしし|しか/.test(first)) return first + '（千葉県産）';
   return first ? first + '（国産）' : '';
 }
@@ -385,7 +386,7 @@ async function rcLabelSaveSettings() {
     const el = document.getElementById('rc-lb-saved'); if (el) el.textContent = '保存しました';
   } catch (e) { toast('表示の設定を保存できませんでした: ' + sbSafeMsg(e), 'error'); }
 }
-function rcLabelPrint(kind) {
+function rcLabelPrint(kind, opts) {
   const r = rcLabelCurrent; if (!r) return;
   const d = rcLabelData(r);
   // 40×60mm では見出しを1行に収めるため「1袋250gあたり」の短い書き方にする
@@ -411,6 +412,35 @@ function rcLabelPrint(kind) {
       if (k === '内容量' && rows[i + 1] && rows[i + 1][0] === '消費期限') { lines.push(`<div><b>内容量</b> ${esc2(v)}　<b>消費期限</b> ${esc2(rows[i + 1][1])}</div>`); i++; }
       else lines.push(`<div><b>${esc2(k)}</b> ${esc2(v)}</div>`); }
     body = `<div class="n">${esc2(d.name)}</div><div class="ik">${lines.join('')}</div>${nut}`;
+  } else if (kind === 'back80') {
+    // 裏ラベル（幅80×長さ110mm・カラーラベルプリンタ TM-C3500 用。2026-12-11 沖「表ラベルはあるから裏だけでいい」）
+    // 表は今のデザインのまま。裏に義務表示を読みやすい大きさ（一括表示 7.5pt）で全部入れ、加熱の注意とJANを下に置く。
+    // TM-C3500 はBrotherのような左の印字ずれが無いので、余白は上下左右3mm。
+    css = `@page{size:80mm 110mm;margin:0}*{box-sizing:border-box;margin:0;padding:0}
+      body{width:80mm;height:110mm;font-family:'Meiryo','Yu Gothic','Noto Sans JP',sans-serif;color:#111;overflow:hidden}
+      .bk{width:80mm;height:110mm;padding:3mm;display:flex;flex-direction:column}
+      .n{font-size:11pt;font-weight:bold;line-height:1.25;padding-bottom:1mm;border-bottom:.8pt solid #111}
+      .ik{width:100%;border-collapse:collapse;font-size:7.5pt;line-height:1.35;margin-top:1mm}
+      .ik th{width:19mm;text-align:left;vertical-align:top;font-weight:bold;padding:.35mm 1mm .35mm 0;white-space:nowrap}
+      .ik td{padding:.35mm 0;overflow-wrap:anywhere}
+      .ik tr+tr th,.ik tr+tr td{border-top:.3pt solid #bbb}
+      .nl{border:.8pt solid #111;margin-top:1.5mm;padding:1mm 1.6mm;font-size:7.5pt}
+      .nl .h{font-weight:bold;border-bottom:.5pt solid #111;padding-bottom:.3mm;margin-bottom:.3mm}
+      .nl .g{display:grid;grid-template-columns:1fr 1fr;column-gap:4mm}
+      .nl .r{display:flex;justify-content:space-between;line-height:1.4}
+      .nl .f{font-size:5.5pt;color:#444;margin-top:.3mm}
+      .wn{margin-top:1.5mm;border:.8pt solid #b3261e;color:#b3261e;font-weight:bold;font-size:8pt;text-align:center;padding:.8mm}
+      .sp{flex:1 1 auto}
+      .jan{flex:none;display:flex;flex-direction:column;align-items:center}
+      .jan svg{display:block;width:34mm;height:10mm}
+      .jan .t{font-size:7pt;font-family:monospace;letter-spacing:.6px}`;
+    const nut = `<div class="nl"><div class="h">栄養成分表示（${esc2(d.basis.label)}）</div><div class="g">${RC_MAIN.map(m => `<div class="r"><span>${m.k}</span><span>${rcFmt(d.basis.vals[m.k], m.d)}${m.u}</span></div>`).join('')}</div><div class="f">推定値（日本食品標準成分表（八訂）による計算値）</div></div>`;
+    const heat = d.st.product_type === '冷凍' ? /加熱して/.test(d.st.need_heating || '') : true;
+    const jan = opts && /^\d{13}$/.test(opts.jan || '') && typeof makeEan13SVG === 'function'
+      ? `<div class="jan">${makeEan13SVG(opts.jan)}<div class="t">${esc2(opts.jan)}</div></div>` : '';
+    body = `<div class="bk"><div class="n">${esc2(d.name)}</div>
+      <table class="ik">${d.rows.filter(([k]) => k !== '名称').map(([k, v]) => `<tr><th>${esc2(k)}</th><td>${k === '製造者' ? esc2(RC_MAKER) + '<br>' + esc2(RC_MAKER_ADDR) : esc2(v)}</td></tr>`).join('')}</table>
+      ${nut}${heat ? '<div class="wn">中心部まで十分に加熱してお召し上がりください</div>' : ''}<div class="sp"></div>${jan}</div>`;
   } else {
     // 栄養成分・原材料だけの補助ラベル（40×60mm・精肉ラベルの隣に貼る）
     css = `@page{size:40mm 60mm;margin:0}*{box-sizing:border-box;margin:0;padding:0}body{width:40mm;height:60mm;font-family:'Meiryo','Yu Gothic',sans-serif;padding:1.8mm .5mm 3mm 4.5mm;overflow:hidden;color:#000}.n{font-size:8pt;font-weight:bold;border-bottom:.5pt solid #000;padding-bottom:.4mm;line-height:1.2}.i{font-size:5.5pt;line-height:1.25;margin-top:.6mm}.i b{font-weight:bold}.nl{border:.6pt solid #000;padding:.8mm 1mm;margin-top:1mm;font-size:6.5pt}.nl .h{font-weight:bold;border-bottom:.4pt solid #000;margin-bottom:.4mm;padding-bottom:.2mm;font-size:6pt}.nl .r{display:flex;justify-content:space-between;line-height:1.35}.nl .f{font-size:3.8pt;color:#333;margin-top:.4mm}.mk{font-size:4pt;color:#333;margin-top:.8mm;line-height:1.25}`;
@@ -419,6 +449,20 @@ function rcLabelPrint(kind) {
   const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><style>${css}</style></head><body>${body}</body></html>`;
   if (typeof pmPrintLabelHtml === 'function') pmPrintLabelHtml(html);
   else { const w = window.open('', '_blank'); w.document.write(html); w.document.close(); w.print(); }
+}
+
+// 裏ラベル（80×110mm）: 紐づいた商品のJAN（app_settings.product_barcodes）を探してから刷る。読めなければJAN無しで刷り、画面に出す
+async function rcLabelPrintBack() {
+  const r = rcLabelCurrent; if (!r) return;
+  let jan = null;
+  if (r.product_id) {
+    try {
+      const rows = await sb('GET', 'app_settings', null, '?key=eq.product_barcodes&select=value');
+      const map = (rows && rows[0] && rows[0].value && rows[0].value.map) || {};
+      if (/^\d{13}$/.test(map[r.product_id] || '')) jan = map[r.product_id];
+    } catch (e) { toast('JANを読めませんでした。JANなしで印刷します（' + sbSafeMsg(e) + '）', 'error'); }
+  }
+  rcLabelPrint('back80', { jan });
 }
 
 /* 加工調理タブの商品カードに、紐づいた料理を出す（loadProducts の最後から呼ばれる） */
