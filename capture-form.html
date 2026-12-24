@@ -843,7 +843,9 @@ textarea { min-height: 80px; resize: vertical; }
       </div>
       <div class="form-row" id="intakeStaffRow" style="display:none;">
         <label class="form-label">引き取り者（引取・出張の担当）<span class="req-badge">必須</span></label>
-        <input type="text" class="input" id="intakeStaff" placeholder="例: 沖 / 今泉" list="hunterList" autocomplete="off">
+        <div class="intake-staff-picks" id="intakeStaffPicks" role="group" aria-label="引き取り者を選ぶ" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:8px;"></div>
+        <input type="text" class="input" id="intakeStaff" placeholder="上から選ぶか、ほかの人は名前を入力" list="hunterList" autocomplete="off" oninput="syncIntakeStaffPicks()">
+        <div style="font-size:12px;color:var(--text2,#888);margin-top:4px;">選んだ回数は、その人の勤怠の「止めさし・引取回数」に自動で入ります。</div>
       </div>
       <div class="form-row" style="display:flex;flex-wrap:wrap;gap:12px 28px;align-items:flex-start;">
         <div style="flex:1 1 150px;min-width:0;">
@@ -1127,15 +1129,19 @@ textarea { min-height: 80px; resize: vertical; }
 const SB_URL = 'https://clpdyrehdgzgiidbfucj.supabase.co';
 const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNscGR5cmVoZGd6Z2lpZGJmdWNqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzMyODEzNDksImV4cCI6MjA4ODg1NzM0OX0.cKxpyw0gyZj0Flsd8wzojiNFqyCEcrAF8tFpXXUmZck';
 
+// スタッフキー（業務アプリで端末に1回入れたもの。同じサイトなので共有される）。捕獲者の電話番号を読むときだけ使う
+function staffKeyGet() { try { return localStorage.getItem('tg_staff_key') || sessionStorage.getItem('tg_staff_key') || ''; } catch (e) { return ''; } }
 async function sb(method, table, body, query = '') {
+  const headers = {
+    'apikey': SB_KEY,
+    'Authorization': `Bearer ${SB_KEY}`,
+    'Content-Type': 'application/json',
+    'Prefer': method === 'POST' ? 'return=representation' : (method === 'PATCH' ? 'return=representation' : '')
+  };
+  const sk = staffKeyGet(); if (sk) headers['x-staff-key'] = sk;
   const res = await fetch(`${SB_URL}/rest/v1/${table}${query}`, {
     method,
-    headers: {
-      'apikey': SB_KEY,
-      'Authorization': `Bearer ${SB_KEY}`,
-      'Content-Type': 'application/json',
-      'Prefer': method === 'POST' ? 'return=representation' : (method === 'PATCH' ? 'return=representation' : '')
-    },
+    headers,
     body: body ? JSON.stringify(body) : undefined
   });
   if (!res.ok) throw new Error(await res.text());
@@ -1444,9 +1450,9 @@ async function showSerialCurrent() {
   if (!el) return;
   try {
     const [sr, tr, mr] = await Promise.all([
-      sb('GET', 'individuals', null, '?species=eq.イノシシ&serial_number=not.is.null&select=serial_number&order=serial_number.desc&limit=1'),
-      sb('GET', 'individuals', null, '?label_id=like.TGC-08-T*&select=label_id&order=label_id.desc&limit=1'),
-      sb('GET', 'individuals', null, '?label_id=like.TGC-08-M*&select=label_id&order=label_id.desc&limit=1'),
+      sb('GET', 'individuals', null, '?species=eq.イノシシ&serial_number=not.is.null&deleted_at=is.null&select=serial_number&order=serial_number.desc&limit=1'),
+      sb('GET', 'individuals', null, '?label_id=like.TGC-08-T*&deleted_at=is.null&select=label_id&order=label_id.desc&limit=1'),
+      sb('GET', 'individuals', null, '?label_id=like.TGC-08-M*&deleted_at=is.null&select=label_id&order=label_id.desc&limit=1'),
     ]);
     const n = (rows, pre) => rows.length ? (parseInt(String(rows[0].label_id).replace(pre, ''), 10) || 0) : 0;
     const s = sr.length ? (sr[0].serial_number || 0) : 0, t = n(tr, 'TGC-08-T'), m = n(mr, 'TGC-08-M');
@@ -1651,24 +1657,28 @@ document.addEventListener('DOMContentLoaded', async () => {
   const blC = document.getElementById('blCanvas');
   if (blC) blC.addEventListener('click', blCanvasTap);
   // スタッフリストを読み込む
-  try {
-    const staffRows = await sb('GET', 'staff', null, '?select=name&order=name&is_active=eq.true&deleted_at=is.null');
+  // 2026-11-10: 読めなかったとき（通信が悪い・オフライン）は、昔の固定リスト（5人分・今の名簿と合っていない）を
+  //   黙って出していた。記録者に今いない人の名前が入りうるので、この端末で最後に読めた名簿を使い、
+  //   読めなかったことを画面に出す。名簿が一度も読めていない端末では候補を出さない（未入力のままでも保存はできる）。
+  {
     const sel = document.getElementById('recorder');
-    if (sel && Array.isArray(staffRows)) {
-      staffRows.forEach(function(s){
-        const o = document.createElement('option');
-        o.value = s.name; o.textContent = s.name;
-        sel.appendChild(o);
-      });
+    const addNames = names => { if (sel) names.forEach(function(n){ const o = document.createElement('option'); o.value = n; o.textContent = n; sel.appendChild(o); }); };
+    try {
+      const staffRows = await sb('GET', 'staff', null, '?select=name&order=name&is_active=eq.true&deleted_at=is.null');
+      if (!Array.isArray(staffRows)) throw new Error('スタッフ名簿の形が違います');
+      const names = staffRows.map(function(s){ return s.name; }).filter(Boolean);
+      addNames(names);
+      try { localStorage.setItem('tgc_staff_names_v1', JSON.stringify({ names: names, at: Date.now() })); } catch (e) {}
+    } catch(e) {
+      let cached = null;
+      try { cached = JSON.parse(localStorage.getItem('tgc_staff_names_v1') || 'null'); } catch (e2) {}
+      if (cached && Array.isArray(cached.names) && cached.names.length) {
+        addNames(cached.names);
+        masterLoadWarn('スタッフ名簿を読み込めませんでした（通信）。記録者は、この端末で前回読めた名簿（' + new Date(cached.at).toLocaleDateString('ja-JP') + '）を出しています。');
+      } else {
+        masterLoadWarn('スタッフ名簿を読み込めませんでした（通信）。記録者の候補が出せません。電波の良い所で開き直してください。');
+      }
     }
-  } catch(e) {
-    // スタッフテーブルなければ固定リストを使用
-    const defaultStaff = ['没次郎','岡田','川崎','山田','山村'];
-    const sel = document.getElementById('recorder');
-    if (sel) defaultStaff.forEach(function(n){
-      const o = document.createElement('option');
-      o.value = n; o.textContent = n; sel.appendChild(o);
-    });
   }
   tgSetAutoDateTime();
   ['captureDate', 'captureTime'].forEach(id => {
@@ -1687,7 +1697,15 @@ document.addEventListener('DOMContentLoaded', async () => {
   loadTodayCount();
   syncPending();
   // 捕獲者の電話番号（調査票で使う）を控えておく
-  try { window._huntersCache = await sb('GET', 'hunters', null, '?select=name,phone,name_public&deleted_at=is.null&limit=500'); } catch (e) { window._huntersCache = []; }
+  // 電話番号は個人情報のため、表からは読まない。スタッフキーの端末だけ staff_hunters_private で足す（2026-11-08）
+  try { window._huntersCache = await sb('GET', 'hunters', null, '?select=id,name,name_public&deleted_at=is.null&limit=500'); } catch (e) { window._huntersCache = []; masterLoadWarn('捕獲者台帳を読み込めませんでした（通信）。名前の公開可否などの確認ができません。'); }
+  try {
+    if (staffKeyGet() && window._huntersCache.length) {
+      const priv = await sb('POST', 'rpc/staff_hunters_private', { p_ids: null });
+      const m = new Map((priv || []).map(p => [String(p.id), p.phone || '']));
+      window._huntersCache.forEach(h => { h.phone = m.get(String(h.id)) || ''; });
+    }
+  } catch (e) { /* 読めなければ電話は空欄（調査票は手入力できる） */ }
   // 提出から一定期間たった写真を自動削除（保存容量を増やさないため）
   svCleanupOldPhotos();
   // 未入力チェックを常時表示（入力・選択のたびに更新）
@@ -2035,7 +2053,7 @@ async function checkHunterNameWarning(inputId, warnId) {
     return;
   }
   try {
-    await sb('POST', 'hunters', { name: v, memo: '仮登録' });
+    await sb('POST', 'hunters', { name: v, memo: '仮登録' }, '?select=id,name');
     // キャッシュ・予測変換リストへ追加して以降は警告を出さない
     window._hunterNames = [...new Set([...(window._hunterNames || []), v])];
     try { window._huntersCache = [...(window._huntersCache || []), { name: v, phone: '' }]; } catch (e) {}
@@ -2325,11 +2343,14 @@ function setHunterPublicToggle(val) {
   state.hunter_name_public = val;
   document.querySelectorAll('[data-field="hunter_name_public"] .toggle-btn').forEach(b => b.classList.toggle('active', b.dataset.val === val));
 }
+/* 2026-11-18: 前に選んだ人の「出さない」が、次に選んだ未確認の人へ持ち越され、そのまま保存されて
+   その人の捕獲者マスタまで「出さない」に書き換わっていた（画面に質問が無いので誰も気づけない）。
+   未確認・台帳に無い人は既定（出してよい）に戻す。 */
+function hunterPublicValue(st) { return st === '出さない' ? false : st === '未確認' ? null : true; }
 function applyHunterPublicDefault(name) {
-  if (!name || editRecordId) return;   // 編集中は登録済みの値のまま
-  const h = (window._huntersCache || []).find(x => x && x.name === name);
-  if (!h || h.name_public == null) return;
-  setHunterPublicToggle(h.name_public === false ? '出さない' : '出す');
+  if (editRecordId) return;   // 編集中は登録済みの値のまま
+  const h = name ? (window._huntersCache || []).find(x => x && x.name === name) : null;
+  setHunterPublicToggle(h && h.name_public === false ? '出さない' : '出す');
 }
 
 /* ── いつもの（捕獲者の過去データから頻度順に候補を出す） ── */
@@ -2625,9 +2646,13 @@ async function searchForEdit() {
   const resEl = document.getElementById('editSearchResults');
   resEl.innerHTML = '<div style="padding:8px;color:#666;">検索中…</div>';
   try {
-    let query = '?order=capture_date.desc,created_at.desc&limit=50';
-    if (dateVal) query += '&capture_date=eq.' + dateVal;
-    if (numVal) query += '&individual_number=ilike.*' + encodeURIComponent(numVal) + '*';
+    let query = '?deleted_at=is.null&order=capture_date.desc,created_at.desc&limit=50';
+    if (numVal) {
+      // 個体番号（T541・シ018）か通し番号（828）で探す。番号を入れたら日付は使わない（日付欄には最初から今日が入っている）
+      // 2026-12-22: 無い列（individual_number）で探していて、番号の検索は毎回失敗し、一覧の番号も全部「番号なし」だった
+      const n = numVal.normalize('NFKC').toUpperCase().replace(/[^0-9A-Zぁ-んァ-ヶー-]/g, '');
+      query += /^\d+$/.test(n) ? '&or=(serial_number.eq.' + Number(n) + ',label_id.ilike.*' + n + '*)' : '&label_id=ilike.*' + encodeURIComponent(n) + '*';
+    } else if (dateVal) query += '&capture_date=eq.' + dateVal;
     const rows = await sb('GET', 'individuals', null, query);
     window._editRows = Array.isArray(rows) ? rows : [];
     if (!window._editRows.length) {
@@ -2636,7 +2661,7 @@ async function searchForEdit() {
     }
     resEl.innerHTML = window._editRows.map(function(r, i) {
       return '<div class="edit-result-row" onclick="loadForEdit(window._editRows[' + i + '])">' +
-        '<strong>' + (r.individual_number || '番号なし') + '</strong>' +
+        '<strong>' + (r.label_id || '番号なし') + (r.serial_number != null ? '（通し' + r.serial_number + '）' : '') + '</strong>' +
         ' &nbsp; ' + (r.species || '') + ' ' + (r.sex || '') +
         '<br><small style="color:#666;">' + (r.capture_date || '') +
         (r.recorder ? ' / ' + r.recorder : '') + '</small></div>';
@@ -2672,8 +2697,10 @@ function loadForEdit(rec) {
     document.getElementById('areaPickedRow').style.display = '';
   }
   sv('hunterName', rec.hunter_name);
-  // 公開ページに名前を出すか: 登録済みの値（未確認＝null は「出さない」として表示）
-  setHunterPublicToggle(rec.hunter_name_public === true ? '出す' : '出さない');
+  // 公開ページに名前を出すか: 登録済みの値のまま保存し直す（2026-11-18）。
+  // 以前は未確認（null）を「出さない」として読み込み、修正の保存で false に書き換えていた。
+  // さらにその false が捕獲者マスタへ写り、その人の以後の個体がすべて「出さない」になっていた。
+  setHunterPublicToggle(rec.hunter_name_public === true ? '出す' : rec.hunter_name_public === false ? '出さない' : '未確認');
   sv('bleedTime', rec.bleed_time);
   sv('receiveTime', rec.receive_time);
   sv('transportStart', rec.transport_start);
@@ -2707,7 +2734,7 @@ function loadForEdit(rec) {
   const _isr = document.getElementById('intakeStaffRow');
   if (_isr) _isr.style.display = (rec.intake_method && rec.intake_method !== '持込') ? '' : 'none';
   const _is = document.getElementById('intakeStaff');
-  if (_is && rec.intake_staff) _is.value = rec.intake_staff;
+  if (_is && rec.intake_staff) _is.value = rec.intake_staff; if (typeof syncIntakeStaffPicks === 'function') syncIntakeStaffPicks();
   const sel = document.getElementById('recorder');
   if (sel && rec.recorder) sel.value = rec.recorder;
   checkBleedingToIntakeTime();
@@ -3057,7 +3084,9 @@ async function svAfterSave(rec) {
       if (kind === 'extra') { patch.photo_extra = path; uploaded.photo_extra = path; }
     }
   } catch (e) { alert('写真のアップロードに失敗しました。票だけ作ります。\n' + String(e.message || e).slice(0, 120)); }
-  try { await sb('PATCH', 'individuals', patch, '?label_id=eq.' + encodeURIComponent(labelId)); } catch (e) {}
+  // 2026-11-10: 失敗を捨てていた。票は手元の内容で作れるが、記録には残っていないので、後から出し直すと空になる → 画面に出す
+  try { await sb('PATCH', 'individuals', patch, '?label_id=eq.' + encodeURIComponent(labelId)); }
+  catch (e) { alert('調査票の内容（写真の保存場所を含む）を、個体の記録に保存できませんでした。\n票はこのまま作りますが、後から出し直すときは入れ直しになります。通信を確かめて、もう一度保存してください。\n' + String(e.message || e).slice(0, 120)); }
   const merged = Object.assign({}, rec, patch, uploaded, {
     label_id: labelId,
     hunter_tel: (document.getElementById('svHunterTel')?.value || '').trim(),
@@ -3080,11 +3109,14 @@ async function svCleanupOldPhotos() {
       const paths = [r.photo_tail_before, r.photo_tail_after, r.photo_extra].filter(Boolean);
       if (!paths.length) continue;
       try {
-        await fetch(`${SB_URL}/storage/v1/object/${SV_BUCKET}`, {
+        // 2026-11-11: 削除の結果を見ていなかった。消せていないのに記録の写真の場所だけ空にすると、
+        //   写真は保管庫に残ったまま、どの個体の写真か辿れなくなる → 消せたときだけ記録を空にする（消せなければ次回もう一度）
+        const delRes = await fetch(`${SB_URL}/storage/v1/object/${SV_BUCKET}`, {
           method: 'DELETE',
           headers: { 'apikey': SB_KEY, 'Authorization': `Bearer ${SB_KEY}`, 'Content-Type': 'application/json' },
           body: JSON.stringify({ prefixes: paths }),
         });
+        if (!delRes.ok) throw new Error('写真を消せませんでした: ' + delRes.status);
         await sb('PATCH', 'individuals', { photo_tail_before: null, photo_tail_after: null, photo_extra: null },
           '?label_id=eq.' + encodeURIComponent(r.label_id));
       } catch (e) { /* 1件失敗しても他を続ける */ }
@@ -3285,7 +3317,7 @@ async function handleSubmit() {
       capture_category: isKujoGai() ? '駆除外' : null,
       capture_area: document.getElementById('captureArea').value,
       hunter_name: document.getElementById('hunterName').value,
-      hunter_name_public: state.hunter_name_public !== '出さない',   // 「この肉の物語」に捕獲者名を出してよいか
+      hunter_name_public: hunterPublicValue(state.hunter_name_public),   // 「この肉の物語」に捕獲者名を出してよいか（未確認は null のまま）
       capture_method: state.capture_method,
       finishing_method: state.finishing_method,
       trap_part: state.trap_part || null,
@@ -3393,14 +3425,9 @@ async function handleSubmit() {
       }
     }
 
-    // 捕獲者マスタに「名前を出してよいか」の今回の選択を覚える（次回の既定）。失敗しても登録は済んでいるので流す
-    try {
-      const _hn = (record.hunter_name || '').trim();
-      if (_hn && typeof record.hunter_name_public === 'boolean') {
-        sb('PATCH', 'hunters', { name_public: record.hunter_name_public }, `?name=eq.${encodeURIComponent(_hn)}&deleted_at=is.null`).catch(() => {});
-        (window._huntersCache || []).forEach(h => { if (h && h.name === _hn) h.name_public = record.hunter_name_public; });
-      }
-    } catch (e) {}
+    // 捕獲者マスタの「名前を出してよいか」は、捕獲票からは書き換えない（2026-11-18）。
+    // 捕獲票には質問が無く（2026-09-25 撤去）、ここで書くと持ち越し・読み込みの誤りがマスタに写って
+    // その人の以後の個体すべてに広がっていた（石渡裕・池田和博）。マスタは捕獲者台帳（index.html）で決める。
     // 登録後はカメラを強制しない。搬入一覧に溜めて、看板写真は一覧から後でまとめて撮る。
     loadTodayCount();
     resetForm();
@@ -3610,7 +3637,7 @@ function resetForm() {
   document.querySelectorAll('[data-field="quality"] [data-val="良"]').forEach(b => b.classList.add('active'));
   document.querySelectorAll('[data-field="intake_method"] [data-val="持込"]').forEach(b => b.classList.add('active'));
   const _isr = document.getElementById('intakeStaffRow'); if (_isr) _isr.style.display = 'none';
-  const _is = document.getElementById('intakeStaff'); if (_is) _is.value = '';
+  const _is = document.getElementById('intakeStaff'); if (_is) _is.value = ''; if (typeof syncIntakeStaffPicks === 'function') syncIntakeStaffPicks();
   const _pn = document.getElementById('pickupNotice'); if (_pn) _pn.classList.remove('show');
   // 「搬入待ちで登録」は既定OFFに戻し、通常票では選択肢を表示
   const _pchk = document.getElementById('pendingIntakeChk'); if (_pchk) _pchk.checked = false;
@@ -3662,6 +3689,20 @@ function resetForm() {
 }
 
 /* ── Today count ── */
+/* 名簿などの読み込み失敗を画面に出す（2026-11-10）。以前は何も出さず、候補が空／古いまま入力できていた。
+   入力中の内容を消さないよう、読み直しは本人が押したときだけ（確認つき） */
+function masterLoadWarn(msg) {
+  let el = document.getElementById('masterWarn');
+  if (!el) {
+    el = document.createElement('div'); el.id = 'masterWarn'; el.setAttribute('role', 'alert');
+    el.style.cssText = 'margin:8px 12px;padding:10px 12px;border:2px solid #b93d3d;border-radius:8px;background:#fdecea;color:#7a1f16;font-weight:600;font-size:14px;line-height:1.6;';
+    const hd = document.querySelector('.header');
+    if (hd && hd.parentNode) hd.parentNode.insertBefore(el, hd.nextSibling); else document.body.insertBefore(el, document.body.firstChild);
+    el.innerHTML = '<div id="masterWarnList"></div><button type="button" style="margin-top:6px;padding:8px 14px;border-radius:6px;border:1px solid #7a1f16;background:#fff;color:#7a1f16;font-weight:700;cursor:pointer;min-height:38px;" onclick="if(confirm(\'画面を読み直します。入力中の内容は消えます。よろしいですか？\'))location.reload()">🔄 読み直す</button>';
+  }
+  const list = document.getElementById('masterWarnList');
+  if (list && ![...list.children].some(c => c.textContent === '⚠ ' + msg)) { const d = document.createElement('div'); d.textContent = '⚠ ' + msg; list.appendChild(d); }
+}
 async function loadTodayCount() {
   try {
     const _t = today();
@@ -3675,6 +3716,25 @@ async function loadTodayCount() {
 }
 
 /* ── List tab ── */
+/* 受入時刻（"9:05"・"09:05"・"0905"・"９：０５"）を、その日の0時からの分に直す。読めなければ null */
+function receiveMinutes(t) {
+  const m = String(t == null ? '' : t).normalize('NFKC').trim().match(/^(\d{1,2})[:：時]?(\d{2})/);
+  if (!m) return null;
+  const h = +m[1], mi = +m[2];
+  return (h < 24 && mi < 60) ? h * 60 + mi : null;
+}
+/* 到着の早い順: 受入時刻（無いものは登録時刻）→ 登録時刻 → 通し番号。一覧はどれも今日の搬入なので捕獲日では並べない
+   （前日に獲れて今日搬入した個体を先頭にしない） */
+function intakeArrivalKey(r) {
+  let min = receiveMinutes(r.receive_time);
+  if (min == null && r.created_at) { const d = new Date(r.created_at); if (!isNaN(d)) { const j = new Date(d.getTime() + 9 * 3600000); min = j.getUTCHours() * 60 + j.getUTCMinutes(); } }
+  return [min == null ? 99999 : min, String(r.created_at || ''), Number(r.serial_number) || 0];
+}
+function intakeArrivalCmp(a, b) {
+  const x = intakeArrivalKey(a), y = intakeArrivalKey(b);
+  for (let i = 0; i < x.length; i++) { if (x[i] < y[i]) return -1; if (x[i] > y[i]) return 1; }
+  return 0;
+}
 async function loadList() {
   try {
     const _t = today();
@@ -3714,21 +3774,24 @@ function renderList() {
   }
   empty.style.display = 'none';
 
-  // その日の到着順（作成時刻→受入時刻で昇順）に、種別関係なく通し番号を振る
-  const akey = r => String(r.created_at || '') + '|' + String(r.receive_time || '');
+  // その日の到着順（搬入＝受入時刻の昇順）に、種別関係なく番号を振る。一覧は新しい搬入が上（受入時刻の降順）。
+  // 2026-11-21 今泉さん「搬入時刻ではなく、登録順でソートしているようです」: 以前は番号を登録時刻（created_at）で
+  // 振っていたため、先に登録して後から受入時刻を直した個体（M246 09:13登録・10:09受入）が 1番になり、一覧の並びと食い違った。
+  // 受入時刻は文字列（"9:05" と "10:09" を文字で比べると 10時台が先に来る）なので、分に直して比べる。
   const dayNo = {};
-  [...todayData].sort((a, b) => akey(a) < akey(b) ? -1 : akey(a) > akey(b) ? 1 : 0)
-    .forEach((r, i) => { dayNo[r.id] = i + 1; });
+  const arrived = [...todayData].sort(intakeArrivalCmp);
+  arrived.forEach((r, i) => { dayNo[r.id] = i + 1; });
+  const shown = arrived.slice().reverse();
 
-  container.innerHTML = todayData.map(r => {
+  container.innerHTML = shown.map(r => {
     const emojiMap = {'イノシシ':'&#x1F417;','シカ':'&#x1F98C;','アライグマ':'&#x1F99D;','ハクビシン':'&#x1F43C;','キョン':'&#x1F98C;','タヌキ':'&#x1F99D;','ノウサギ':'&#x1F430;'};
     const emoji = emojiMap[r.species] || '&#x1F43E;';
     const qClass = r.quality === '良' ? 'q-good' : r.quality === '可' ? 'q-ok' : 'q-bad';
     const photoBadge = r.capture_category === '駆除外'
       ? `<span style="font-size:12px;font-weight:700;color:var(--text2,#888);border:1px solid currentColor;border-radius:6px;padding:1px 7px;">駆除外</span>`
       : r.image_url
-      ? `<button type="button" onclick="event.stopPropagation();photoCapture('${r.id}')" style="background:none;border:none;color:#6a9e5a;font-weight:700;font-size:13px;cursor:pointer;padding:2px 4px;">📷済</button>`
-      : `<button type="button" onclick="event.stopPropagation();photoCapture('${r.id}')" style="background:#d0703c;border:none;color:#fff;font-weight:800;font-size:13px;cursor:pointer;padding:3px 9px;border-radius:6px;">📷 撮影</button>`;
+      ? `<button type="button" onclick="event.stopPropagation();photoCapture('${r.id}')" style="background:none;border:none;color:#6a9e5a;font-weight:700;font-size:13px;cursor:pointer;padding:8px 6px;min-height:36px;">📷済</button>`
+      : `<button type="button" onclick="event.stopPropagation();photoCapture('${r.id}')" style="background:#d0703c;border:none;color:#fff;font-weight:800;font-size:13px;cursor:pointer;padding:8px 10px;min-height:36px;border-radius:6px;">📷 撮影</button>`;
     return `<div class="card" onclick='showBoard(${JSON.stringify(r).replace(/'/g, "&#39;")})'>
       <div class="day-no">${dayNo[r.id] || '-'}</div>
       <div class="card-emoji">${emoji}</div>
@@ -3835,6 +3898,30 @@ function updatePickupNotice(gps) {
   _pickupNeedsWhiteboard = byArea || byGps;
   refreshIntakeStaffRow();
 }
+// 引き取り者の候補（基本はこの4人から選ぶ。ほかの人は手入力も可）
+const INTAKE_STAFF_PICKS = ['今泉貴雄', '大和田薫', '沖浩志', '白石秀一'];
+function renderIntakeStaffPicks() {
+  const box = document.getElementById('intakeStaffPicks');
+  if (!box) return;
+  box.innerHTML = INTAKE_STAFF_PICKS.map(n =>
+    `<button type="button" class="toggle-btn" data-intake-pick="${n}" aria-pressed="false" style="min-height:48px;font-size:16px;" onclick="pickIntakeStaff('${n}')">${n}</button>`).join('');
+  syncIntakeStaffPicks();
+}
+function pickIntakeStaff(name) {
+  const el = document.getElementById('intakeStaff');
+  if (!el) return;
+  el.value = (el.value.trim() === name) ? '' : name;
+  syncIntakeStaffPicks();
+}
+function syncIntakeStaffPicks() {
+  const v = (document.getElementById('intakeStaff')?.value || '').trim();
+  document.querySelectorAll('[data-intake-pick]').forEach(b => {
+    const on = b.dataset.intakePick === v;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+}
+document.addEventListener('DOMContentLoaded', renderIntakeStaffPicks);
 // 引き取り者欄の表示制御: 引取/出張、または引き取り撮影が必要な地区のとき表示
 let _pickupNeedsWhiteboard = false;
 function refreshIntakeStaffRow() {
@@ -4039,7 +4126,7 @@ function currentFormRec() {
   return {
     capture_date: g('captureDate') || (typeof today === 'function' ? today() : ''),
     hunter_name: g('hunterName'),
-    hunter_name_public: state.hunter_name_public !== '出さない',
+    hunter_name_public: hunterPublicValue(state.hunter_name_public),
     capture_city: state.capture_city || '',
     capture_area: g('captureArea'),
     intake_method: state.intake_method || '',
@@ -4112,11 +4199,31 @@ function arRenderWhiteboard(r) {
   wb.innerHTML = `<div class="wb-title">${esc(d.title)}</div>` +
     d.lines.map(function (x) { return `<div class="wb-line">${esc(x[0])}：<b>${esc(x[1])}</b></div>`; }).join('');
 }
-function arMsg(text) {
+function arMsg(text, sticky) {
   const el = document.getElementById('arMsg'); if (!el) return;
+  clearTimeout(_arMsgT);
   if (!text) { el.style.display = 'none'; return; }
   el.textContent = text; el.style.display = 'block';
-  clearTimeout(_arMsgT); _arMsgT = setTimeout(function () { el.style.display = 'none'; }, 3500);
+  // エラーは消さずに出したままにする（3.5秒で消えると、何をすればよいか読めない）
+  if (!sticky) _arMsgT = setTimeout(function () { el.style.display = 'none'; }, 3500);
+}
+/* カメラが開けなかった理由ごとに、何をすればよいかを出す（2026-11-05 iPadで「カメラを開けませんでした」が出て撮影できなくなった）。
+   以前は理由にかかわらず同じ文で、許可の問題か・別のアプリが使っているのかが分からなかった。 */
+function arCamErrorText(e) {
+  const n = (e && e.name) || '';
+  const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.platform || '') && (navigator.maxTouchPoints || 0) > 1);
+  if (n === 'NotAllowedError' || n === 'SecurityError' || n === 'PermissionDeniedError') {
+    return isIOS
+      ? 'カメラの使用が許可されていません。アドレスバー左のボタン（ぁあ／≡）→「Webサイトの設定」→「カメラ」を「許可」にして、ページを読み込み直してください。設定アプリ→Safari→「カメラ」が「拒否」になっていないかも確認してください。'
+      : 'カメラの使用が許可されていません。アドレスバーの左のマーク→「カメラ」を「許可」にして、ページを読み込み直してください。';
+  }
+  if (n === 'NotReadableError' || n === 'TrackStartError' || n === 'AbortError') {
+    return 'カメラを別のアプリかタブが使っています。カメラ・ビデオ通話などのアプリや、この画面を開いている別のタブを閉じてから、もう一度開いてください。';
+  }
+  if (n === 'NotFoundError' || n === 'DevicesNotFoundError' || n === 'OverconstrainedError') {
+    return 'この端末でカメラが見つかりませんでした。';
+  }
+  return 'カメラを開けませんでした（' + (n || '理由不明') + '）。ページを読み込み直してから、もう一度開いてください。';
 }
 async function arStart() {
   const r = _boardRec; if (!r) return;
@@ -4144,13 +4251,21 @@ async function arStart() {
     arMsg('この端末/ブラウザではカメラを使えません（看板の内容は表示されています）'); return;
   }
   try {
-    _arStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: _arFacing }, audio: false });
+    arStopStream();   // 前の映像が残っていたら止めてから開く（同じ端末でカメラを二重に取らない）
+    try {
+      _arStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: _arFacing }, audio: false });
+    } catch (e1) {
+      // 外側カメラの指定で失敗したときだけ、指定なしでもう一度（許可の問題なら同じ理由で失敗するので下で知らせる）
+      if (e1 && (e1.name === 'OverconstrainedError' || e1.name === 'NotFoundError')) {
+        _arStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      } else throw e1;
+    }
     const v = document.getElementById('arVideo'); v.srcObject = _arStream; await v.play().catch(function () {});
     // 映像の大きさが分かったら、看板の入れ物を映像の枠に合わせる（画面の回転・リサイズでも合わせ直す）
     if (!v._arFitBound) { v.addEventListener('loadedmetadata', arOverlayFit); v.addEventListener('resize', arOverlayFit); window.addEventListener('resize', arOverlayFit); v._arFitBound = true; }
     arOverlayFit();
   } catch (e) {
-    arMsg('カメラを開けませんでした（カメラの許可が必要です。HTTPSでのみ動作）');
+    arMsg(arCamErrorText(e), true);
   }
 }
 function arStopStream() { if (_arStream) { _arStream.getTracks().forEach(function (t) { t.stop(); }); _arStream = null; } }
@@ -4592,7 +4707,7 @@ function wtKey(k) {
     state.intake_method = '引取';
     document.querySelectorAll('[data-field="intake_method"] .toggle-btn').forEach(b => b.classList.toggle('active', b.dataset.val === '引取'));
     const isr = document.getElementById('intakeStaffRow'); if (isr) isr.style.display = '';
-    const is = document.getElementById('intakeStaff'); if (is && !is.value) is.value = staffName;
+    const is = document.getElementById('intakeStaff'); if (is && !is.value) is.value = staffName; if (typeof syncIntakeStaffPicks === 'function') syncIntakeStaffPicks();
     // センター側で入力する項目は隠す（個体番号・受入/処理時刻・品質・胎児・記録者・搬入待ちトグル）。
     // ＝現地で「引き取り者」として登録し、番号や受入・検査はセンター受入時に行う（搬入待ち保存）。
     const hideS = el => { if (el) el.style.display = 'none'; };
@@ -4824,8 +4939,11 @@ function cityFormClose(){
 async function cityFormPrint(rec){
   let phone = '';
   try {
-    const h = await sb('GET','hunters',null,'?name=eq.' + encodeURIComponent(rec.hunter_name || '') + '&select=phone&limit=1');
-    if (h.length) phone = h[0].phone || '';
+    // 電話はスタッフキーの端末だけ（staff_hunters_private）。読めなければ空欄で印刷し、手書きで補う
+    if (staffKeyGet()) {
+      const h = await sb('GET','hunters',null,'?name=eq.' + encodeURIComponent(rec.hunter_name || '') + '&deleted_at=is.null&select=id&limit=1');
+      if (h.length) { const p = await sb('POST', 'rpc/staff_hunters_private', { p_ids: [h[0].id] }); if (p && p.length) phone = p[0].phone || ''; }
+    }
   } catch(e){}
   const era = function(d){ if(!d) return ['　','　','　']; const p = String(d).split('-'); return [parseInt(p[0]) - 2018, parseInt(p[1]), parseInt(p[2])]; };
   const cd = era(rec.capture_date), td = era(rec.trap_set_date);

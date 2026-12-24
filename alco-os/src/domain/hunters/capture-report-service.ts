@@ -1,5 +1,6 @@
 import type { DbPort, Row } from "@/lib/db/port";
 import { writeAuditLog, type AuditContext } from "@/domain/audit/audit-log-service";
+import { jstDate } from "./jst";
 import { buildWeightMemo } from "./weight-service";
 
 /**
@@ -138,7 +139,7 @@ export async function approveCaptureReport(
     intake_status: "搬入待ち",
     species: input.species.trim(),
     capture_method: input.captureMethod ?? null,
-    capture_date: input.captureDate ?? now.toISOString().slice(0, 10),
+    capture_date: input.captureDate ?? jstDate(now),
     hunter_name: input.hunterName.trim(),
     capture_lat: report.capture_lat ?? null,
     capture_lng: report.capture_lng ?? null,

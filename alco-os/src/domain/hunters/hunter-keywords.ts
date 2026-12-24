@@ -50,6 +50,7 @@ const KEYWORDS: { intent: HunterMenuIntent; words: string[] }[] = [
       "搬入",
       "現場引取を相談します", // 旧実装のキーワード
       "現場引取",
+      "引取依頼", // 下のメニューの左上（2026-12-23）
       "引取相談",
     ],
   },

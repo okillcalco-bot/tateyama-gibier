@@ -8,7 +8,8 @@
 //     - 取消した請求書を複製しても注文の紐付けを引き継がず、出し直した版の注文が「未請求」に見えていた
 //
 //   ここで測ること（架空データ・中身を持つ模擬DB）
-//     受入2: 納品書だけ・下書きのまま・取消の請求書の注文は、個別取込でも月まとめでも未請求に出る（両者の対象が一致）
+//     受入2: 納品書だけ・取消の請求書の注文は、個別取込でも月まとめでも未請求に出る（両者の対象が一致。下書きの請求書は
+//            2026-11-08 からの決まりどおり「請求書あり」に数える）
 //     受入3: 明細／紐付け／発行済への更新が失敗したら、印刷に進まず、見出しは取消（下書きから開いたものは下書きに戻す）。
 //            成功のときだけ印刷。発行ボタンの連打で2枚目を作らない。月まとめ・書類発行タブも同じ
 //     受入6: 取消した請求書を複製→発行すると、注文の紐付けを引き継ぎ、「差替え」の関係が一覧に出る。
@@ -122,10 +123,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   // ── 受入2・8: 請求済みの判定（個別取込と月まとめ） ──
   await pickCustomer();
   const pull = await page.evaluate(() => invPullOrders.map(o => ({ c: o.order_code, b: o._billed })));
-  ck('受入2: 納品書だけ（o1）・下書きのまま（o2）・取消の請求書（o3）の注文は、個別取込で未請求に出る', pull.length === 3 && pull.every(x => !x.b), JSON.stringify(pull));
+  ck('受入2: 納品書だけ（o1）・取消の請求書（o3）の注文は未請求、請求書が下書きのままの注文（o2）は請求書ありに数える', pull.length === 3 && pull.every(x => x.b === (x.c === 'DIR-T-2')), JSON.stringify(pull));
   await page.evaluate(() => { document.getElementById('invBatchPeriod').value = '1'; return invBatchSearch(); }); await page.waitForTimeout(500);
   const batch = await page.evaluate(() => invBatchGroups.map(g => ({ n: g.cust.name, codes: g.orders.map(o => o.order_code).sort() })));
-  ck('受入2: 月まとめ（9月分）でも同じ3件が対象（個別取込と一致）', batch.length === 1 && JSON.stringify(batch[0].codes) === JSON.stringify(['DIR-T-1', 'DIR-T-2', 'DIR-T-3']), JSON.stringify(batch));
+  ck('受入2: 月まとめ（9月分）でも同じ2件が対象（個別取込と一致）', batch.length === 1 && JSON.stringify(batch[0].codes) === JSON.stringify(['DIR-T-1', 'DIR-T-3']), JSON.stringify(batch));
   await page.click('#invModeTabs button[data-mode="single"]');
 
   // ── 受入8: 一覧に order_id つきの書類も出る ──
@@ -155,7 +156,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   ck('受入3: 「発行済」への更新に失敗 → 印刷しない・発行済にならない', r.printed === 0 && r.status !== '発行済', JSON.stringify(r));
   // 失敗した書類は請求済みに数えない（もう一度取り込める）
   await page.evaluate(() => invPullSearch()); await page.waitForTimeout(400);
-  ck('受入8: 途中で失敗して取消になった書類は請求済みに数えない（3件とも未請求のまま）', await page.evaluate(() => invPullOrders.filter(o => !o._billed).length) === 3, '');
+  ck('受入8: 途中で失敗して取消になった書類は請求済みに数えない（2件とも未請求のまま）', await page.evaluate(() => invPullOrders.filter(o => !o._billed).length) === 2, '');
 
   // ── 受入3: 成功のときだけ印刷・順番 ──
   r = await tryIssue({});
@@ -167,13 +168,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   // ── 受入6: 有効な請求書に入っている注文をもう一度請求しようとすると警告 ──
   await pickCustomer();
   await page.evaluate(() => invPullSearch()); await page.waitForTimeout(400);
-  ck('受入2/6: 発行した注文は請求済みになり、取込み一覧では✓が外れる（請求済 番号つき）', await page.evaluate(n => invPullOrders.filter(o => o._billed && o._doc === n).length, issuedA) === 3, issuedA);
-  await page.evaluate(() => { document.querySelectorAll('.inv-pull-cb').forEach(cb => { cb.checked = true; }); return invPullApply(); }); await page.waitForTimeout(300);
+  ck('受入2/6: 発行した注文は請求済みになり、取込み一覧では✓が外れる（請求済 番号つき）', await page.evaluate(n => invPullOrders.filter(o => o._billed && String(o._doc || '').includes(n)).length, issuedA) === 2, issuedA);
+  await page.evaluate(() => { invLinkedOrderIds = ['o1']; invLines = [{ name: 'もう一度', qty: 1, unit: '式', price: 1000, tax: 8 }]; document.getElementById('invName').value = 'テスト食堂'; renderInvLines(); });
   setConfirm(false); dialogs.length = 0; db.log.length = 0;
   await page.evaluate(() => invIssue()); await page.waitForTimeout(400);
   setConfirm(true);
-  ck('受入6: 同じ注文をもう一度請求しようとすると、確認画面の先頭に番号つきで二重請求の警告（キャンセルで何も保存しない）',
-    dialogs.some(d => new RegExp('すでに有効な請求書（' + issuedA + '）').test(d)) && !db.log.some(x => x.m === 'POST' && x.t === 'documents'), JSON.stringify(dialogs.slice(-1)).slice(0, 300));
+  ck('受入6: 同じ注文をもう一度請求しようとすると、番号つきで止まる（キャンセルで何も保存しない）',
+    dialogs.some(d => /もう請求書があります/.test(d) && d.includes(issuedA)) && !db.log.some(x => x.m === 'POST' && x.t === 'documents'), JSON.stringify(dialogs.slice(-1)).slice(0, 300));
   await page.evaluate(() => invResetForm());
 
   // ── 受入3: 連打で2枚目を作らない ──
@@ -191,6 +192,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await page.evaluate(() => invCopy('d-void')); await page.waitForTimeout(300);
   const cp = await page.evaluate(() => ({ links: invLinkedOrderIds.slice(), rep: invCollect().replaces }));
   ck('受入6: 取消した請求書を複製すると、注文の紐付け（o3）を引き継ぎ、差替え元（INV-T-001）を記録する', JSON.stringify(cp.links) === '["o3"]' && cp.rep && cp.rep.doc_number === 'INV-T-001' && dialogs.some(d => /差替え/.test(d)), JSON.stringify(cp));
+  // 明細を選んで出した請求書を出し直すときは、選んだ明細も引き継ぐ（注文まるごとの請求書にしない）
+  const part = await page.evaluate(() => { const v = invListRows.find(x => x.id === 'd-void'); const keep = v.snapshot; v.snapshot = { ...keep, order_item_ids: ['i3a'] }; invCopy('d-void'); const got = invCollect().order_item_ids; v.snapshot = keep; invCopy('d-void'); return { got, whole: invCollect().order_item_ids }; });
+  ck('受入6: 明細を選んだ請求書の複製は、選んだ明細を引き継ぐ。注文まるごとの請求書は、まるごとのまま', JSON.stringify(part.got) === '["i3a"]' && part.whole === undefined, JSON.stringify(part));
   r = await tryIssue({});
   const newDoc = db.documents.find(d => d.id === r.docId);
   ck('受入6: 出し直した請求書は発行済・注文 o3 に紐付き・スナップショットに差替え元が残る', r.status === '発行済' && db.document_orders.some(l => l.document_id === r.docId && l.order_id === 'o3') && newDoc.snapshot.replaces && newDoc.snapshot.replaces.doc_id === 'd-void', JSON.stringify({ r, rep: newDoc && newDoc.snapshot.replaces }));

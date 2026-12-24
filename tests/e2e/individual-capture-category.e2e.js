@@ -116,7 +116,7 @@ const CULL = { id: 'c1', label_id: 'TGC-08-ア024', serial_number: 24, species: 
     await ctx.addInitScript(() => {
       window.supabase = { createClient: (url, key) => ({ from: (table) => {
         const parts = []; const b = {
-          select: () => b, order: () => b, gte: () => b, lte: () => b, eq: () => b, neq: () => b, or: () => b,
+          select: () => b, order: () => b, gte: () => b, lte: () => b, eq: () => b, neq: () => b, or: () => b, is: () => b,
           limit: async () => { const r = await fetch(url + '/rest/v1/' + table + '?select=*'); return { data: await r.json(), error: null }; } };
         return b; } }) };
     });
