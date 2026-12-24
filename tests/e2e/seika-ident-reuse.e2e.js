@@ -93,7 +93,8 @@ async function boot() {
   asked.length = 0;
   await page.evaluate(async () => { await pmDeleteCompleted(0); });
   await page.waitForTimeout(500);
-  T('削除の確認が出る', asked.some(a => /登録を取り消して在庫から削除/.test(a)), asked.join(' / ').slice(0, 50));
+  // 2026-11-06: 取消しても加工記録は残すので、文言は「在庫から外します」（ラベルの8桁が分かるときはラベル照合が先に出る）
+  T('削除の確認が出る', asked.some(a => /登録を取り消して在庫から(削除|外)/.test(a) || /捨てるラベル/.test(a)), asked.join(' / ').slice(0, 50));
   T('DBでは削除済みになる（行は残る）',
     db.rows.length === 1 && !!db.rows[0].deleted_at, JSON.stringify(db.rows.map(r => [r.ident_code, !!r.deleted_at])));
   T('登録済み一覧からは消える',
@@ -159,7 +160,9 @@ async function boot() {
   await page.waitForTimeout(900);
   T('保存が落ちたら手を止める（確認ダイアログ）',
     asked.some(a => /在庫に登録できませんでした/.test(a)), asked.join(' / ').slice(0, 80));
-  T('ラベルが出たことも伝える', asked.some(a => /ラベルは出ましたが/.test(a)), '');
+  // #251（2026-09-03）から、8桁の数字キーが無いときはラベルを保存の後に刷る（読めないラベルを出さない）。
+  // この場面はキーが取れない前提なので、保存が落ちた時点ではラベルは出ていない。出ていないものを「出た」と言わない
+  T('ラベルは保存後に刷るので、出ていないラベルを「出た」と言わない（#251）', !asked.some(a => /ラベルは出ましたが/.test(a)), asked.join(' / ').slice(0, 120));
   T('捨てるように書く', asked.some(a => /ラベルを捨てて/.test(a)), '');
   T('落ちた分は在庫に入っていない',
     db.rows.filter(r => !r.deleted_at && Number(r.weight) === 0.8).length === 0, '');

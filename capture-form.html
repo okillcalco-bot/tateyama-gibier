@@ -99,6 +99,11 @@ input, select, textarea, button { font-family: inherit; font-size: 1rem; }
 
 /* Form rows */
 .form-row { margin-bottom: 16px; }
+/* 直前の個体と今回の番号（2026-09-18: 紙の台帳の未入力分より先にアプリが採番して番号が重複した事故の再発防止） */
+.number-hint { font-size: 12px; color: var(--text2); line-height: 1.6; margin: -6px 0 14px; }
+.number-hint.warn { color: #7a3d00; background: #fff4e5; border: 1px solid #f0b264; border-radius: var(--radius); padding: 8px 10px; }
+.number-hint b { font-weight: 700; }
+.number-hint button { display: inline-block; margin-top: 6px; font-size: 12px; padding: 5px 10px; border-radius: 6px; border: 1px solid var(--border2); background: var(--surface); color: var(--gold-light); font-weight: 600; }
 .form-row:last-child { margin-bottom: 0; }
 .form-label {
   display: block; margin-bottom: 7px;
@@ -393,11 +398,16 @@ textarea { min-height: 80px; resize: vertical; }
 /* 看板つきカメラ（AR風・カメラ映像の左下に看板を重ねて撮影） */
 #arCam { display: none; position: fixed; inset: 0; z-index: 10000; background: #000; }
 #arCam.show { display: block; }
-#arVideo { width: 100%; height: 100%; object-fit: cover; background: #000; }
-/* 横向き保存プレビュー：映像だけ回して、看板(#arBoard/#arWhiteboard)は正立のまま＝保存画像と一致 */
-#arCam.arrot90 #arVideo, #arCam.arrot270 #arVideo { width: 100vh; height: 100vw; position: absolute; top: 50%; left: 50%; }
-#arCam.arrot90 #arVideo { transform: translate(-50%, -50%) rotate(90deg); }
-#arCam.arrot270 #arVideo { transform: translate(-50%, -50%) rotate(-90deg); }
+/* 2026-09-16: cover（画面いっぱいに拡大して端を切る）をやめ contain（カメラの全フレームを見せる）にする。
+   引き取り写真で顔が切れた（プレビューと保存画像で切り出し範囲が違い、しかも両方とも端を捨てていた）。
+   見えているもの＝保存されるもの＝カメラの全フレーム。黒い余白は出るが、顔・個体・看板が必ず入る。 */
+#arVideo { width: 100%; height: 100%; object-fit: contain; background: #000; }
+/* 横向き保存プレビュー：映像は回さず（端末を横に構えれば映像はそのまま横に見える）、看板だけを回す。
+   #arOverlay が保存画像の座標系（横なら 100vh×100vw）＝看板の位置が保存画像と一致する */
+#arOverlay { position: absolute; inset: 0; pointer-events: none; }
+#arCam.arrot90 #arOverlay, #arCam.arrot270 #arOverlay { width: 100vh; height: 100vw; inset: auto; position: absolute; top: 50%; left: 50%; }
+#arCam.arrot90 #arOverlay { transform: translate(-50%, -50%) rotate(90deg); }
+#arCam.arrot270 #arOverlay { transform: translate(-50%, -50%) rotate(-90deg); }
 #arBoard { position: absolute; left: 12px; bottom: 108px; max-width: 74%; background: rgba(0,0,0,.62); color: #fff; border-radius: 12px; padding: 10px 14px; line-height: 1.35; text-shadow: 0 1px 2px rgba(0,0,0,.8); }
 #arBoard .ar-code { font-size: clamp(20px, 6vw, 34px); font-weight: 800; letter-spacing: .02em; }
 #arBoard .ar-line { font-size: clamp(13px, 3.6vw, 19px); font-weight: 600; }
@@ -574,6 +584,17 @@ textarea { min-height: 80px; resize: vertical; }
           <div class="toggle-btn" data-val="ノウサギ" style="text-align:center;grid-column:span 2;">ノウサギ</div>
         </div>
       </div>
+      <!-- 捕獲区分（アライグマ・ハクビシンだけ）。駆除外＝市役所からの持込・個人宅など駆除以外の個体。
+           市役所へ出す駆除の台帳・番号（TGC-08-ア001〜）とは別に TGC-08-アコ001〜 を付け、放血・搬送・看板写真を求めない（2026-10-05） -->
+      <div class="form-row" id="categoryRow" style="display:none;">
+        <label class="form-label">捕獲区分</label>
+        <div class="toggle-group" data-field="capture_category" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <div class="toggle-btn" data-val="駆除" style="text-align:center;">駆除（市役所へ報告）</div>
+          <div class="toggle-btn" data-val="駆除外" style="text-align:center;">駆除外（市役所から持込・個人宅など）</div>
+        </div>
+        <div id="categoryNote" style="display:none;font-size:12px;color:var(--gold-light);font-weight:600;margin-top:6px;line-height:1.6;">
+          駆除外：個体番号は TGC-08-アコ／ハコ の別番号になり、市役所の捕獲票・様式には入りません。放血・搬送の時刻と看板写真は不要です（分かれば入れてください）。</div>
+      </div>
       <!-- 個体番号は搬入登録時に自動採番するので入力中は非表示（値はJSが保持）。修正時のみ表示・編集可 -->
       <div class="form-row" id="serialRow" style="display:none;">
         <div id="serialEditNote" style="display:none;font-size:12px;color:var(--gold-light);font-weight:600;margin-bottom:6px;">✏️ 個体番号は必要なら手直しできます（仮-番号の確定など）</div>
@@ -589,6 +610,8 @@ textarea { min-height: 80px; resize: vertical; }
         </div>
         <div id="serialPlaceholderNote" style="display:none;font-size:11px;color:var(--gold);margin-top:4px;"></div>
       </div>
+      <!-- イノシシ以外: 前回の個体と今回の番号を並べて見せる。日が空いていれば紙の台帳の未入力を疑う -->
+      <div id="numberHint" class="number-hint" style="display:none;"></div>
       <div class="form-row">
         <label class="form-label">性別</label>
         <div class="toggle-group" data-field="sex">
@@ -820,11 +843,13 @@ textarea { min-height: 80px; resize: vertical; }
       </div>
       <div class="form-row" id="intakeStaffRow" style="display:none;">
         <label class="form-label">引き取り者（引取・出張の担当）<span class="req-badge">必須</span></label>
-        <input type="text" class="input" id="intakeStaff" placeholder="例: 沖 / 今泉" list="hunterList" autocomplete="off">
+        <div class="intake-staff-picks" id="intakeStaffPicks" role="group" aria-label="引き取り者を選ぶ" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:8px;"></div>
+        <input type="text" class="input" id="intakeStaff" placeholder="上から選ぶか、ほかの人は名前を入力" list="hunterList" autocomplete="off" oninput="syncIntakeStaffPicks()">
+        <div style="font-size:12px;color:var(--text2,#888);margin-top:4px;">選んだ回数は、その人の勤怠の「止めさし・引取回数」に自動で入ります。</div>
       </div>
       <div class="form-row" style="display:flex;flex-wrap:wrap;gap:12px 28px;align-items:flex-start;">
         <div style="flex:1 1 150px;min-width:0;">
-          <label class="form-label">放血開始<span class="req-badge">必須</span></label>
+          <label class="form-label">放血開始<span class="req-badge" id="bleedReqBadge">必須</span></label>
           <div class="time-wrap">
             <input type="time" class="input time-track" id="bleedTime" oninput="checkBleedingToIntakeTime()">
             <button type="button" class="now-btn" onclick="setNow('bleedTime')">今</button>
@@ -833,7 +858,7 @@ textarea { min-height: 80px; resize: vertical; }
           <div id="hunterBleedHint" style="display:none;color:var(--gold-light);font-size:11px;font-weight:600;margin-top:4px;">⏱ 放血から1時間以内を目安に搬入してください</div>
         </div>
         <div style="flex:1 1 150px;min-width:0;">
-          <label class="form-label">搬送開始<span class="req-badge">必須</span></label>
+          <label class="form-label">搬送開始<span class="req-badge" id="transportReqBadge">必須</span></label>
           <div class="time-wrap">
             <input type="time" class="input" id="transportStart">
             <button type="button" class="now-btn" onclick="setNow('transportStart')">今</button>
@@ -1085,8 +1110,10 @@ textarea { min-height: 80px; resize: vertical; }
 <!-- 看板つきカメラ（AR風）: カメラ映像の左下に看板を重ねて撮影→端末保存 -->
 <div id="arCam">
   <video id="arVideo" autoplay playsinline muted></video>
-  <div id="arBoard"></div>
-  <div id="arWhiteboard"></div>
+  <div id="arOverlay">
+    <div id="arBoard"></div>
+    <div id="arWhiteboard"></div>
+  </div>
   <div id="arMsg"></div>
   <div class="ar-bar">
     <button type="button" class="ar-btn ar-cancel" onclick="arClose()">✕ 閉じる</button>
@@ -1102,15 +1129,19 @@ textarea { min-height: 80px; resize: vertical; }
 const SB_URL = 'https://clpdyrehdgzgiidbfucj.supabase.co';
 const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNscGR5cmVoZGd6Z2lpZGJmdWNqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzMyODEzNDksImV4cCI6MjA4ODg1NzM0OX0.cKxpyw0gyZj0Flsd8wzojiNFqyCEcrAF8tFpXXUmZck';
 
+// スタッフキー（業務アプリで端末に1回入れたもの。同じサイトなので共有される）。捕獲者の電話番号を読むときだけ使う
+function staffKeyGet() { try { return localStorage.getItem('tg_staff_key') || sessionStorage.getItem('tg_staff_key') || ''; } catch (e) { return ''; } }
 async function sb(method, table, body, query = '') {
+  const headers = {
+    'apikey': SB_KEY,
+    'Authorization': `Bearer ${SB_KEY}`,
+    'Content-Type': 'application/json',
+    'Prefer': method === 'POST' ? 'return=representation' : (method === 'PATCH' ? 'return=representation' : '')
+  };
+  const sk = staffKeyGet(); if (sk) headers['x-staff-key'] = sk;
   const res = await fetch(`${SB_URL}/rest/v1/${table}${query}`, {
     method,
-    headers: {
-      'apikey': SB_KEY,
-      'Authorization': `Bearer ${SB_KEY}`,
-      'Content-Type': 'application/json',
-      'Prefer': method === 'POST' ? 'return=representation' : (method === 'PATCH' ? 'return=representation' : '')
-    },
+    headers,
     body: body ? JSON.stringify(body) : undefined
   });
   if (!res.ok) throw new Error(await res.text());
@@ -1122,8 +1153,10 @@ async function sb(method, table, body, query = '') {
 function getIndividualPrefix(species, city) {
   if (species === 'イノシシ') return city === '南房総市' ? 'M' : 'T';
   if (species === 'シカ')     return 'シ';   // 館山市・南房総市を区別せず共通（2026-08-12）
-  if (species === 'アライグマ') return 'ア';
-  if (species === 'ハクビシン') return 'ハ';
+  // 駆除外（市役所からの持込・個人宅など）は駆除の番号列と分ける: TGC-08-アコ### / ハコ###
+  const ko = (typeof state !== 'undefined' && state.capture_category === '駆除外') ? 'コ' : '';
+  if (species === 'アライグマ') return 'ア' + ko;
+  if (species === 'ハクビシン') return 'ハ' + ko;
   if (species === 'キョン')    return 'キ';
   if (species === 'タヌキ')    return 'タ';
   if (species === 'ノウサギ')  return 'ウ';
@@ -1170,7 +1203,7 @@ async function refreshIndividualNumber() {
   if (!prefix) return;
 
   // ── 通し番号を取得 ──
-  let nextSerial;
+  let nextSerial, lastOfSpecies = null;
   if (species === 'イノシシ') {
     // 実際に捕獲済み（capture_date あり）の最大+1を基準にする。先に用意した空枠（仮-・捕獲日なし）は
     // まだ埋まっていない予約枠なので、次の番号を先送りしない。空枠の番号は入力時に一致させて埋める。
@@ -1202,14 +1235,35 @@ async function refreshIndividualNumber() {
       nextSerial = Math.max(dbNext, lsVal);
     }
   } else {
+    // キョン・シカ・アライグマ等（通し番号＝管理番号）。2026-09-16: イノシシと同じく DB の最大+1 を正にする。
+    // それまでは端末カウンタを優先していたため、別の端末で登録が進むと使用済みの番号（例: キ058）を
+    // 提案し、保存時に「既に登録されています」で止まっていた（キョン登録が止まった事故）。
+    // 端末カウンタはオフライン（DB読取失敗）のときの重複回避にだけ使う。
     const lsKey = `tgc_next_serial_${prefix}`;
-    nextSerial = parseInt(localStorage.getItem(lsKey) || '0');
-    if (!nextSerial || nextSerial < 1) {
+    let dbNext = 1, dbOk = false;
+    try {
+      const rows = await sb('GET', 'individuals', null,
+        // 駆除の番号（ア###）を探すときは駆除外（アコ###）を混ぜない。駆除外は通し番号を持たないので番号の大きい順で見る
+        `?label_id=like.TGC-08-${prefix}*${/コ$/.test(prefix) ? '' : `&label_id=not.like.TGC-08-${prefix}コ*`}&deleted_at=is.null&select=serial_number,label_id,capture_date,hunter_name&order=serial_number.desc.nullslast,label_id.desc&limit=1`);
+      if (rows.length > 0) {
+        const fromLabel = parseInt(String(rows[0].label_id || '').replace(`TGC-08-${prefix}`, ''), 10);
+        dbNext = Math.max(rows[0].serial_number || 0, isNaN(fromLabel) ? 0 : fromLabel) + 1;
+        lastOfSpecies = rows[0];
+      }
+      dbOk = true;
+    } catch(e) { dbNext = 1; }
+    if (dbOk) {
+      // DBが読めた＝DB最大+1が正（実際の採番はDBトリガが確定する）。未送信キューの同じ獣種のぶんだけ進めて表示。
+      let qN = 0;
       try {
-        const rows = await sb('GET', 'individuals', null,
-          `?label_id=like.TGC-08-${prefix}*&deleted_at=is.null&select=serial_number&order=serial_number.desc&limit=1`);
-        nextSerial = rows.length > 0 ? (rows[0].serial_number || 0) + 1 : 1;
-      } catch(e) { nextSerial = 1; }
+        const q = JSON.parse(localStorage.getItem('tgc_queue') || '[]') || [];
+        qN = q.filter(r => r && r.label_id === ('AUTO-' + prefix)).length;
+      } catch (e) {}
+      nextSerial = dbNext + qN;
+      localStorage.setItem(lsKey, String(dbNext));   // 古い端末カウンタはDBに合わせて自己修復
+    } else {
+      const lsVal = parseInt(localStorage.getItem(lsKey) || '0') || 0;
+      nextSerial = Math.max(dbNext, lsVal, 1);
     }
   }
 
@@ -1262,6 +1316,50 @@ async function refreshIndividualNumber() {
   document.getElementById('indLabelId').value = `TGC-08-${prefix}${String(labelNum).padStart(3, '0')}`;
   // 管理番号番を一時保持（保存時に使用）
   document.getElementById('indLabelId').dataset.labelNum = labelNum;
+  renderNumberHint(species, prefix, lastOfSpecies, labelNum);
+}
+
+/* ── 直前の個体と今回の番号を並べて見せる（イノシシ以外） ──
+   2026-09-18: 紙の台帳（様式2）を写真で後から入れる運用のため、未入力の個体があるまま現場で
+   新規登録すると「DBの最大＋1」が紙の番号と重複した（キ053〜061・ア012〜018・ハ019〜021 の19頭を付け替え）。
+   前回の個体（番号・捕獲日・捕獲者）を出し、NUMBER_GAP_WARN_DAYS 日以上空いていれば
+   「紙の台帳に未入力が無いか」を先に確かめるよう促す。紙の番号で入れるときは番号欄を開いて手で指定できる。 */
+const NUMBER_GAP_WARN_DAYS = 14;
+function renderNumberHint(species, prefix, last, next) {
+  const el = document.getElementById('numberHint');
+  if (!el) return;
+  if (editRecordId || window.hunterMode || window.staffFieldMode || species === 'イノシシ' || !prefix) { el.style.display = 'none'; return; }
+  const nextLabel = `TGC-08-${prefix}${String(next).padStart(3, '0')}`;
+  if (!last) {
+    el.className = 'number-hint';
+    el.innerHTML = `${species}は今年度まだ登録がありません → 今回 <b>${nextLabel}</b>`;
+    el.style.display = 'block';
+    return;
+  }
+  const md = d => (d && /^\d{4}-\d{2}-\d{2}/.test(d)) ? `${parseInt(d.slice(5, 7), 10)}/${parseInt(d.slice(8, 10), 10)}` : (d || '日付なし');
+  const days = (last.capture_date && /^\d{4}-\d{2}-\d{2}/.test(last.capture_date))
+    ? Math.floor((Date.now() - new Date(last.capture_date.slice(0, 10) + 'T00:00:00+09:00').getTime()) / 86400000) : null;
+  const lastTxt = `${last.label_id}（${md(last.capture_date)} ${last.hunter_name || ''}）`.replace(/ ）/, '）');
+  const stale = days != null && days >= NUMBER_GAP_WARN_DAYS;
+  const manualBtn = window.manualNumber ? '' : `<button type="button" onclick="useManualNumber()">紙の台帳の番号で登録する</button>`;
+  el.className = stale ? 'number-hint warn' : 'number-hint';
+  el.innerHTML = stale
+    ? `⚠ ${species}の前回は ${lastTxt} で <b>${days}日</b> 空いています。今回は <b>${nextLabel}</b> になります。<br>`
+      + `紙の台帳（様式2）に<b>まだ入れていない個体</b>があれば、番号がずれるので先にそちらを登録してください。${manualBtn}`
+    : `前回 ${lastTxt} → 今回 <b>${nextLabel}</b> ${manualBtn}`;
+  el.style.display = 'block';
+}
+
+/* 紙の台帳の番号で登録する: 番号欄を開いて手入力できるようにし、保存時は AUTO 採番ではなく入力した番号で登録する。
+   既に使われている番号は保存前の「既に登録されています」で止まる（handleSubmit）。 */
+function useManualNumber() {
+  window.manualNumber = true;
+  const row = document.getElementById('serialRow'); if (row) row.style.display = '';
+  const note = document.getElementById('serialEditNote');
+  if (note) { note.textContent = '✏️ 紙の台帳（様式2）の番号を通し番号に入れてください。保存時はその番号で登録します'; note.style.display = ''; }
+  const hint = document.getElementById('numberHint');
+  if (hint) { const b = hint.querySelector('button'); if (b) b.remove(); }
+  const ser = document.getElementById('indSerial'); if (ser) { ser.focus(); ser.select && ser.select(); }
 }
 
 function syncLabelId() {
@@ -1352,9 +1450,9 @@ async function showSerialCurrent() {
   if (!el) return;
   try {
     const [sr, tr, mr] = await Promise.all([
-      sb('GET', 'individuals', null, '?species=eq.イノシシ&serial_number=not.is.null&select=serial_number&order=serial_number.desc&limit=1'),
-      sb('GET', 'individuals', null, '?label_id=like.TGC-08-T*&select=label_id&order=label_id.desc&limit=1'),
-      sb('GET', 'individuals', null, '?label_id=like.TGC-08-M*&select=label_id&order=label_id.desc&limit=1'),
+      sb('GET', 'individuals', null, '?species=eq.イノシシ&serial_number=not.is.null&deleted_at=is.null&select=serial_number&order=serial_number.desc&limit=1'),
+      sb('GET', 'individuals', null, '?label_id=like.TGC-08-T*&deleted_at=is.null&select=label_id&order=label_id.desc&limit=1'),
+      sb('GET', 'individuals', null, '?label_id=like.TGC-08-M*&deleted_at=is.null&select=label_id&order=label_id.desc&limit=1'),
     ]);
     const n = (rows, pre) => rows.length ? (parseInt(String(rows[0].label_id).replace(pre, ''), 10) || 0) : 0;
     const s = sr.length ? (sr[0].serial_number || 0) : 0, t = n(tr, 'TGC-08-T'), m = n(mr, 'TGC-08-M');
@@ -1408,6 +1506,7 @@ const state = {
   species: '', sex: '', weather: '', capture_city: '', capture_method: '', trap_part: '', juvenile: '成獣',
   finishing_method: '', gutting: 'なし',
   hunter_health: '良好', has_fetus: 'なし', processing_type: '分割', quality: '良', intake_method: '持込',
+  hunter_name_public: '出す',   // 画面の質問は撤去（2026-09-25）。既定「出してよい」を明示し、捕獲者選択で自動追従する
   captureAnomalies: new Set(), organAnomalies: new Set()
 };
 let todayData = [];
@@ -1558,24 +1657,28 @@ document.addEventListener('DOMContentLoaded', async () => {
   const blC = document.getElementById('blCanvas');
   if (blC) blC.addEventListener('click', blCanvasTap);
   // スタッフリストを読み込む
-  try {
-    const staffRows = await sb('GET', 'staff', null, '?select=name&order=name&is_active=eq.true&deleted_at=is.null');
+  // 2026-11-10: 読めなかったとき（通信が悪い・オフライン）は、昔の固定リスト（5人分・今の名簿と合っていない）を
+  //   黙って出していた。記録者に今いない人の名前が入りうるので、この端末で最後に読めた名簿を使い、
+  //   読めなかったことを画面に出す。名簿が一度も読めていない端末では候補を出さない（未入力のままでも保存はできる）。
+  {
     const sel = document.getElementById('recorder');
-    if (sel && Array.isArray(staffRows)) {
-      staffRows.forEach(function(s){
-        const o = document.createElement('option');
-        o.value = s.name; o.textContent = s.name;
-        sel.appendChild(o);
-      });
+    const addNames = names => { if (sel) names.forEach(function(n){ const o = document.createElement('option'); o.value = n; o.textContent = n; sel.appendChild(o); }); };
+    try {
+      const staffRows = await sb('GET', 'staff', null, '?select=name&order=name&is_active=eq.true&deleted_at=is.null');
+      if (!Array.isArray(staffRows)) throw new Error('スタッフ名簿の形が違います');
+      const names = staffRows.map(function(s){ return s.name; }).filter(Boolean);
+      addNames(names);
+      try { localStorage.setItem('tgc_staff_names_v1', JSON.stringify({ names: names, at: Date.now() })); } catch (e) {}
+    } catch(e) {
+      let cached = null;
+      try { cached = JSON.parse(localStorage.getItem('tgc_staff_names_v1') || 'null'); } catch (e2) {}
+      if (cached && Array.isArray(cached.names) && cached.names.length) {
+        addNames(cached.names);
+        masterLoadWarn('スタッフ名簿を読み込めませんでした（通信）。記録者は、この端末で前回読めた名簿（' + new Date(cached.at).toLocaleDateString('ja-JP') + '）を出しています。');
+      } else {
+        masterLoadWarn('スタッフ名簿を読み込めませんでした（通信）。記録者の候補が出せません。電波の良い所で開き直してください。');
+      }
     }
-  } catch(e) {
-    // スタッフテーブルなければ固定リストを使用
-    const defaultStaff = ['没次郎','岡田','川崎','山田','山村'];
-    const sel = document.getElementById('recorder');
-    if (sel) defaultStaff.forEach(function(n){
-      const o = document.createElement('option');
-      o.value = n; o.textContent = n; sel.appendChild(o);
-    });
   }
   tgSetAutoDateTime();
   ['captureDate', 'captureTime'].forEach(id => {
@@ -1594,7 +1697,15 @@ document.addEventListener('DOMContentLoaded', async () => {
   loadTodayCount();
   syncPending();
   // 捕獲者の電話番号（調査票で使う）を控えておく
-  try { window._huntersCache = await sb('GET', 'hunters', null, '?select=name,phone&deleted_at=is.null&limit=500'); } catch (e) { window._huntersCache = []; }
+  // 電話番号は個人情報のため、表からは読まない。スタッフキーの端末だけ staff_hunters_private で足す（2026-11-08）
+  try { window._huntersCache = await sb('GET', 'hunters', null, '?select=id,name,name_public&deleted_at=is.null&limit=500'); } catch (e) { window._huntersCache = []; masterLoadWarn('捕獲者台帳を読み込めませんでした（通信）。名前の公開可否などの確認ができません。'); }
+  try {
+    if (staffKeyGet() && window._huntersCache.length) {
+      const priv = await sb('POST', 'rpc/staff_hunters_private', { p_ids: null });
+      const m = new Map((priv || []).map(p => [String(p.id), p.phone || '']));
+      window._huntersCache.forEach(h => { h.phone = m.get(String(h.id)) || ''; });
+    }
+  } catch (e) { /* 読めなければ電話は空欄（調査票は手入力できる） */ }
   // 提出から一定期間たった写真を自動削除（保存容量を増やさないため）
   svCleanupOldPhotos();
   // 未入力チェックを常時表示（入力・選択のたびに更新）
@@ -1717,6 +1828,10 @@ function renderNameSuggest(inputId, boxId, pickFnName) {
 // セクションの overflow:hidden で候補が見切れないよう、画面基準(fixed)で入力欄の直下に配置。
 // 下に入らない場合は上に開き、高さは画面内に収める。
 function positionNameSuggest(inp, box) {
+  // 入力欄が画面の外（下の欄をタップしたままスクロールしていない等）なら、まず画面内に入れてから位置を決める。
+  // 外のまま計算すると候補も画面の外に出て見えない（2026-09-18: 捕獲者名の公開設定の行を足して下の欄が押し下がったときに実測）
+  const r0 = inp.getBoundingClientRect();
+  if (r0.bottom > window.innerHeight - 40 || r0.top < 0) { try { inp.scrollIntoView({ block: 'center' }); } catch (e) {} }
   const r = inp.getBoundingClientRect();
   const gap = 2, margin = 8;
   // 50音パッドが開いているときは、その上端までを下方向の余白とする（候補がパッドの裏に隠れないように）
@@ -1938,7 +2053,7 @@ async function checkHunterNameWarning(inputId, warnId) {
     return;
   }
   try {
-    await sb('POST', 'hunters', { name: v, memo: '仮登録' });
+    await sb('POST', 'hunters', { name: v, memo: '仮登録' }, '?select=id,name');
     // キャッシュ・予測変換リストへ追加して以降は警告を出さない
     window._hunterNames = [...new Set([...(window._hunterNames || []), v])];
     try { window._huntersCache = [...(window._huntersCache || []), { name: v, phone: '' }]; } catch (e) {}
@@ -1998,7 +2113,26 @@ function setupToggles() {
   });
 }
 
+/* 捕獲区分（アライグマ・ハクビシンだけ）。それ以外の種に切り替えたら区分は消す */
+const CATEGORY_SPECIES = ['アライグマ', 'ハクビシン'];
+function isKujoGai() { return CATEGORY_SPECIES.includes(state.species) && state.capture_category === '駆除外'; }
+function refreshCategoryRow() {
+  const row = document.getElementById('categoryRow'); if (!row) return;
+  const show = CATEGORY_SPECIES.includes(state.species);
+  row.style.display = show ? '' : 'none';
+  if (!show && state.capture_category) {
+    state.capture_category = '';
+    row.querySelectorAll('.toggle-btn').forEach(b => b.classList.remove('active'));
+  }
+  const ko = isKujoGai();
+  const note = document.getElementById('categoryNote'); if (note) note.style.display = ko ? '' : 'none';
+  ['bleedReqBadge', 'transportReqBadge'].forEach(id => {
+    const b = document.getElementById(id); if (b) { b.textContent = ko ? '任意' : '必須'; b.style.opacity = ko ? '.55' : ''; }
+  });
+}
 function onToggleChange(field, val) {
+  if (field === 'species' || field === 'capture_category') refreshCategoryRow();
+  if (field === 'capture_category') refreshIndividualNumber();
   if (field === 'capture_city') { clearAreaDone(); updateAreaDropdown(val); }
   if (field === 'species' || field === 'capture_city') refreshIndividualNumber();
   if (field === 'gutting') {
@@ -2202,6 +2336,21 @@ function onHunterPicked() {
   const el = document.getElementById('hunterName');
   if (!el) return;
   loadUsual();   // 過去データから「いつもの」チップを出し、最頻を自動入力
+  applyHunterPublicDefault((el.value || '').trim());
+}
+/* 「この肉の物語」に捕獲者名を出すか。捕獲者マスタ（hunters.name_public）の前回の選択を既定にする（2026-09-18） */
+function setHunterPublicToggle(val) {
+  state.hunter_name_public = val;
+  document.querySelectorAll('[data-field="hunter_name_public"] .toggle-btn').forEach(b => b.classList.toggle('active', b.dataset.val === val));
+}
+/* 2026-11-18: 前に選んだ人の「出さない」が、次に選んだ未確認の人へ持ち越され、そのまま保存されて
+   その人の捕獲者マスタまで「出さない」に書き換わっていた（画面に質問が無いので誰も気づけない）。
+   未確認・台帳に無い人は既定（出してよい）に戻す。 */
+function hunterPublicValue(st) { return st === '出さない' ? false : st === '未確認' ? null : true; }
+function applyHunterPublicDefault(name) {
+  if (editRecordId) return;   // 編集中は登録済みの値のまま
+  const h = name ? (window._huntersCache || []).find(x => x && x.name === name) : null;
+  setHunterPublicToggle(h && h.name_public === false ? '出さない' : '出す');
 }
 
 /* ── いつもの（捕獲者の過去データから頻度順に候補を出す） ── */
@@ -2497,9 +2646,13 @@ async function searchForEdit() {
   const resEl = document.getElementById('editSearchResults');
   resEl.innerHTML = '<div style="padding:8px;color:#666;">検索中…</div>';
   try {
-    let query = '?order=capture_date.desc,created_at.desc&limit=50';
-    if (dateVal) query += '&capture_date=eq.' + dateVal;
-    if (numVal) query += '&individual_number=ilike.*' + encodeURIComponent(numVal) + '*';
+    let query = '?deleted_at=is.null&order=capture_date.desc,created_at.desc&limit=50';
+    if (numVal) {
+      // 個体番号（T541・シ018）か通し番号（828）で探す。番号を入れたら日付は使わない（日付欄には最初から今日が入っている）
+      // 2026-12-22: 無い列（individual_number）で探していて、番号の検索は毎回失敗し、一覧の番号も全部「番号なし」だった
+      const n = numVal.normalize('NFKC').toUpperCase().replace(/[^0-9A-Zぁ-んァ-ヶー-]/g, '');
+      query += /^\d+$/.test(n) ? '&or=(serial_number.eq.' + Number(n) + ',label_id.ilike.*' + n + '*)' : '&label_id=ilike.*' + encodeURIComponent(n) + '*';
+    } else if (dateVal) query += '&capture_date=eq.' + dateVal;
     const rows = await sb('GET', 'individuals', null, query);
     window._editRows = Array.isArray(rows) ? rows : [];
     if (!window._editRows.length) {
@@ -2508,7 +2661,7 @@ async function searchForEdit() {
     }
     resEl.innerHTML = window._editRows.map(function(r, i) {
       return '<div class="edit-result-row" onclick="loadForEdit(window._editRows[' + i + '])">' +
-        '<strong>' + (r.individual_number || '番号なし') + '</strong>' +
+        '<strong>' + (r.label_id || '番号なし') + (r.serial_number != null ? '（通し' + r.serial_number + '）' : '') + '</strong>' +
         ' &nbsp; ' + (r.species || '') + ' ' + (r.sex || '') +
         '<br><small style="color:#666;">' + (r.capture_date || '') +
         (r.recorder ? ' / ' + r.recorder : '') + '</small></div>';
@@ -2544,6 +2697,10 @@ function loadForEdit(rec) {
     document.getElementById('areaPickedRow').style.display = '';
   }
   sv('hunterName', rec.hunter_name);
+  // 公開ページに名前を出すか: 登録済みの値のまま保存し直す（2026-11-18）。
+  // 以前は未確認（null）を「出さない」として読み込み、修正の保存で false に書き換えていた。
+  // さらにその false が捕獲者マスタへ写り、その人の以後の個体がすべて「出さない」になっていた。
+  setHunterPublicToggle(rec.hunter_name_public === true ? '出す' : rec.hunter_name_public === false ? '出さない' : '未確認');
   sv('bleedTime', rec.bleed_time);
   sv('receiveTime', rec.receive_time);
   sv('transportStart', rec.transport_start);
@@ -2556,7 +2713,11 @@ function loadForEdit(rec) {
   sv('memo', rec.memo);
   ['species','sex','weather','capture_city','capture_method',
    'finishing_method','hit_location','gutting','hunter_health',
-   'has_fetus','quality','intake_method'].forEach(function(field) {
+   'has_fetus','quality','intake_method','capture_category'].forEach(function(field) {
+    if (field === 'capture_category') {   // 駆除の個体を開いたときに前の区分が残らないように
+      state.capture_category = '';
+      document.querySelectorAll('[data-field="capture_category"] .toggle-btn').forEach(b => b.classList.remove('active'));
+    }
     const val = rec[field]; if (!val) return;
     const grp = document.querySelector('[data-field="' + field + '"]'); if (!grp) return;
     grp.querySelectorAll('.toggle-btn').forEach(function(b) { b.classList.remove('active'); });
@@ -2564,6 +2725,7 @@ function loadForEdit(rec) {
       if (b.dataset.val === val) { b.classList.add('active'); state[field] = val; }
     });
   });
+  refreshCategoryRow();
   if (rec.sex === 'オス') {
     const fg = document.querySelector('[data-field="has_fetus"]');
     if (fg) { fg.style.opacity = '0.4'; fg.style.pointerEvents = 'none'; }
@@ -2572,7 +2734,7 @@ function loadForEdit(rec) {
   const _isr = document.getElementById('intakeStaffRow');
   if (_isr) _isr.style.display = (rec.intake_method && rec.intake_method !== '持込') ? '' : 'none';
   const _is = document.getElementById('intakeStaff');
-  if (_is && rec.intake_staff) _is.value = rec.intake_staff;
+  if (_is && rec.intake_staff) _is.value = rec.intake_staff; if (typeof syncIntakeStaffPicks === 'function') syncIntakeStaffPicks();
   const sel = document.getElementById('recorder');
   if (sel && rec.recorder) sel.value = rec.recorder;
   checkBleedingToIntakeTime();
@@ -2922,7 +3084,9 @@ async function svAfterSave(rec) {
       if (kind === 'extra') { patch.photo_extra = path; uploaded.photo_extra = path; }
     }
   } catch (e) { alert('写真のアップロードに失敗しました。票だけ作ります。\n' + String(e.message || e).slice(0, 120)); }
-  try { await sb('PATCH', 'individuals', patch, '?label_id=eq.' + encodeURIComponent(labelId)); } catch (e) {}
+  // 2026-11-10: 失敗を捨てていた。票は手元の内容で作れるが、記録には残っていないので、後から出し直すと空になる → 画面に出す
+  try { await sb('PATCH', 'individuals', patch, '?label_id=eq.' + encodeURIComponent(labelId)); }
+  catch (e) { alert('調査票の内容（写真の保存場所を含む）を、個体の記録に保存できませんでした。\n票はこのまま作りますが、後から出し直すときは入れ直しになります。通信を確かめて、もう一度保存してください。\n' + String(e.message || e).slice(0, 120)); }
   const merged = Object.assign({}, rec, patch, uploaded, {
     label_id: labelId,
     hunter_tel: (document.getElementById('svHunterTel')?.value || '').trim(),
@@ -2945,11 +3109,14 @@ async function svCleanupOldPhotos() {
       const paths = [r.photo_tail_before, r.photo_tail_after, r.photo_extra].filter(Boolean);
       if (!paths.length) continue;
       try {
-        await fetch(`${SB_URL}/storage/v1/object/${SV_BUCKET}`, {
+        // 2026-11-11: 削除の結果を見ていなかった。消せていないのに記録の写真の場所だけ空にすると、
+        //   写真は保管庫に残ったまま、どの個体の写真か辿れなくなる → 消せたときだけ記録を空にする（消せなければ次回もう一度）
+        const delRes = await fetch(`${SB_URL}/storage/v1/object/${SV_BUCKET}`, {
           method: 'DELETE',
           headers: { 'apikey': SB_KEY, 'Authorization': `Bearer ${SB_KEY}`, 'Content-Type': 'application/json' },
           body: JSON.stringify({ prefixes: paths }),
         });
+        if (!delRes.ok) throw new Error('写真を消せませんでした: ' + delRes.status);
         await sb('PATCH', 'individuals', { photo_tail_before: null, photo_tail_after: null, photo_extra: null },
           '?label_id=eq.' + encodeURIComponent(r.label_id));
       } catch (e) { /* 1件失敗しても他を続ける */ }
@@ -2971,8 +3138,8 @@ const MISSING_CHECKS = [
   { label: '止めさし方法', get: () => state.finishing_method },
   { label: '被弾部位（銃のとき）', get: () => (state.finishing_method === '銃')
       ? (document.querySelector('[data-field="hit_location"] .toggle-btn.active')?.dataset.val || '') : 'skip' },
-  { label: '放血時刻', get: () => document.getElementById('bleedTime')?.value },
-  { label: '搬送開始時刻', get: () => document.getElementById('transportStart')?.value },
+  { label: '放血時刻', get: () => isKujoGai() ? 'skip' : document.getElementById('bleedTime')?.value },
+  { label: '搬送開始時刻', get: () => isKujoGai() ? 'skip' : document.getElementById('transportStart')?.value },
   { label: '施設受入時刻', get: () => window.staffFieldMode ? 'skip' : document.getElementById('receiveTime')?.value },
   { label: '引取・出張の担当', get: () => (state.intake_method && state.intake_method !== '持込')
       ? (document.getElementById('intakeStaff')?.value || '') : 'skip' },
@@ -2996,7 +3163,7 @@ function collectWarnings() {
       out.push(`地区名「${area}」は地区マスタにありません` + (near.length ? `（似た地区: ${near.join('・')}）` : ''));
     }
   }
-  const mins = bleedToIntakeMinutes();
+  const mins = isKujoGai() ? null : bleedToIntakeMinutes();
   if (mins !== null && mins > 60) out.push(`放血から受入まで ${mins}分（目安の1時間を超えています）`);
   // 持込日が今日でない。前日に開いた画面をそのまま使うと前日の日付が残る（TGC-08-T297の事故）。
   // 前日搬入をあとから登録することも実際にあるので、止めずに確認だけする。
@@ -3121,8 +3288,10 @@ async function handleSubmit() {
     // 捕獲者モードは対象外（従来どおり）。
     // 引き取りの仮-個体を「編集」保存したときも、DBトリガで本番号を自動採番する（仮-のまま手直しした場合のみ）
     const editingPlaceholder = !!editRecordId && /^仮-/.test(labelId || '');
+    // 「紙の台帳の番号で登録する」を押したときは入力した番号で登録する（イノシシ以外の後入力・2026-09-18）
     const useAuto = ((!editRecordId) || window.receiveMode || editingPlaceholder) && !matchedPlaceholderId
-      && !window.hunterMode && !window.staffFieldMode && !pending && !!prefix;
+      && !window.hunterMode && !window.staffFieldMode && !pending && !!prefix
+      && !(window.manualNumber && state.species !== 'イノシシ' && !editRecordId);
     // 登録の冪等キー（オフライン再送で二重登録しないため。retry時も同じ値を使う）
     const _submitRef = (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
       : (Date.now().toString(36) + '-' + Math.random().toString(36).slice(2));
@@ -3144,8 +3313,11 @@ async function handleSubmit() {
       capture_time: document.getElementById('captureTime').value,
       weather: state.weather,
       capture_city: state.capture_city,
+      // 捕獲区分: 駆除外だけ書く（駆除・他種は null＝これまでどおり市役所報告の対象）
+      capture_category: isKujoGai() ? '駆除外' : null,
       capture_area: document.getElementById('captureArea').value,
       hunter_name: document.getElementById('hunterName').value,
+      hunter_name_public: hunterPublicValue(state.hunter_name_public),   // 「この肉の物語」に捕獲者名を出してよいか（未確認は null のまま）
       capture_method: state.capture_method,
       finishing_method: state.finishing_method,
       trap_part: state.trap_part || null,
@@ -3186,6 +3358,8 @@ async function handleSubmit() {
         if (!pb.label_id) delete pb.label_id;
         const er = await sb('PATCH', 'individuals', pb, '?id=eq.' + editRecordId);
         saved = Array.isArray(er) ? er[0] : er;
+        // 0行更新＝その個体はDBに無い（未送信データを編集した等）。成功扱いにしない
+        if (!saved) throw new Error('NOT_FOUND: この個体（' + (editRecord && editRecord.label_id || editRecordId) + '）はDBにありません。未送信データなら「未送信」バッジから送信してください。');
       } else if (matchedPlaceholderId) {
         // 先に用意した空枠（通し番号だけの行）に登録する
         const er = await sb('PATCH', 'individuals', record, '?id=eq.' + matchedPlaceholderId);
@@ -3195,9 +3369,23 @@ async function handleSubmit() {
       }
       if (Array.isArray(saved)) saved = saved[0];
     } catch(e) {
-      // Offline - queue
-      queueRecord(record);
-      saved = record;
+      // 2026-09-14: 以前はここで何でも「オフライン」扱いにしてキューに入れていた。
+      // DBの一意制約違反（削除済み個体が番号を塞いでいた M191 のケース）までキューに入り、
+      // 再送時に「重複＝登録済み」と判定されて黙って捨てられ、修正が消えていた（サイレント失敗）。
+      // 通信エラー（fetch自体の失敗・オフライン）のときだけキューに入れ、それ以外は画面に出して止める。
+      if (isNetworkError(e)) {
+        if (editMode && editRecordId) {
+          // 編集（PATCH）は新規登録として再送してはいけない。更新として再送する
+          queueRecord(Object.assign({}, record, { _patchId: editRecordId }));
+        } else {
+          queueRecord(record);
+        }
+        saved = record;
+      } else {
+        alert('❌ 保存できませんでした（入力は残っています）。\n\n' + friendlySaveError(e));
+        btn.disabled = false; btn.textContent = editMode ? '修正を保存する' : '搬入登録';
+        return;
+      }
     }
 
     if (window.hunterMode) {
@@ -3237,6 +3425,9 @@ async function handleSubmit() {
       }
     }
 
+    // 捕獲者マスタの「名前を出してよいか」は、捕獲票からは書き換えない（2026-11-18）。
+    // 捕獲票には質問が無く（2026-09-25 撤去）、ここで書くと持ち越し・読み込みの誤りがマスタに写って
+    // その人の以後の個体すべてに広がっていた（石渡裕・池田和博）。マスタは捕獲者台帳（index.html）で決める。
     // 登録後はカメラを強制しない。搬入一覧に溜めて、看板写真は一覧から後でまとめて撮る。
     loadTodayCount();
     resetForm();
@@ -3261,6 +3452,24 @@ async function handleSubmit() {
 }
 
 /* ── Offline queue ── */
+// 通信エラーかどうか（fetch が投げる TypeError／オフライン）。DBのエラー（4xx/5xx本文）は通信エラーではない
+function isNetworkError(e) {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return true;
+  return !!e && (e.name === 'TypeError' || /Failed to fetch|Load failed|NetworkError|network/i.test(String(e && e.message || '')));
+}
+// DBのエラー本文を現場向けの言葉にする
+function friendlySaveError(e) {
+  const msg = String(e && e.message || e || '');
+  if (/individuals_label_id_key|duplicate key.*label_id/i.test(msg)) {
+    const m = /Key \(label_id\)=\(([^)]+)\)/.exec(msg);
+    return `個体番号 ${m ? m[1] : ''} は別の行（削除済みの個体を含む）で使われています。\n通し番号・個体番号を空いている番号に変えるか、管理者に連絡してください。`;
+  }
+  if (/individuals_species_year_serial_uidx/i.test(msg)) return '同じ通し番号のイノシシが既に登録されています。通し番号を空いている番号に変えてください。';
+  if (/individuals_submit_ref_ukey/i.test(msg)) return 'この入力は既に登録済みです（二重送信）。搬入一覧を確認してください。';
+  if (/^NOT_FOUND:/.test(msg)) return msg.replace(/^NOT_FOUND:\s*/, '');
+  try { const j = JSON.parse(msg); if (j && (j.message || j.hint)) return (j.message || '') + (j.hint ? '\n' + j.hint : ''); } catch (x) {}
+  return msg.slice(0, 300);
+}
 function queueRecord(record) {
   const queue = JSON.parse(localStorage.getItem('tgc_queue') || '[]');
   queue.push(record);
@@ -3284,19 +3493,38 @@ async function syncPending() {
   const queue = JSON.parse(localStorage.getItem('tgc_queue') || '[]');
   if (queue.length === 0) return;
   const remaining = [];
+  const failed = [];
   for (const record of queue) {
     try {
-      await sb('POST', 'individuals', record);
+      if (record._patchId) {
+        // 編集の再送は更新として送る（新規登録にすると二重になる）
+        const body = Object.assign({}, record); delete body._patchId; delete body._error;
+        const r = await sb('PATCH', 'individuals', body, '?id=eq.' + record._patchId);
+        if (!(Array.isArray(r) ? r.length : r)) throw new Error('NOT_FOUND: この個体はDBにありません');
+      } else {
+        const body = Object.assign({}, record); delete body._error;
+        await sb('POST', 'individuals', body);
+      }
     } catch(e) {
-      // submit_ref の一意制約違反(23505/duplicate)＝既に登録済み → キューから外す（再送で二重登録しない）。
       const msg = String(e && e.message || '');
-      if (/23505|duplicate key|individuals_submit_ref_ukey/i.test(msg)) continue;
+      // submit_ref の一意制約違反＝この入力は既に登録済み → キューから外す（再送で二重登録しない）。
+      // 2026-09-14: 以前は 23505 全部をここで捨てていたため、個体番号の重複（削除済み個体が番号を
+      // 塞いでいた）で失敗した修正が黙って消えていた。submit_ref の重複だけを「登録済み」とみなす。
+      if (/individuals_submit_ref_ukey/i.test(msg)) continue;
+      record._error = friendlySaveError(e);
       remaining.push(record);
+      if (!isNetworkError(e)) failed.push(record);
     }
   }
   localStorage.setItem('tgc_queue', JSON.stringify(remaining));
   updatePendingBadge();
   if (remaining.length < queue.length) loadTodayCount();
+  // 通信以外の理由で送れないものは、黙って残さず知らせる（1回の同期につき1回）
+  if (failed.length) {
+    alert(`⚠️ 未送信データ ${failed.length}件がサーバーに受け付けられませんでした。\n\n` +
+      failed.slice(0, 3).map(r => `・${r.hunter_name || '(捕獲者未入力)'} ${r.capture_date || ''}: ${r._error}`).join('\n') +
+      '\n\n「未送信」バッジから内容を確認してください。');
+  }
 }
 
 // 未送信（端末内キュー）の中身を確認・削除・今すぐ送信
@@ -3314,7 +3542,8 @@ function showPendingModal() {
   const rows = queue.map((r, i) => `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px;border:1px solid var(--border);border-radius:8px;margin-bottom:8px;">
       <div style="font-size:14px;line-height:1.5;">
         <b>${esc(r.hunter_name || '(捕獲者未入力)')}</b> ／ ${esc(r.species || '')} ${r.weight_total ? esc(r.weight_total) + 'kg' : ''}<br>
-        <span style="color:var(--text2);font-size:12px;">${esc(r.capture_date || '')} ${esc(r.capture_city || '')}${esc(r.capture_area || '')}</span>
+        <span style="color:var(--text2);font-size:12px;">${esc(r.capture_date || '')} ${esc(r.capture_city || '')}${esc(r.capture_area || '')}${r._patchId ? '（修正の再送）' : ''}</span>
+        ${r._error ? `<div style="color:#b3261e;font-size:12px;margin-top:4px;font-weight:700;">送れない理由: ${esc(r._error)}</div>` : ''}
       </div>
       <button type="button" onclick="deletePending(${i})" style="flex:none;background:#7a2b12;color:#fff;border:none;border-radius:8px;padding:8px 12px;font-size:13px;font-weight:700;cursor:pointer;">削除</button>
     </div>`).join('');
@@ -3399,13 +3628,16 @@ function resetForm() {
   // Restore defaults
   state.gutting = 'なし'; state.has_fetus = 'なし'; state.hunter_health = '良好';
   state.quality = '良'; state.intake_method = '持込';
+  if (typeof refreshCategoryRow === 'function') setTimeout(refreshCategoryRow, 0);
+  state.hunter_name_public = '出す';   // 既定は出してよい。出さない人だけ選び直す（捕獲者マスタの前回の選択で自動で切り替わる）
   // Re-activate default buttons
+  setHunterPublicToggle('出す');
   document.querySelectorAll('[data-field="gutting"] [data-val="なし"]').forEach(b => b.classList.add('active'));
   document.querySelectorAll('[data-field="hunter_health"] [data-val="良好"]').forEach(b => b.classList.add('active'));
   document.querySelectorAll('[data-field="quality"] [data-val="良"]').forEach(b => b.classList.add('active'));
   document.querySelectorAll('[data-field="intake_method"] [data-val="持込"]').forEach(b => b.classList.add('active'));
   const _isr = document.getElementById('intakeStaffRow'); if (_isr) _isr.style.display = 'none';
-  const _is = document.getElementById('intakeStaff'); if (_is) _is.value = '';
+  const _is = document.getElementById('intakeStaff'); if (_is) _is.value = ''; if (typeof syncIntakeStaffPicks === 'function') syncIntakeStaffPicks();
   const _pn = document.getElementById('pickupNotice'); if (_pn) _pn.classList.remove('show');
   // 「搬入待ちで登録」は既定OFFに戻し、通常票では選択肢を表示
   const _pchk = document.getElementById('pendingIntakeChk'); if (_pchk) _pchk.checked = false;
@@ -3420,6 +3652,8 @@ function resetForm() {
     if (el) { el.value = ''; if (el.dataset) el.dataset.autofill = ''; }
   });
   // 個体番号の行を隠して読み取り専用に戻す（修正モードで出していた場合）
+  window.manualNumber = false;   // 「紙の台帳の番号で登録する」は1件ごとに選び直す
+  const _nh = document.getElementById('numberHint'); if (_nh) _nh.style.display = 'none';
   const _srow = document.getElementById('serialRow'); if (_srow) _srow.style.display = 'none';
   const _lab = document.getElementById('indLabelId'); if (_lab) { _lab.setAttribute('readonly', ''); _lab.style.background = 'var(--bg2)'; }
   const _snote = document.getElementById('serialEditNote'); if (_snote) _snote.style.display = 'none';
@@ -3455,6 +3689,20 @@ function resetForm() {
 }
 
 /* ── Today count ── */
+/* 名簿などの読み込み失敗を画面に出す（2026-11-10）。以前は何も出さず、候補が空／古いまま入力できていた。
+   入力中の内容を消さないよう、読み直しは本人が押したときだけ（確認つき） */
+function masterLoadWarn(msg) {
+  let el = document.getElementById('masterWarn');
+  if (!el) {
+    el = document.createElement('div'); el.id = 'masterWarn'; el.setAttribute('role', 'alert');
+    el.style.cssText = 'margin:8px 12px;padding:10px 12px;border:2px solid #b93d3d;border-radius:8px;background:#fdecea;color:#7a1f16;font-weight:600;font-size:14px;line-height:1.6;';
+    const hd = document.querySelector('.header');
+    if (hd && hd.parentNode) hd.parentNode.insertBefore(el, hd.nextSibling); else document.body.insertBefore(el, document.body.firstChild);
+    el.innerHTML = '<div id="masterWarnList"></div><button type="button" style="margin-top:6px;padding:8px 14px;border-radius:6px;border:1px solid #7a1f16;background:#fff;color:#7a1f16;font-weight:700;cursor:pointer;min-height:38px;" onclick="if(confirm(\'画面を読み直します。入力中の内容は消えます。よろしいですか？\'))location.reload()">🔄 読み直す</button>';
+  }
+  const list = document.getElementById('masterWarnList');
+  if (list && ![...list.children].some(c => c.textContent === '⚠ ' + msg)) { const d = document.createElement('div'); d.textContent = '⚠ ' + msg; list.appendChild(d); }
+}
 async function loadTodayCount() {
   try {
     const _t = today();
@@ -3468,6 +3716,25 @@ async function loadTodayCount() {
 }
 
 /* ── List tab ── */
+/* 受入時刻（"9:05"・"09:05"・"0905"・"９：０５"）を、その日の0時からの分に直す。読めなければ null */
+function receiveMinutes(t) {
+  const m = String(t == null ? '' : t).normalize('NFKC').trim().match(/^(\d{1,2})[:：時]?(\d{2})/);
+  if (!m) return null;
+  const h = +m[1], mi = +m[2];
+  return (h < 24 && mi < 60) ? h * 60 + mi : null;
+}
+/* 到着の早い順: 受入時刻（無いものは登録時刻）→ 登録時刻 → 通し番号。一覧はどれも今日の搬入なので捕獲日では並べない
+   （前日に獲れて今日搬入した個体を先頭にしない） */
+function intakeArrivalKey(r) {
+  let min = receiveMinutes(r.receive_time);
+  if (min == null && r.created_at) { const d = new Date(r.created_at); if (!isNaN(d)) { const j = new Date(d.getTime() + 9 * 3600000); min = j.getUTCHours() * 60 + j.getUTCMinutes(); } }
+  return [min == null ? 99999 : min, String(r.created_at || ''), Number(r.serial_number) || 0];
+}
+function intakeArrivalCmp(a, b) {
+  const x = intakeArrivalKey(a), y = intakeArrivalKey(b);
+  for (let i = 0; i < x.length; i++) { if (x[i] < y[i]) return -1; if (x[i] > y[i]) return 1; }
+  return 0;
+}
 async function loadList() {
   try {
     const _t = today();
@@ -3507,19 +3774,24 @@ function renderList() {
   }
   empty.style.display = 'none';
 
-  // その日の到着順（作成時刻→受入時刻で昇順）に、種別関係なく通し番号を振る
-  const akey = r => String(r.created_at || '') + '|' + String(r.receive_time || '');
+  // その日の到着順（搬入＝受入時刻の昇順）に、種別関係なく番号を振る。一覧は新しい搬入が上（受入時刻の降順）。
+  // 2026-11-21 今泉さん「搬入時刻ではなく、登録順でソートしているようです」: 以前は番号を登録時刻（created_at）で
+  // 振っていたため、先に登録して後から受入時刻を直した個体（M246 09:13登録・10:09受入）が 1番になり、一覧の並びと食い違った。
+  // 受入時刻は文字列（"9:05" と "10:09" を文字で比べると 10時台が先に来る）なので、分に直して比べる。
   const dayNo = {};
-  [...todayData].sort((a, b) => akey(a) < akey(b) ? -1 : akey(a) > akey(b) ? 1 : 0)
-    .forEach((r, i) => { dayNo[r.id] = i + 1; });
+  const arrived = [...todayData].sort(intakeArrivalCmp);
+  arrived.forEach((r, i) => { dayNo[r.id] = i + 1; });
+  const shown = arrived.slice().reverse();
 
-  container.innerHTML = todayData.map(r => {
+  container.innerHTML = shown.map(r => {
     const emojiMap = {'イノシシ':'&#x1F417;','シカ':'&#x1F98C;','アライグマ':'&#x1F99D;','ハクビシン':'&#x1F43C;','キョン':'&#x1F98C;','タヌキ':'&#x1F99D;','ノウサギ':'&#x1F430;'};
     const emoji = emojiMap[r.species] || '&#x1F43E;';
     const qClass = r.quality === '良' ? 'q-good' : r.quality === '可' ? 'q-ok' : 'q-bad';
-    const photoBadge = r.image_url
-      ? `<button type="button" onclick="event.stopPropagation();photoCapture('${r.id}')" style="background:none;border:none;color:#6a9e5a;font-weight:700;font-size:13px;cursor:pointer;padding:2px 4px;">📷済</button>`
-      : `<button type="button" onclick="event.stopPropagation();photoCapture('${r.id}')" style="background:#d0703c;border:none;color:#fff;font-weight:800;font-size:13px;cursor:pointer;padding:3px 9px;border-radius:6px;">📷 撮影</button>`;
+    const photoBadge = r.capture_category === '駆除外'
+      ? `<span style="font-size:12px;font-weight:700;color:var(--text2,#888);border:1px solid currentColor;border-radius:6px;padding:1px 7px;">駆除外</span>`
+      : r.image_url
+      ? `<button type="button" onclick="event.stopPropagation();photoCapture('${r.id}')" style="background:none;border:none;color:#6a9e5a;font-weight:700;font-size:13px;cursor:pointer;padding:8px 6px;min-height:36px;">📷済</button>`
+      : `<button type="button" onclick="event.stopPropagation();photoCapture('${r.id}')" style="background:#d0703c;border:none;color:#fff;font-weight:800;font-size:13px;cursor:pointer;padding:8px 10px;min-height:36px;border-radius:6px;">📷 撮影</button>`;
     return `<div class="card" onclick='showBoard(${JSON.stringify(r).replace(/'/g, "&#39;")})'>
       <div class="day-no">${dayNo[r.id] || '-'}</div>
       <div class="card-emoji">${emoji}</div>
@@ -3626,6 +3898,30 @@ function updatePickupNotice(gps) {
   _pickupNeedsWhiteboard = byArea || byGps;
   refreshIntakeStaffRow();
 }
+// 引き取り者の候補（基本はこの4人から選ぶ。ほかの人は手入力も可）
+const INTAKE_STAFF_PICKS = ['今泉貴雄', '大和田薫', '沖浩志', '白石秀一'];
+function renderIntakeStaffPicks() {
+  const box = document.getElementById('intakeStaffPicks');
+  if (!box) return;
+  box.innerHTML = INTAKE_STAFF_PICKS.map(n =>
+    `<button type="button" class="toggle-btn" data-intake-pick="${n}" aria-pressed="false" style="min-height:48px;font-size:16px;" onclick="pickIntakeStaff('${n}')">${n}</button>`).join('');
+  syncIntakeStaffPicks();
+}
+function pickIntakeStaff(name) {
+  const el = document.getElementById('intakeStaff');
+  if (!el) return;
+  el.value = (el.value.trim() === name) ? '' : name;
+  syncIntakeStaffPicks();
+}
+function syncIntakeStaffPicks() {
+  const v = (document.getElementById('intakeStaff')?.value || '').trim();
+  document.querySelectorAll('[data-intake-pick]').forEach(b => {
+    const on = b.dataset.intakePick === v;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+}
+document.addEventListener('DOMContentLoaded', renderIntakeStaffPicks);
 // 引き取り者欄の表示制御: 引取/出張、または引き取り撮影が必要な地区のとき表示
 let _pickupNeedsWhiteboard = false;
 function refreshIntakeStaffRow() {
@@ -3761,17 +4057,57 @@ function boardNewInput() {
 
 /* ── 看板つきカメラ（AR風）── カメラ映像の左下に看板を重ねて撮影→端末保存 ── */
 let _arStream = null, _arFacing = 'environment', _arMsgT = null, _arAfterRegister = false;
-let _arRot = 0;  // 保存画像の向き（0=縦, 90/270=横）。iPhoneは画面が回らないので手動で切替。
-// 「📐 向き」ボタン：縦→横①→横②を巡回。保存する写真が横向きになり、看板は正立で合成される。
-function arToggleRot() {
-  _arRot = _arRot === 0 ? 90 : (_arRot === 90 ? 270 : 0);
+let _arRot = 0;  // 保存画像の向き（0=縦, 90/270=横）。iPhoneは画面が回らないので端末の傾きから自動で切替（手動でも切替可）。
+let _arManualUntil = 0;   // 手動で向きを選んだ直後は、その向きを自動検出で上書きしない（ms）
+let _arOrientHandler = null;
+function arApplyRot() {
   const btn = document.getElementById('arRotBtn');
   if (btn) btn.textContent = _arRot === 0 ? '📐 縦' : (_arRot === 90 ? '📐 横①' : '📐 横②');
-  arMsg(_arRot === 0 ? '縦向きで保存します'
-    : '横向きで保存します（看板は正立）。向きが逆なら「📐 横②/①」で切替');
-  // プレビュー映像も回して見た目を近づける（対応環境のみ）
+  // プレビュー映像も回して見た目を近づける（対応環境のみ）。看板は正立のまま＝保存画像と一致
   const cam = document.getElementById('arCam');
   if (cam) { cam.classList.remove('arrot90', 'arrot270'); if (_arRot === 90) cam.classList.add('arrot90'); else if (_arRot === 270) cam.classList.add('arrot270'); }
+  arOverlayFit();   // 看板の入れ物を映像の枠に合わせ直す（向きが変わると枠の縦横も入れ替わる）
+}
+// 「📐 向き」ボタン：縦→横①→横②を巡回（自動検出の上書き用）。保存する写真が横向きになり、看板は正立で合成される。
+function arToggleRot() {
+  _arRot = _arRot === 0 ? 90 : (_arRot === 90 ? 270 : 0);
+  _arManualUntil = Date.now() + 20000;
+  arApplyRot();
+  arMsg(_arRot === 0 ? '縦向きで保存します'
+    : '横向きで保存します（看板は正立）。向きが逆なら「📐 横②/①」で切替');
+}
+/* 端末の傾きから向きを自動判定する（2026-09-14）
+   現場で横に構えても看板が縦のままだった。iPhone（回転ロック・PWA）は画面が回らないので、
+   deviceorientation の gamma（左右の傾き、-90〜90）で横向きを検出する。
+   画面自体が回る端末（screen.orientation が landscape）は映像も正立なので 0 のまま。 */
+function arRotFromOrientation(beta, gamma) {
+  if (typeof gamma !== 'number' || isNaN(gamma)) return null;
+  // 画面が回る端末は、OSが既に横向きにしているので回さない
+  try { if (screen.orientation && /landscape/.test(screen.orientation.type) && Math.abs(window.innerWidth) > Math.abs(window.innerHeight)) return 0; } catch (e) {}
+  if (Math.abs(gamma) >= 55) return gamma > 0 ? 90 : 270;   // 横に構えた
+  if (Math.abs(gamma) <= 30) return 0;                       // 縦に構えた
+  return null;                                               // 中間（ヒステリシス：変えない）
+}
+function arAutoRotStart() {
+  arAutoRotStop();
+  if (typeof DeviceOrientationEvent === 'undefined') return;
+  const attach = function () {
+    _arOrientHandler = function (ev) {
+      if (Date.now() < _arManualUntil) return;   // 手動選択を尊重
+      const rot = arRotFromOrientation(ev.beta, ev.gamma);
+      if (rot == null || rot === _arRot) return;
+      _arRot = rot; arApplyRot();
+      arMsg(rot === 0 ? '縦向きで保存します（自動）' : '横向きで保存します（自動・看板は正立）。逆なら「📐」で切替');
+    };
+    window.addEventListener('deviceorientation', _arOrientHandler);
+  };
+  // iOS 13+ は許可が必要（撮影ボタンのタップの中で呼ばれたときだけ許可ダイアログが出る）
+  if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+    DeviceOrientationEvent.requestPermission().then(function (s) { if (s === 'granted') attach(); }).catch(function () {});
+  } else attach();
+}
+function arAutoRotStop() {
+  if (_arOrientHandler) { window.removeEventListener('deviceorientation', _arOrientHandler); _arOrientHandler = null; }
 }
 // 撮影モード: 'board'=受け入れ後の看板（左下・個体情報）／ 'whiteboard'=引き取り記録（右上のみ）
 let _arMode = 'board';
@@ -3790,6 +4126,7 @@ function currentFormRec() {
   return {
     capture_date: g('captureDate') || (typeof today === 'function' ? today() : ''),
     hunter_name: g('hunterName'),
+    hunter_name_public: hunterPublicValue(state.hunter_name_public),
     capture_city: state.capture_city || '',
     capture_area: g('captureArea'),
     intake_method: state.intake_method || '',
@@ -3819,9 +4156,11 @@ function arBoardData(r) {
   const sw = (r.weight_total != null && r.weight_total !== '') ? (r.weight_total + ' kg') : '';
   const sexWeight = [r.sex, sw].filter(Boolean).join('　');
   const serial = (r.serial_number != null && r.serial_number !== '') ? String(r.serial_number) : '';
+  // 「この肉の物語」に名前を出さない人（hunter_name_public=false）は、看板にも捕獲者行を入れない（写真は公開ページに載るため）
+  const hunterLine = r.hunter_name_public === false ? '' : (r.hunter_name || '');
   return {
     code: r.label_id || '',
-    lines: [['通し番号', serial], ['捕獲日', r.capture_date || ''], ['捕獲者', r.hunter_name || ''],
+    lines: [['通し番号', serial], ['捕獲日', r.capture_date || ''], ['捕獲者', hunterLine],
             ['捕獲場所', place], ['性別・体重', sexWeight]].filter(function (x) { return x[1]; })
   };
 }
@@ -3860,11 +4199,31 @@ function arRenderWhiteboard(r) {
   wb.innerHTML = `<div class="wb-title">${esc(d.title)}</div>` +
     d.lines.map(function (x) { return `<div class="wb-line">${esc(x[0])}：<b>${esc(x[1])}</b></div>`; }).join('');
 }
-function arMsg(text) {
+function arMsg(text, sticky) {
   const el = document.getElementById('arMsg'); if (!el) return;
+  clearTimeout(_arMsgT);
   if (!text) { el.style.display = 'none'; return; }
   el.textContent = text; el.style.display = 'block';
-  clearTimeout(_arMsgT); _arMsgT = setTimeout(function () { el.style.display = 'none'; }, 3500);
+  // エラーは消さずに出したままにする（3.5秒で消えると、何をすればよいか読めない）
+  if (!sticky) _arMsgT = setTimeout(function () { el.style.display = 'none'; }, 3500);
+}
+/* カメラが開けなかった理由ごとに、何をすればよいかを出す（2026-11-05 iPadで「カメラを開けませんでした」が出て撮影できなくなった）。
+   以前は理由にかかわらず同じ文で、許可の問題か・別のアプリが使っているのかが分からなかった。 */
+function arCamErrorText(e) {
+  const n = (e && e.name) || '';
+  const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.platform || '') && (navigator.maxTouchPoints || 0) > 1);
+  if (n === 'NotAllowedError' || n === 'SecurityError' || n === 'PermissionDeniedError') {
+    return isIOS
+      ? 'カメラの使用が許可されていません。アドレスバー左のボタン（ぁあ／≡）→「Webサイトの設定」→「カメラ」を「許可」にして、ページを読み込み直してください。設定アプリ→Safari→「カメラ」が「拒否」になっていないかも確認してください。'
+      : 'カメラの使用が許可されていません。アドレスバーの左のマーク→「カメラ」を「許可」にして、ページを読み込み直してください。';
+  }
+  if (n === 'NotReadableError' || n === 'TrackStartError' || n === 'AbortError') {
+    return 'カメラを別のアプリかタブが使っています。カメラ・ビデオ通話などのアプリや、この画面を開いている別のタブを閉じてから、もう一度開いてください。';
+  }
+  if (n === 'NotFoundError' || n === 'DevicesNotFoundError' || n === 'OverconstrainedError') {
+    return 'この端末でカメラが見つかりませんでした。';
+  }
+  return 'カメラを開けませんでした（' + (n || '理由不明') + '）。ページを読み込み直してから、もう一度開いてください。';
 }
 async function arStart() {
   const r = _boardRec; if (!r) return;
@@ -3885,26 +4244,39 @@ async function arStart() {
   const cancelBtn = document.querySelector('#arCam .ar-cancel');
   if (cancelBtn) cancelBtn.textContent = _arAfterRegister ? '✓ 完了（次へ）' : '✕ 閉じる';
   document.getElementById('arCam').classList.add('show');
+  _arManualUntil = 0; arAutoRotStart();   // 端末の傾きで縦横を自動判定
   arMsg(whiteboardMode ? '📋 引き取り写真：ホワイトボードと個体を一緒に撮影してください'
     : (_arAfterRegister ? '看板を画角に入れて撮影してください（保存後、完了で次の入力へ）' : ''));
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     arMsg('この端末/ブラウザではカメラを使えません（看板の内容は表示されています）'); return;
   }
   try {
-    _arStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: _arFacing }, audio: false });
+    arStopStream();   // 前の映像が残っていたら止めてから開く（同じ端末でカメラを二重に取らない）
+    try {
+      _arStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: _arFacing }, audio: false });
+    } catch (e1) {
+      // 外側カメラの指定で失敗したときだけ、指定なしでもう一度（許可の問題なら同じ理由で失敗するので下で知らせる）
+      if (e1 && (e1.name === 'OverconstrainedError' || e1.name === 'NotFoundError')) {
+        _arStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      } else throw e1;
+    }
     const v = document.getElementById('arVideo'); v.srcObject = _arStream; await v.play().catch(function () {});
+    // 映像の大きさが分かったら、看板の入れ物を映像の枠に合わせる（画面の回転・リサイズでも合わせ直す）
+    if (!v._arFitBound) { v.addEventListener('loadedmetadata', arOverlayFit); v.addEventListener('resize', arOverlayFit); window.addEventListener('resize', arOverlayFit); v._arFitBound = true; }
+    arOverlayFit();
   } catch (e) {
-    arMsg('カメラを開けませんでした（カメラの許可が必要です。HTTPSでのみ動作）');
+    arMsg(arCamErrorText(e), true);
   }
 }
 function arStopStream() { if (_arStream) { _arStream.getTracks().forEach(function (t) { t.stop(); }); _arStream = null; } }
 function arClose() {
   arStopStream();
+  arAutoRotStop();
   // 向きは毎回「縦」に戻す
-  _arRot = 0;
-  const _rb = document.getElementById('arRotBtn'); if (_rb) _rb.textContent = '📐 縦';
-  const _cam = document.getElementById('arCam'); if (_cam) _cam.classList.remove('arrot90', 'arrot270');
+  _arRot = 0; _arManualUntil = 0;
+  arApplyRot();
   const v = document.getElementById('arVideo'); if (v) v.srcObject = null;
+  arOverlayFit();   // 映像が無くなったので枠合わせを解除（次回は開いた映像に合わせ直す）
   const wb = document.getElementById('arWhiteboard'); if (wb) wb.classList.remove('show');
   const arBoardEl = document.getElementById('arBoard'); if (arBoardEl) arBoardEl.style.display = '';
   document.getElementById('arCam').classList.remove('show');
@@ -3959,37 +4331,39 @@ async function arCapture() {
   const v = document.getElementById('arVideo');
   const vw = v.videoWidth, vh = v.videoHeight;
   if (!vw || !vh) { arMsg('カメラの準備中です。少し待って撮影してください'); return; }
-  // 保存画像を「画面に見えているまま」にする＝ object-fit:cover のトリミングと看板の座標を画面(CSS px)に合わせる。
-  const cw = v.clientWidth || window.innerWidth;
-  const ch = v.clientHeight || window.innerHeight;
-  const dpr = Math.min(3, window.devicePixelRatio || 1);   // 端末解像度で鮮明に。3倍で頭打ち（ファイル肥大防止）
+  // 保存画像＝「画面に見えているまま」。2026-09-16: cover（拡大して端を切る）をやめ、カメラの全フレームを
+  // contain で収める。以前は プレビュー（要素の箱基準）と保存（画面基準）で切り出し範囲が食い違い、
+  // 横向きのとき保存画像の上下が大きく欠けた（9/15 の引き取り写真で顔が切れた）。
+  // いまは プレビューも保存も「全フレーム」なので、画角に入っていれば必ず写る。
+  const cw = window.innerWidth || v.clientWidth;
+  const ch = window.innerHeight || v.clientHeight;
   const land = (_arRot === 90 || _arRot === 270);
-  // 論理サイズ(CSS px): 縦は cw×ch、横は回転して ch×cw
-  const logW = land ? ch : cw, logH = land ? cw : ch;
-  const outW = Math.round(logW * dpr), outH = Math.round(logH * dpr);
+  const lay = arFrameLayout(vw, vh, cw, ch);
+  // 2026-09-17: 保存するのは「映像の枠」だけ。画面の黒い余白は入れない。看板もこの枠の中に描く。
+  // 以前は画面全体（黒帯込み）を保存し、看板を画面基準の位置に描いていたため、看板が映像の外（黒帯）に出た。
+  // 出力の密度: 映像の実解像度を活かす（論理1pxあたり k px。最大辺 2000px に抑えてファイル肥大を防ぐ）
+  const k = Math.min(lay.k, 2000 / Math.max(lay.w, lay.h));
+  // 論理サイズ(CSS px)＝枠の大きさ。横は回転して 枠の高さ×枠の幅
+  const logW = land ? lay.h : lay.w, logH = land ? lay.w : lay.h;
+  const outW = Math.round(logW * k), outH = Math.round(logH * k);
   const cv = document.getElementById('arCanvas');
   cv.width = outW; cv.height = outH;
   const ctx = cv.getContext('2d');
-  // cover トリミング: 画面に映っている映像の可視領域だけを切り出す（縦見え cw×ch 基準）
-  const coverScale = Math.max(cw / vw, ch / vh);
-  const sW = cw / coverScale, sH = ch / coverScale;
-  const sx = (vw - sW) / 2, sy = (vh - sH) / 2;
-  // 映像を描く。横向き指定時は、縦見えを±90°回して横向き画像にする（iPhoneは画面が回らないため）。
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, outW, outH);
+  // 映像を全フレーム描く（枠いっぱい）。横向き指定時は ±90°回して横向き画像にする。
   ctx.save();
   if (land) {
     ctx.translate(outW / 2, outH / 2);
     ctx.rotate(_arRot * Math.PI / 180);
-    ctx.translate(-cw * dpr / 2, -ch * dpr / 2);
-    ctx.drawImage(v, sx, sy, sW, sH, 0, 0, cw * dpr, ch * dpr);
-  } else {
-    ctx.drawImage(v, sx, sy, sW, sH, 0, 0, outW, outH);
+    ctx.translate(-lay.w * k / 2, -lay.h * k / 2);
   }
+  ctx.drawImage(v, 0, 0, vw, vh, 0, 0, lay.w * k, lay.h * k);
   ctx.restore();
-  // 看板/ホワイトボードは最終フレームに正立で描く（横なら landscape の logW×logH 座標）。
+  // 看板/ホワイトボードは枠の中に正立で描く（枠の端から 12px。プレビューの #arOverlay も枠に合わせてある）。
   ctx.save();
-  ctx.scale(dpr, dpr);
-  if (_arMode === 'whiteboard') arDrawWhiteboard(ctx, logW, logH, arWhiteboardData(_boardRec));
-  else arDrawBoard(ctx, logW, logH, arBoardData(_boardRec));
+  ctx.scale(k, k);
+  if (_arMode === 'whiteboard') arDrawWhiteboard(ctx, logW, logH, arWhiteboardData(_boardRec), 12);
+  else arDrawBoard(ctx, logW, logH, arBoardData(_boardRec), 12);
   ctx.restore();
 
   const stamp = ((_boardRec && _boardRec.label_id) || 'photo').replace(/[^\w-]/g, '_');
@@ -4004,10 +4378,55 @@ async function arCapture() {
   if (AR_IS_IOS) arMsg('「写真に保存」を選んでください（カメラロールに入ります）');
   let how = 'downloaded';
   try { how = await arSaveToDevice(blob, fname); } catch (e) {}
-  arMsg(how === 'canceled' ? '保存をキャンセルしました' : '✅ 保存しました');
+  arMsg(how === 'canceled' ? '保存をキャンセルしました' : '✅ 端末に保存しました。サーバーへ送信中…');
 
-  // 2) サーバーにも保存（市役所提出用に個体へ紐づけ）。端末には保存済みなので失敗しても致命ではない。
-  try { await arUploadPhoto(blob); } catch (e) {}
+  // 2) サーバーにも保存（市役所提出用に個体へ紐づけ）。
+  // 2026-09-16: 失敗を握り潰していたため、公開からの全件（0件）が保存されていないことに1か月以上気づけなかった。
+  // 失敗は必ず画面に出す（端末には保存済みなので、あとから「写真を送る」や再撮影で補える）。
+  try {
+    await arUploadPhoto(blob);
+    if (how !== 'canceled') arMsg('✅ 保存しました（端末とサーバーの両方）');
+  } catch (e) {
+    arMsg('⚠️ サーバーへの保存に失敗しました（端末には保存済み）。電波の良い所でもう一度撮るか、写真を担当者へ送ってください');
+    _arLastUploadError = String((e && e.message) || e);
+  }
+}
+let _arLastUploadError = null;
+// 全フレームを cw×ch（縦見えの画面）に contain で収めたときの位置と大きさ。k は「論理1pxあたりの映像px」
+function arFrameLayout(vw, vh, cw, ch) {
+  const fit = Math.min(cw / vw, ch / vh);
+  const w = vw * fit, h = vh * fit;
+  return { x: (cw - w) / 2, y: (ch - h) / 2, w: w, h: h, k: Math.max(1, Math.min(3, vw / w)) };
+}
+// いまの映像の枠（画面の中で映像が実際に見えている範囲）。映像がまだ無ければ known=false
+function arFrameRect() {
+  const v = document.getElementById('arVideo');
+  const vw = v ? v.videoWidth : 0, vh = v ? v.videoHeight : 0;
+  const cw = window.innerWidth || (v && v.clientWidth) || 0, ch = window.innerHeight || (v && v.clientHeight) || 0;
+  if (!vw || !vh || !cw || !ch) return { x: 0, y: 0, w: cw, h: ch, cw: cw, ch: ch, known: false };
+  const lay = arFrameLayout(vw, vh, cw, ch);
+  return { x: lay.x, y: lay.y, w: lay.w, h: lay.h, cw: cw, ch: ch, known: true };
+}
+// 看板の入れ物（#arOverlay）を映像の枠に合わせる。看板が黒い余白（枠の外）に出ないようにする（2026-09-17）。
+// 縦: 入れ物＝枠そのもの。横: 入れ物は回っているので 幅=枠の高さ・高さ=枠の幅（中央寄せは CSS の translate）。
+// 看板の下の余白は、枠の下端が画面のボタン列に重なるぶんだけ増やす（ボタンに隠れない）。保存画像では 12px。
+function arOverlayFit() {
+  const ov = document.getElementById('arOverlay'); if (!ov) return;
+  const f = arFrameRect();
+  const land = (_arRot === 90 || _arRot === 270);
+  const board = document.getElementById('arBoard'), wb = document.getElementById('arWhiteboard');
+  if (!f.known) {
+    ov.style.left = ov.style.top = ov.style.width = ov.style.height = '';
+    if (board) board.style.bottom = ''; if (wb) wb.style.top = '';
+    return;
+  }
+  if (land) { ov.style.left = '50%'; ov.style.top = '50%'; ov.style.width = f.h + 'px'; ov.style.height = f.w + 'px'; }
+  else { ov.style.left = f.x + 'px'; ov.style.top = f.y + 'px'; ov.style.width = f.w + 'px'; ov.style.height = f.h + 'px'; }
+  const barTop = f.ch - 108;                       // 下のボタン列の上端（画面基準・縦のときだけ気にする）
+  const overlapBottom = land ? 0 : Math.max(0, (f.y + f.h) - barTop);
+  if (board) board.style.bottom = Math.max(12, overlapBottom + 12) + 'px';
+  const overlapTop = land ? 0 : Math.max(0, 52 - f.y);   // 上のメッセージ（top:14）に重ならないぶん
+  if (wb) wb.style.top = Math.max(12, overlapTop) + 'px';
 }
 // 撮影画像をサーバー(capture-photosバケット)へ保存し、登録済み個体なら image_url に紐づける
 async function arUploadPhoto(blob) {
@@ -4040,7 +4459,7 @@ async function arUploadPhoto(blob) {
 // 看板をcanvasの左下に描く（プレビュー #arBoard と“見た目そのまま”一致させる。座標系は画面と同じCSS px）
 // CSS: #arBoard { left:12px; bottom:108px; max-width:74%; padding:10px 14px; border-radius:12px; line-height:1.35;
 //       .ar-code font clamp(20px,6vw,34px)/800  .ar-line clamp(13px,3.6vw,19px)/600(値は800) }
-function arDrawBoard(ctx, W, H, d) {
+function arDrawBoard(ctx, W, H, d, bottomGap) {
   const clampPx = function (mn, vw, mx) { return Math.max(mn, Math.min(mx, W * vw / 100)); };
   const codeF = clampPx(20, 6, 34), lineF = clampPx(13, 3.6, 19);
   const padX = 14, padY = 10, rr = 12, lh = 1.35;
@@ -4057,7 +4476,7 @@ function arDrawBoard(ctx, W, H, d) {
   const codeH = d.code ? codeF * lh : 0;
   const boxH = padY * 2 + codeH + d.lines.length * (lineF * lh);
   const x = 12;
-  const y = Math.max(12, H - 108 - boxH);
+  const y = Math.max(12, H - (bottomGap == null ? 108 : bottomGap) - boxH);
   ctx.fillStyle = 'rgba(0,0,0,0.62)';
   ctx.beginPath();
   ctx.moveTo(x + rr, y);
@@ -4084,7 +4503,7 @@ function arDrawBoard(ctx, W, H, d) {
 // 引き取り用ホワイトボードをcanvasの右上に描く（プレビュー #arWhiteboard と“見た目そのまま”一致。座標系は画面と同じCSS px）
 // CSS: #arWhiteboard { right:12px; top:52px; max-width:60%; padding:10px 13px; border:3px; radius:12px; line-height:1.5;
 //       .wb-title clamp(13px,3.8vw,18px)/900  .wb-line clamp(12px,3.2vw,16px)/700 }
-function arDrawWhiteboard(ctx, W, H, d) {
+function arDrawWhiteboard(ctx, W, H, d, topGap) {
   const clampPx = function (mn, vw, mx) { return Math.max(mn, Math.min(mx, W * vw / 100)); };
   const titleF = clampPx(13, 3.8, 18), lineF = clampPx(12, 3.2, 16);
   const padX = 13, padY = 10, rr = 12, lh = 1.5;
@@ -4099,7 +4518,7 @@ function arDrawWhiteboard(ctx, W, H, d) {
   const titleH = titleF * lh + 5 + 3;   // margin-bottom:5 + padding-bottom:3（下線分）
   const boxH = padY * 2 + titleH + d.lines.length * (lineF * lh);
   const x = W - boxW - 12;
-  const y = 52;
+  const y = topGap == null ? 52 : topGap;
   // 枠（白ボード）
   ctx.fillStyle = '#ffffff';
   ctx.strokeStyle = '#d7dce2'; ctx.lineWidth = 3;
@@ -4288,7 +4707,7 @@ function wtKey(k) {
     state.intake_method = '引取';
     document.querySelectorAll('[data-field="intake_method"] .toggle-btn').forEach(b => b.classList.toggle('active', b.dataset.val === '引取'));
     const isr = document.getElementById('intakeStaffRow'); if (isr) isr.style.display = '';
-    const is = document.getElementById('intakeStaff'); if (is && !is.value) is.value = staffName;
+    const is = document.getElementById('intakeStaff'); if (is && !is.value) is.value = staffName; if (typeof syncIntakeStaffPicks === 'function') syncIntakeStaffPicks();
     // センター側で入力する項目は隠す（個体番号・受入/処理時刻・品質・胎児・記録者・搬入待ちトグル）。
     // ＝現地で「引き取り者」として登録し、番号や受入・検査はセンター受入時に行う（搬入待ち保存）。
     const hideS = el => { if (el) el.style.display = 'none'; };
@@ -4520,8 +4939,11 @@ function cityFormClose(){
 async function cityFormPrint(rec){
   let phone = '';
   try {
-    const h = await sb('GET','hunters',null,'?name=eq.' + encodeURIComponent(rec.hunter_name || '') + '&select=phone&limit=1');
-    if (h.length) phone = h[0].phone || '';
+    // 電話はスタッフキーの端末だけ（staff_hunters_private）。読めなければ空欄で印刷し、手書きで補う
+    if (staffKeyGet()) {
+      const h = await sb('GET','hunters',null,'?name=eq.' + encodeURIComponent(rec.hunter_name || '') + '&deleted_at=is.null&select=id&limit=1');
+      if (h.length) { const p = await sb('POST', 'rpc/staff_hunters_private', { p_ids: [h[0].id] }); if (p && p.length) phone = p[0].phone || ''; }
+    }
   } catch(e){}
   const era = function(d){ if(!d) return ['　','　','　']; const p = String(d).split('-'); return [parseInt(p[0]) - 2018, parseInt(p[1]), parseInt(p[2])]; };
   const cd = era(rec.capture_date), td = era(rec.trap_set_date);

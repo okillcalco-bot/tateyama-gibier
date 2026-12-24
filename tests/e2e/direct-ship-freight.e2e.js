@@ -89,6 +89,12 @@ const CUSTOMERS = [
   await page.evaluate(async () => { document.getElementById('ship-direct-cool').checked = false; await shipDirectFreightAuto(true); });
   await page.waitForTimeout(250);
   results.push(['クール解除で再計算', await page.$eval('#ship-direct-freight', el => el.value) === '1100', '']);
+  // 4b) 個口数を3にすると 1個の送料×3（2026-10-09）
+  await page.evaluate(async () => { document.getElementById('ship-direct-pkgs').value = '3'; await shipDirectFreightAuto(true); });
+  await page.waitForTimeout(250);
+  const pk = await page.evaluate(() => ({ v: document.getElementById('ship-direct-freight').value, note: document.getElementById('ship-direct-freight-note').innerText }));
+  results.push(['個口数3で送料は1個×3（1,100×3=3,300）・根拠に「×3個口」', pk.v === '3300' && /×3個口/.test(pk.note), JSON.stringify(pk)]);
+  await page.evaluate(() => { document.getElementById('ship-direct-pkgs').value = '1'; });
 
   // 5) 住所が無い相手は手入力を促す
   await page.evaluate(async () => {
@@ -122,6 +128,7 @@ const CUSTOMERS = [
     document.getElementById('ship-direct-carrier').value = '佐川';
     document.getElementById('ship-direct-size').value = '140';
     document.getElementById('ship-direct-cool').checked = true;
+    document.getElementById('ship-direct-pkgs').value = '2';
     document.getElementById('ship-direct-freight').value = '2200';
     document.getElementById('ship-direct-freight').dispatchEvent(new Event('input'));
     await shipDirectConfirm();
@@ -132,6 +139,7 @@ const CUSTOMERS = [
   results.push(['出荷にサイズを保存(数値)', sp.size_code === 140, String(sp.size_code)]);
   results.push(['出荷にクール便を保存', sp.is_cool === true, String(sp.is_cool)]);
   results.push(['出荷に送料を保存', sp.freight === 2200, String(sp.freight)]);
+  results.push(['出荷に個口数を保存', sp.package_count === 2, String(sp.package_count)]);
 
   // 7) 手渡しなら送料は保存されない
   shipPosts = [];
@@ -146,6 +154,45 @@ const CUSTOMERS = [
   const sp2 = shipPosts[shipPosts.length - 1] || {};
   results.push(['手渡しでは送料を入れない', sp2.freight === undefined && sp2.carrier === undefined, JSON.stringify({ f: sp2.freight, c: sp2.carrier })]);
   results.push(['手渡しでも出荷は記録される', !!sp2.order_id, String(sp2.order_id)]);
+
+  // 8) 2026-12-18 前の出荷の送料が残って、次の出荷（住所未登録の店）にそのまま保存された件
+  //    （三角屋 120サイズ 1,740円 → 朝日紀行 60サイズに 1,740円。正しくは800円）
+  const fv = () => page.$eval('#ship-direct-freight', el => el.value);
+  await page.evaluate(async () => {
+    shipDirectItems = [{ id: 'v3', ident_code: 'TGC-08-M167-MO', part_name: 'モモ', weight: 1.2, species: 'イノシシ' }];
+    document.getElementById('ship-direct-cust').value = '燗むすび';
+    document.getElementById('ship-direct-method').value = '発送'; shipDirectMethodChange();
+    document.getElementById('ship-direct-size').value = '120';
+    const f = document.getElementById('ship-direct-freight'); f.value = '1740'; f.dispatchEvent(new Event('input'));
+    await shipDirectConfirm();
+  });
+  await page.waitForTimeout(500);
+  results.push(['（準備）発送 1,740円で確定', (shipPosts[shipPosts.length - 1] || {}).freight === 1740, JSON.stringify(shipPosts[shipPosts.length - 1])]);
+  results.push(['発送で確定したら送料の欄を空にする（次の出荷に残さない）', (await fv()) === '', await fv()]);
+  await page.evaluate(async () => {
+    document.getElementById('ship-direct-method').value = '発送'; shipDirectMethodChange();
+    document.getElementById('ship-direct-size').value = '100'; document.getElementById('ship-direct-cool').checked = true;
+    document.getElementById('ship-direct-pkgs').value = '1';
+    document.getElementById('ship-direct-cust').value = '燗むすび';
+    await shipDirectFreightAuto(true);
+  });
+  await page.waitForTimeout(250);
+  results.push(['（準備）燗むすびで自動計算 1,500', (await fv()) === '1500', await fv()]);
+  await page.evaluate(async () => { document.getElementById('ship-direct-cust').value = '住所なし商店'; await shipDirectFreightAuto(false); });
+  await page.waitForTimeout(250);
+  const st1 = await page.evaluate(() => ({ v: document.getElementById('ship-direct-freight').value, note: document.getElementById('ship-direct-freight-note').innerText }));
+  results.push(['自動計算の送料は、住所の無い店に替えたら消す（前の店の送料を残さない）', st1.v === '' && /直接入力/.test(st1.note), JSON.stringify(st1)]);
+  await page.evaluate(async () => { document.getElementById('ship-direct-cust').value = '燗むすび'; await shipDirectFreightAuto(true);
+    document.getElementById('ship-direct-size').value = '60'; await shipDirectFreightAuto(true); });
+  await page.waitForTimeout(250);
+  results.push(['自動計算の送料は、料金表に無い条件に替えたら消す', (await fv()) === '', await fv()]);
+  await page.evaluate(async () => {
+    document.getElementById('ship-direct-size').value = '100';
+    const f = document.getElementById('ship-direct-freight'); f.value = '1800'; f.dispatchEvent(new Event('input'));
+    document.getElementById('ship-direct-cust').value = '住所なし商店'; await shipDirectFreightAuto(false); await shipDirectFreightAuto(true);
+  });
+  await page.waitForTimeout(250);
+  results.push(['手入力した送料は、店を替えても消さない', (await fv()) === '1800', await fv()]);
 
   results.push(['pageerrorなし', errors.length === 0, errors.join(' / ')]);
 

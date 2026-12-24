@@ -152,7 +152,7 @@
       display: none;
       z-index: 999;
     }
-    #statusBar.info { background: var(--blue); color: #fff; display: block; }
+    #statusBar.info { background: #1f6fd0; color: #fff; display: block; }/* 2026-11-10: 白字×#4a9eff は 2.8:1 で読みにくかった → 4.9:1 */
     #statusBar.error { background: var(--red); color: #fff; display: block; }
 
     /* ================================================
@@ -274,9 +274,14 @@
       <label>種別</label>
       <select id="speciesFilter">
         <option value="">すべて</option>
-        <option value="イノシシ'>イノシシ</option>
+        <option value="__not_boar__">イノシシ以外（全種）</option>
+        <option value="イノシシ">イノシシ</option>
         <option value="シカ">シカ</option>
-        <option value="その他">その他</option>
+        <option value="アライグマ">アライグマ</option>
+        <option value="ハクビシン">ハクビシン</option>
+        <option value="キョン">キョン</option>
+        <option value="タヌキ">タヌキ</option>
+        <option value="ノウサギ">ノウサギ</option>
       </select>
     </div>
     <div class="filter-group">
@@ -285,11 +290,12 @@
     </div>
     <button class="btn btn-primary" onclick="loadData()">🔍 検索</button>
     <button class="btn btn-secondary" onclick="resetFilters()">リセット</button>
+    <button class="btn btn-secondary" onclick="copyShareLink()">🔗 このリスト（絞込条件）を市役所へ共有</button>
   </div>
 
   <div class="toolbar">
-    <input type="checkbox" id="selectAll" onchange="toggleSelectAll(this)">
-    <label for="selectAll" style="font-size:12px;cursor:pointer">全選択</label>
+    <input type="checkbox" id="selectAll" onchange="toggleSelectAll(this)" style="width:24px;height:24px;min-width:24px;flex:0 0 auto;vertical-align:middle">
+    <label for="selectAll" style="font-size:12px;cursor:pointer;display:inline-block;padding:8px 6px">全選択</label>
     <button class="btn btn-print" onclick="printSelected()" id="btnPrint" disabled>
       🖨️ 選択して印刷
     </button>
@@ -356,6 +362,44 @@ function resetFilters() {
   loadData();
 }
 
+// 今の絞り込み条件（期間・種別）をURLに埋め込んで、そのまま同じ一覧が開けるリンクを作る。
+// 市役所へ送れば、届いている捕獲票と突き合わせやすい期間・種別で一覧を見てもらえる。
+function buildShareUrl() {
+  const params = new URLSearchParams();
+  const dateFrom = document.getElementById('dateFrom').value;
+  const dateTo   = document.getElementById('dateTo').value;
+  const species  = document.getElementById('speciesFilter').value;
+  if (dateFrom) params.set('from', dateFrom);
+  if (dateTo)   params.set('to', dateTo);
+  if (species)  params.set('species', species);
+  const qs = params.toString();
+  return location.origin + location.pathname + (qs ? '?' + qs : '');
+}
+
+async function copyShareLink() {
+  const url = buildShareUrl();
+  try {
+    await navigator.clipboard.writeText(url);
+    showStatus('info', '🔗 リンクをコピーしました: ' + url);
+  } catch (e) {
+    // クリップボード権限が無い環境向けに、コピーできなくてもリンクは必ず見せる
+    prompt('このリンクをコピーして市役所へ送ってください:', url);
+  }
+}
+
+// URLの ?from=&to=&species= を読み、その条件で開いた状態にする（市役所に送るリンク用）
+function applyFiltersFromUrl() {
+  const params = new URLSearchParams(location.search);
+  const from = params.get('from');
+  const to = params.get('to');
+  const species = params.get('species');
+  if (!from && !to && !species) return false;
+  if (from) document.getElementById('dateFrom').value = from;
+  if (to)   document.getElementById('dateTo').value = to;
+  if (species) document.getElementById('speciesFilter').value = species;
+  return true;
+}
+
 // ============================================================
 // Load data
 // ============================================================
@@ -364,7 +408,7 @@ async function loadData() {
   selectedIds.clear();
   updateToolbar();
 
-  let q = db.from('individuals').select('*').order('capture_date', { ascending: false });
+  let q = db.from('individuals').select('*').is('deleted_at', null).order('capture_date', { ascending: false });
 
   const dateFrom = document.getElementById('dateFrom').value;
   const dateTo   = document.getElementById('dateTo').value;
@@ -373,7 +417,8 @@ async function loadData() {
 
   if (dateFrom) q = q.gte('capture_date', dateFrom);
   if (dateTo)   q = q.lte('capture_date', dateTo);
-  if (species)  q = q.eq('species', species);
+  if (species === '__not_boar__') q = q.neq('species', 'イノシシ');
+  else if (species) q = q.eq('species', species);
   if (keyword)  q = q.or(`label_id.ilike.%${keyword}%,hunter_name.ilike.%${keyword}%,origin.ilike.%${keyword}%`);
 
   const { data, error } = await q.limit(200);
@@ -383,9 +428,11 @@ async function loadData() {
     return;
   }
 
-  allRecords = data || [];
+  // 駆除外（個人宅など駆除以外で捕獲）は市役所へ出す捕獲票の対象外。除いた件数は必ず表示する
+  const excluded = (data || []).filter(r => r.capture_category === '駆除外');
+  allRecords = (data || []).filter(r => r.capture_category !== '駆除外');
   renderTable();
-  showStatus('info', `✅ ${allRecords.length}件取得`);
+  showStatus('info', `✅ ${allRecords.length}件取得` + (excluded.length ? `（駆除外 ${excluded.length}件は市役所提出の対象外のため表示していません: ${excluded.map(r => r.label_id).join('・')}）` : ''));
 }
 
 // ============================================================
@@ -508,7 +555,24 @@ function printSelected() {
   const printArea = document.getElementById('printArea');
   printArea.innerHTML = records.map((r, i) => buildRecordBlock(r, i + 1)).join('');
 
+  // PDFで保存するときのファイル名＝ページの題名。何の記録の・いつからいつまでの分か、ファイル名だけで分かるようにする
+  // （2026-09-18 沖: 「イノシシ以外の台帳は打ち出した日にち区間もファイル名に付けて」）
+  if (!window._printOrigTitle) { window._printOrigTitle = document.title; window.addEventListener('afterprint', () => { document.title = window._printOrigTitle; }); }
+  document.title = printFileTitle(records);
+  setTimeout(() => { document.title = window._printOrigTitle; }, 60000);
   window.print();
+}
+
+// 印刷（PDF保存）のファイル名: 館山ジビエセンター_捕獲票_イノシシ以外_2026-09-01〜2026-09-18
+//   イノシシだけなら「放射能検査台帳」、イノシシ以外だけなら「捕獲票_イノシシ以外」、混在は「捕獲票」。
+//   期間は印刷する記録の捕獲日の最小〜最大（1日だけなら1つ）。
+function printFileTitle(records) {
+  const dates = records.map(r => r.capture_date).filter(Boolean).sort();
+  const from = dates[0] || '', to = dates[dates.length - 1] || '';
+  const range = from ? (from === to ? from : `${from}〜${to}`) : '';
+  const boar = records.filter(r => r.species === 'イノシシ').length;
+  const kind = boar === records.length ? '放射能検査台帳' : (boar === 0 ? '捕獲票_イノシシ以外' : '捕獲票');
+  return ['館山ジビエセンター', kind, range].filter(Boolean).join('_');
 }
 
 function chk(val, trueLabel) {
@@ -539,9 +603,13 @@ function buildRecordBlock(r, n) {
   const receiveTime = r.receive_time || '';
   const processTime = r.process_time || '';
 
+  // 放射能検査（全頭検査）はイノシシだけの制度。イノシシ以外は市役所が捕獲実績を
+  // 確認したいだけなので、放射能検査欄そのものが不要（空欄の記入用紙が付くだけで紛らわしい）
+  const isBoar = species === 'イノシシ';
+
   return `<div class="record-block">
     <div class="block-header">
-      <span class="block-title">館山ジビエセンター　捕獲票兼放射能検査台帳</span>
+      <span class="block-title">館山ジビエセンター　${isBoar ? '捕獲票兼放射能検査台帳' : '捕獲票'}</span>
       <span class="block-id">${r.label_id || ''}</span>
       <span class="block-no">No. ${r.serial_number ?? n}</span>
     </div>
@@ -601,9 +669,13 @@ function buildRecordBlock(r, n) {
         <td class="lbl">記録者</td>
         <td class="val">${recorder}</td>
       </tr>
+      <tr>
+        <td class="lbl">備考</td>
+        <td colspan="5" class="val wide">${notes || '　'}</td>
+      </tr>
     </table>
-
-    <!-- 放射能検査欄 -->
+${isBoar ? `
+    <!-- 放射能検査欄（イノシシのみ全頭検査の対象） -->
     <div class="block-section">▼ 放射能検査記録</div>
     <table class="block-table">
       <tr>
@@ -624,13 +696,11 @@ function buildRecordBlock(r, n) {
       </tr>
       <tr>
         <td class="lbl">判定</td>
-        <td colspan="2" class="val">
+        <td colspan="5" class="val">
           <span class="check-box"></span>合格　　<span class="check-box"></span>不合格
         </td>
-        <td class="lbl">備考</td>
-        <td colspan="2" class="val">${notes || '　'}</td>
       </tr>
-    </table>
+    </table>` : ''}
   </div>`;
 }
 
@@ -638,12 +708,14 @@ function buildRecordBlock(r, n) {
 // Init
 // ============================================================
 document.addEventListener('DOMContentLoaded', () => {
-  // Set default date range: last 30 days
-  const today = new Date();
-  const from  = new Date(today);
-  from.setDate(from.getDate() - 30);
-  document.getElementById('dateTo').value   = today.toISOString().split('T')[0];
-  document.getElementById('dateFrom').value = from.toISOString().split('T')[0];
+  if (!applyFiltersFromUrl()) {
+    // URLに条件が無ければ既定: 直近30日
+    const today = new Date();
+    const from  = new Date(today);
+    from.setDate(from.getDate() - 30);
+    document.getElementById('dateTo').value   = today.toISOString().split('T')[0];
+    document.getElementById('dateFrom').value = from.toISOString().split('T')[0];
+  }
   loadData();
 });
 </script>

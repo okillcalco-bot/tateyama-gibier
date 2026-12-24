@@ -1,6 +1,7 @@
 // 出店シート（お客様に見せる「今日はどの個体を食べられる？」の一覧）
 //   ・A4横の実寸で描いて、6個体が枠からはみ出さないこと・QRが文字に重ならないことを実測する
 //     （会場では紙コップなどで売るので、お客様が読むQRは商品ではなくこのシートに要る）
+//   ・2026-09-18: 段の高さは紙面から直接決める（184−見出し13−余白2.5＝168.5mm）。印刷環境で .pg の高さが効かなくても6枚が上下いっぱいに並ぶ
 //   ・QRの中身をデコードし直して、その個体の物語ページのURLに戻ることを確かめる
 //   ・在庫→個体のまとめ方、選択と枚数、印刷の分割を画面から動かして確かめる
 const { chromium } = require('/opt/node22/lib/node_modules/playwright');
@@ -128,7 +129,7 @@ const INDS = [
 
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROME || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome' });
-  const ctx = await browser.newContext();
+  const ctx = await browser.newContext({ locale: 'ja-JP' });
   // 「最近30日」の判定を固定するため、今日を2026-08-28にする
   await ctx.addInitScript(() => {
     const RealDate = Date;
@@ -210,8 +211,8 @@ const INDS = [
     return out;
   }, ROWS);
 
-  T('用紙がA4横（281mm幅）', Math.abs(layout.pageWmm - 281) < 0.3, layout.pageWmm.toFixed(1) + 'mm');
-  T('用紙がA4横（194mm高）', Math.abs(layout.pageHmm - 194) < 0.3, layout.pageHmm.toFixed(1) + 'mm');
+  T('用紙がA4横（余白13mm・紙面271mm幅）', Math.abs(layout.pageWmm - 271) < 0.3, layout.pageWmm.toFixed(1) + 'mm');
+  T('用紙がA4横（紙面184mm高）', Math.abs(layout.pageHmm - 184) < 0.3, layout.pageHmm.toFixed(1) + 'mm');
   T('印刷指定もA4横', layout.landscape, layout.pageRule);
   T('1枚に6個体', layout.cards === 6, layout.cards);
   T('3列2段に並ぶ', layout.cols === 3 && layout.rows === 2, `${layout.cols}列${layout.rows}段`);

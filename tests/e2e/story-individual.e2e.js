@@ -26,7 +26,7 @@ const PACK = {
 async function open(query, opts) {
   const o = opts || {};
   const browser = await chromium.launch({ executablePath: process.env.CHROME || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome' });
-  const page = await browser.newContext().then(c => c.newPage());
+  const page = await browser.newContext({ locale: 'ja-JP' }).then(c => c.newPage());
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   const calls = [];
   await page.route('**/*', r => {
@@ -88,7 +88,7 @@ async function open(query, opts) {
     T('個体番号を渡す', post && post.body.p_label === 'TGC-08-T276', post && post.body.p_label);
     T('星と感想を渡す', post && post.body.p_rating === 4 && post.body.p_comment === 'とても美味しかった', '');
     T('パック用の投稿RPCは呼ばない', !calls.some(c => c.fn === 'story_add_voice'), '');
-    T('承認してから載ることを伝える', /センターで確認のうえ掲載します/.test(await page.$eval('#msg', el => el.textContent)),
+    T('送るとすぐ載ることを伝える（2026-09-16 即掲載に変更）', /いま一行が加わりました/.test(await page.$eval('#msg', el => el.textContent)),
       await page.$eval('#msg', el => el.textContent));
     T('pageerrorなし(2)', errors.length === 0, errors.join(' / '));
     await browser.close();

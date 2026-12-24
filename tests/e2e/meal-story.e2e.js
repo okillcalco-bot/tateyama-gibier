@@ -16,7 +16,7 @@ const STORY = {
 
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROME || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome' });
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const ctx = await browser.newContext({ locale: 'ja-JP', viewport: { width: 390, height: 844 } });
   const page = await ctx.newPage();
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   let posted = null, storyCalls = 0;
@@ -59,10 +59,17 @@ const STORY = {
   const html = await page.content();
   results.push(['座標を出さない', !/capture_lat|capture_lng/.test(html), '']);
 
+  // 2.5) ページの下の方に購入ページへの導線がある
+  const shopLink = await page.$eval('a[href="https://tateymgibier.base.shop/"]', el => ({
+    text: el.textContent, target: el.target, rel: el.rel,
+  })).catch(() => null);
+  results.push(['購入ページへのリンクがある', !!shopLink, JSON.stringify(shopLink)]);
+  results.push(['購入リンクは別タブで開く', shopLink && shopLink.target === '_blank' && /noopener/.test(shopLink.rel || ''), '']);
+
   // 3) 星も感想も無いと送れない
   await page.click('#send');
   await page.waitForTimeout(200);
-  results.push(['未入力は送信を止める', /どちらかを入れて/.test(await page.$eval('#msg', el => el.innerText)) && posted === null, '']);
+  results.push(['未入力は送信を止める', /どれか1つで大丈夫/.test(await page.$eval('#msg', el => el.innerText)) && posted === null, '']);
 
   // 4) 星＋感想を送れる
   await page.click('#stars button[data-n="4"]');
@@ -74,7 +81,7 @@ const STORY = {
   results.push(['感想を送信できる', posted && posted.p_code === '10000783' && posted.p_rating === 4
     && posted.p_dish === 'カレー' && /子どもがよく食べました/.test(posted.p_comment) && posted.p_nickname === 'テスト太郎',
     JSON.stringify(posted)]);
-  results.push(['送信後にお礼を出す', /ありがとうございました/.test(await page.$eval('#msg', el => el.innerText)), '']);
+  results.push(['送信後にお礼を出す', /ありがとうございます/.test(await page.$eval('#msg', el => el.innerText)), '']);
   results.push(['送信後に物語を読み直す', storyCalls >= 2, String(storyCalls)]);
 
   // 5) 見つからない番号

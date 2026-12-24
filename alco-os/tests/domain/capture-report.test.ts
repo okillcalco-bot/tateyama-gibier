@@ -223,7 +223,8 @@ describe("メニューの回答", () => {
       baseEvent({ text: "使い方" }),
     );
     if (outcome.kind !== "received") throw new Error("unreachable");
-    expect(outcome.reply).toContain("捕獲報告");
+    expect(outcome.reply).toContain("搬入連絡");
+    expect(outcome.reply).not.toContain("捕獲報告"); // 2026-12-23 から使わない
     expect(outcome.reply).toContain("電話");
   });
 
