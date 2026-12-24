@@ -37,7 +37,7 @@ print('\\n'.join(x.text for x in r))`;
 
   // ── 公開ページ ──
   {
-    const ctx = await browser.newContext({ viewport: { width: 390, height: 840 } });
+    const ctx = await browser.newContext({ locale: 'ja-JP', viewport: { width: 390, height: 840 } });
     const page = await ctx.newPage();
     const errors = []; page.on('pageerror', e => errors.push(e.message));
     const sent = []; let after = false, fail = false;
@@ -84,7 +84,7 @@ print('\\n'.join(x.text for x in r))`;
 
   // ── 職員画面: 入力の読み取りと印刷（実寸でQRを読む）──
   {
-    const ctx = await browser.newContext();
+    const ctx = await browser.newContext({ locale: 'ja-JP' });
     const page = await ctx.newPage();
     const errors = []; page.on('pageerror', e => errors.push(e.message));
     await page.route('**/*', rt => /^file:/.test(rt.request().url()) ? rt.continue() : rt.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
@@ -121,7 +121,7 @@ print('\\n'.join(x.text for x in r))`;
 
   // ── 職員画面（iPhone幅）: 一覧が出る・入力欄がはみ出さない（10/10 一覧が出ず、日付欄が横にはみ出していた）──
   {
-    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const ctx = await browser.newContext({ locale: 'ja-JP', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     await ctx.addInitScript(() => { try { localStorage.setItem('tg_staff_key', 'k'); } catch (e) {} });
     const page = await ctx.newPage();
     const errors = []; page.on('pageerror', e => errors.push(e.message));

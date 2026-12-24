@@ -45,8 +45,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
 
-  // 公開ページ（飲食店ボード・応援ページ）は社内ナビを出さない
-  if (pathname.startsWith("/portal") || pathname.startsWith("/support")) {
+  // 公開ページ（飲食店ボード・応援ページ・捕獲者向けの説明と捕獲票）は社内ナビを出さない
+  // （/guide と /hunter/city-form は捕獲者のみなさんが LINE から開く。押してもログイン画面に行くだけだった）
+  if (
+    ["/portal", "/support", "/guide", "/hunter/city-form"].some((path) => pathname.startsWith(path))
+  ) {
     return <main className="min-h-dvh">{children}</main>;
   }
 

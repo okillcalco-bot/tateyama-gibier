@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>1頭ごとの味の記録 | 館山ジビエセンター</title>
+<meta name="description" content="館山・南房総で捕獲されたイノシシ1頭ごとに、そのお肉を食べた人から届いた感想をまとめています。捕獲した人は個体番号から自分の1頭の記録を見られます。">
+<style>
+/* 1頭ごとの味の記録（捕獲者さん向け・地元新聞の記事から入るページ・2026-12-10 沖）
+   ログイン不要。外部フォント・外部スクリプトは読み込まない。
+   捕獲者の名前は一切出さない（沖「とりあえずB」＝新聞から誰でも見られるため）。
+   使う関数は既存の公開関数だけ: story_get_individual（1頭の記録。捕獲者名を返さない）、
+   staff_voices_list（公開済みの声から「声が届いた個体番号」だけを拾う。ニックネーム以外の人名は表示しない）。 */
+:root{--bg:#f6f4ee;--card:#fff;--ink:#1d211c;--ink2:#57604f;--ink3:#6c7264;--line:#e4ded0;
+  --moss:#3c6b4a;--moss-soft:#e8f0e9;--gold:#a8781f;--gold-soft:#f6ecd8;--star:#e0a100;--star-off:#d9d3c3;--red:#b3261e}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#12150f;--card:#1a1e18;--ink:#e9ece5;--ink2:#a5ad9f;--ink3:#8d9588;--line:#2c322a;
+    --moss:#7ab493;--moss-soft:#1b2c21;--gold:#d3a95c;--gold-soft:#2e2718;--star:#f2b928;--star-off:#3b4138;--red:#ff8a80}
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;line-height:1.8;-webkit-text-size-adjust:100%}
+.wrap{max-width:760px;margin:0 auto;padding:20px 16px 56px}
+header{text-align:center;padding:10px 0 14px}
+.eyebrow{font-size:12px;letter-spacing:.2em;color:var(--gold);margin:0 0 6px;font-weight:700}
+h1{font-size:25px;margin:0;font-weight:800;line-height:1.4}
+.sub{font-size:14px;color:var(--ink2);margin:8px 0 0}
+h2{font-size:18px;margin:0 0 8px;line-height:1.5}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 16px;margin-bottom:16px}
+.lead p{margin:0 0 8px;font-size:15.5px}
+.lead p:last-child{margin-bottom:0}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0 0;padding:0;list-style:none}
+@media (max-width:560px){.steps{grid-template-columns:minmax(0,1fr)}}
+.steps li{background:var(--moss-soft);border-radius:10px;padding:10px 12px;font-size:14px}
+.steps b{display:block;color:var(--moss);font-size:13px}
+.find label{display:block;font-size:15px;font-weight:700;margin-bottom:6px}
+.find .row{display:flex;gap:8px;flex-wrap:wrap}
+.find input{flex:1 1 180px;min-width:0;font:inherit;font-size:20px;padding:10px 12px;border:2px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);letter-spacing:.05em}
+.find input:focus{outline:none;border-color:var(--moss)}
+.btn{font:inherit;font-size:16px;font-weight:700;border:0;background:var(--moss);color:#fff;border-radius:10px;padding:10px 20px;cursor:pointer;min-height:48px}
+.btn.ghost{background:var(--card);color:var(--ink);border:1px solid var(--line);font-weight:400;font-size:14px;min-height:40px;padding:6px 14px;border-radius:999px}
+.hint{font-size:13px;color:var(--ink2);margin-top:6px}
+.err{color:var(--red)}
+.stars{display:inline-flex;gap:1px;vertical-align:middle;line-height:1}
+.stars i{font-style:normal;color:var(--star-off)}
+.stars i.on{color:var(--star)}
+.ind-head{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
+.ind-head .no{font-size:22px;font-weight:800;color:var(--moss)}
+.facts{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0;padding:0;list-style:none}
+.facts li{font-size:13px;background:var(--gold-soft);border-radius:999px;padding:2px 10px}
+.voice{border-top:1px dashed var(--line);padding-top:10px;margin-top:10px}
+.voice .top{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
+.voice .top .stars{font-size:17px}
+.voice .dish{font-weight:700}
+.voice .meta{font-size:12px;color:var(--ink3)}
+.voice p{margin:4px 0 0;font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.tag{font-size:12.5px;border:1px solid var(--line);background:var(--moss-soft);border-radius:999px;padding:1px 9px}
+.none{font-size:14px;color:var(--ink2);background:var(--bg);border-radius:10px;padding:10px 12px;margin-top:10px}
+.more{display:inline-block;margin-top:10px;font-size:14px;color:var(--moss)}
+.honest{font-size:13.5px;background:var(--gold-soft);border-radius:10px;padding:10px 12px;margin:0 0 12px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:6px 5px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle;line-height:1.5}
+td:first-child,th{white-space:nowrap}
+td:last-child{font-size:12.5px}
+.st{white-space:nowrap;display:inline-block;margin-right:6px}
+th{font-size:12px;color:var(--ink2);font-weight:600}
+td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+td.empty{color:var(--ink3)}
+.mbar{display:inline-block;height:8px;border-radius:5px;background:var(--star);vertical-align:middle;margin-right:6px}
+.season{font-size:11px;color:var(--ink3);margin-left:4px}
+.status{font-size:14px;color:var(--ink2);text-align:center;padding:16px 0}
+footer{text-align:center;font-size:12.5px;color:var(--ink3);margin-top:20px}
+footer p{margin:4px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="eyebrow">館山ジビエセンター</p>
+    <h1>あのイノシシは、<br>どんな味だった？</h1>
+    <p class="sub">1頭ごとに、食べた人から届いた声をまとめています。</p>
+  </header>
+
+  <section class="card lead" aria-labelledby="about-h">
+    <h2 id="about-h">新聞をご覧になった方へ</h2>
+    <p>館山市・南房総市で捕獲されたイノシシは、館山ジビエセンターで1頭ずつ<strong>個体番号</strong>（例: T523・M263）をつけて解体・精肉しています。</p>
+    <p>お肉のパックのラベルにはQRコードがあり、食べた人はそこから「おいしかった」「くさみがなかった」などの感想を送れます。届いた声を、<strong>どの1頭のお肉だったか</strong>ごとに並べたのがこのページです。</p>
+    <p>捕獲してくださった方が「自分の獲った1頭がどう食べられたか」を知り、どの季節・どんな個体がおいしいかを一緒に考えるきっかけになればと思っています。</p>
+    <ol class="steps">
+      <li><b>1. 捕獲・搬入</b>番号がつく（捕獲票・看板に書いてある番号）</li>
+      <li><b>2. 精肉・出荷</b>ラベルに番号とQRコード</li>
+      <li><b>3. 食べた人の声</b>QRから届いた感想がここに載る</li>
+    </ol>
+  </section>
+
+  <section class="card find" aria-labelledby="find-h">
+    <h2 id="find-h">🔎 自分が獲った1頭を見る</h2>
+    <form id="find-form" autocomplete="off">
+      <label for="find-no">個体番号（T／M＋数字）</label>
+      <div class="row">
+        <input id="find-no" inputmode="text" placeholder="例: T523" aria-describedby="find-hint">
+        <button class="btn" type="submit">見る</button>
+      </div>
+      <div class="hint" id="find-hint">捕獲票の控えや、搬入のときの看板写真に書いてある番号です。T＝館山市、M＝南房総市。令和8年度の個体が見られます。</div>
+    </form>
+    <div id="find-result" role="status" aria-live="polite"></div>
+  </section>
+
+  <div id="status" class="status" role="status">声を読み込み中…</div>
+  <div id="app" hidden>
+    <section class="card" aria-labelledby="season-h">
+      <h2 id="season-h">📅 捕獲した月ごとの声</h2>
+      <p class="honest" id="honest"></p>
+      <table>
+        <thead><tr><th>捕獲月</th><th>声</th><th>星の平均</th><th>よく押されたひとこと</th></tr></thead>
+        <tbody id="months"></tbody>
+      </table>
+    </section>
+
+    <section class="card" aria-labelledby="size-h">
+      <h2 id="size-h">⚖️ 体の大きさごとの声</h2>
+      <table>
+        <thead><tr><th>体重</th><th>声</th><th>星の平均</th><th>よく押されたひとこと</th></tr></thead>
+        <tbody id="sizes"></tbody>
+      </table>
+    </section>
+
+    <section aria-labelledby="list-h">
+      <h2 id="list-h" style="margin:0 0 10px 4px;">🐗 声が届いた1頭（捕獲日の新しい順）</h2>
+      <div id="list"></div>
+    </section>
+  </div>
+
+  <section class="card lead" aria-labelledby="eat-h">
+    <h2 id="eat-h">館山ジビエのお肉を食べた方へ</h2>
+    <p>パックのラベルのQRコードを読むと、そのお肉がどの1頭のものか分かり、感想を送れます。届いた声は、確認したうえでこのページに載り、捕獲した人やさばいた人に届きます。</p>
+  </section>
+
+  <footer>
+    <p>捕獲した方のお名前は載せていません。感想のお名前は、送った人がつけたニックネームです。</p>
+    <p>館山ジビエセンター（合同会社アルコ）／ tateyama-gibier.vercel.app/aji.html</p>
+    <p><button class="btn ghost" id="share-btn" type="button">🔗 このページを共有</button></p>
+  </footer>
+</div>
+<script>
+const SB_URL='https://clpdyrehdgzgiidbfucj.supabase.co';
+const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNscGR5cmVoZGd6Z2lpZGJmdWNqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzMyODEzNDksImV4cCI6MjA4ODg1NzM0OX0.cKxpyw0gyZj0Flsd8wzojiNFqyCEcrAF8tFpXXUmZck';
+const FY = '08'; // 個体番号の年度部分（令和8年度）
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const starsHtml = n => { n = Math.round(Number(n) || 0); let h = ''; for (let i = 1; i <= 5; i++) h += `<i class="${i <= n ? 'on' : ''}">★</i>`; return `<span class="stars" role="img" aria-label="星${n}つ">${h}</span>`; };
+const shortNo = l => String(l || '').replace(/^TGC-\d+-/, '');
+
+async function rpc(fn, body) {
+  const r = await fetch(`${SB_URL}/rest/v1/rpc/${fn}`, { method: 'POST',
+    headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+  if (!r.ok) { const e = new Error(await r.text()); e.status = r.status; throw e; }
+  return r.json();
+}
+
+/* 入力された番号を TGC-08-T523 の形にする。全角・小文字・「TGC-08-」付きも受ける。数字だけは T/M が決まらないので null */
+function normalizeNo(raw) {
+  let s = String(raw || '').replace(/[Ａ-Ｚａ-ｚ０-９－]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/[\s　]/g, '').toUpperCase();
+  let m = s.match(/^TGC-?(\d{2})-?([TM])0*(\d{1,4})$/);
+  if (m) return `TGC-${m[1]}-${m[2]}${m[3].padStart(3, '0')}`;
+  m = s.match(/^([TM])-?0*(\d{1,4})$/);
+  if (m) return `TGC-${FY}-${m[1]}${m[2].padStart(3, '0')}`;
+  return null;
+}
+
+function factsHtml(ind, parts) {
+  const f = [];
+  if (ind.species) f.push(esc(ind.species) + (ind.is_juvenile ? '（幼獣）' : ''));
+  if (ind.sex) f.push(esc(ind.sex));
+  if (ind.weight_total) f.push(`${esc(ind.weight_total)}kg`);
+  if (ind.capture_date) f.push(`${esc(ind.capture_date)} 捕獲`);
+  if (ind.place) f.push(`${esc(ind.place)}`);
+  if (ind.method) f.push(esc(ind.method));
+  if (ind.aging_days != null) f.push(`熟成 ${esc(ind.aging_days)}日`);
+  if (parts && parts.length) {
+    const kg = parts.reduce((s, p) => s + (Number(p.kg) || 0), 0);
+    f.push(`精肉 ${parts.length}パック${kg ? '・' + kg.toFixed(1) + 'kg' : ''}`);
+  }
+  return f.length ? `<ul class="facts">${f.map(x => `<li>${x}</li>`).join('')}</ul>` : '';
+}
+function voicesHtml(voices) {
+  return (voices || []).map(v => {
+    const nm = String(v.nickname || '').trim() || '名前なし';
+    const st = Array.isArray(v.stamps) ? v.stamps : [];
+    return `<div class="voice">
+      <div class="top">${Number(v.rating) >= 1 ? starsHtml(v.rating) : ''}${v.dish ? `<span class="dish">${esc(v.dish)}</span>` : ''}
+        <span class="meta">${esc(nm)}・${esc(v.at || '')}</span></div>
+      ${v.comment ? `<p>${esc(v.comment)}</p>` : ''}
+      ${st.length ? `<div class="tags">${st.map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>` : ''}
+    </div>`;
+  }).join('');
+}
+function indCard(d) {
+  const ind = d.individual || {};
+  const label = ind.label || d.individual_label;
+  const vs = d.voices || [];
+  return `<article class="card">
+    <div class="ind-head"><span class="no">${esc(shortNo(label))}</span>
+      ${vs.length ? `<span>${starsHtml(avg(vs))} 声 ${vs.length}件</span>` : ''}</div>
+    ${factsHtml(ind, d.parts)}
+    ${vs.length ? voicesHtml(vs) : `<div class="none">まだこの1頭の声は届いていません。お肉が食べられて、ラベルのQRから声が届くとここに出ます。</div>`}
+    <a class="more" href="s.html?i=${encodeURIComponent(label)}">この1頭の物語（捕獲から精肉まで） ›</a>
+  </article>`;
+}
+function avg(vs) { const r = vs.filter(v => Number(v.rating) >= 1); return r.length ? r.reduce((s, v) => s + Number(v.rating), 0) / r.length : 0; }
+
+/* ── 個体番号で探す ── */
+document.getElementById('find-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const out = document.getElementById('find-result');
+  const label = normalizeNo(document.getElementById('find-no').value);
+  if (!label) { out.innerHTML = '<p class="hint err">T か M のあとに数字を入れてください（例: T523）。</p>'; return; }
+  out.innerHTML = '<p class="hint">さがしています…</p>';
+  try {
+    const d = await rpc('story_get_individual', { p_label: label, p_event_id: null });
+    if (!d) { out.innerHTML = `<p class="hint err">${esc(shortNo(label))} は見つかりませんでした。番号をもう一度確かめてください（令和8年度の個体のみ）。</p>`; return; }
+    out.innerHTML = `<div style="margin-top:12px;">${indCard(d)}</div>`;
+  } catch (err) {
+    out.innerHTML = '<p class="hint err">読み込めませんでした。通信を確かめて、もう一度「見る」を押してください。</p>';
+  }
+});
+
+/* ── 声が届いた個体を集める ── */
+async function loadReviewed() {
+  const rows = await rpc('staff_voices_list', { p_status: 'published', p_limit: 1000 });
+  const labels = [...new Set((rows || []).map(v => v.individual_label).filter(Boolean))];
+  const out = [];
+  for (let i = 0; i < labels.length; i += 4) {
+    const chunk = await Promise.all(labels.slice(i, i + 4).map(l => rpc('story_get_individual', { p_label: l, p_event_id: null }).catch(() => null)));
+    chunk.forEach(d => { if (d && d.individual && (d.voices || []).length) out.push(d); });
+  }
+  return out;
+}
+const MONTHS = [4, 5, 6, 7, 8, 9, 10, 11, 12, 1, 2, 3];
+const SEASON = m => (m >= 3 && m <= 5) ? '春' : (m >= 6 && m <= 8) ? '夏' : (m >= 9 && m <= 11) ? '秋' : '冬';
+const SIZES = [['〜20kg', 0, 20], ['20〜40kg', 20, 40], ['40〜60kg', 40, 60], ['60kg〜', 60, 1e9]];
+function topStamps(vs) {
+  const c = new Map(); vs.forEach(v => (Array.isArray(v.stamps) ? v.stamps : []).forEach(t => c.set(t, (c.get(t) || 0) + 1)));
+  return [...c.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([t, n]) => `<span class="st">${esc(t)}(${n})</span>`).join('');
+}
+function rowHtml(label, vs, max) {
+  if (!vs.length) return `<tr><td>${label}</td><td class="n empty">—</td><td class="empty">—</td><td class="empty"></td></tr>`;
+  const a = avg(vs);
+  return `<tr><td>${label}</td><td class="n"><span class="mbar" style="width:${Math.max(6, Math.round(vs.length / max * 36))}px"></span>${vs.length}</td>
+    <td style="white-space:nowrap">${a ? `<span style="color:var(--star)" aria-hidden="true">★</span><b>${a.toFixed(1)}</b>` : '—'}</td><td>${topStamps(vs)}</td></tr>`;
+}
+function render(list) {
+  const all = list.flatMap(d => (d.voices || []).map(v => Object.assign({ _ind: d.individual }, v)));
+  const total = all.length;
+  document.getElementById('honest').innerHTML = total < 30
+    ? `いま届いている声は <strong>${list.length}頭・${total}件</strong> です。まだ数が少ないので、月や大きさによる違いは「傾向」とは言えません。声が増えるほど見えてきます。`
+    : `${list.length}頭・${total}件の声から集計しています。`;
+  const byM = new Map(MONTHS.map(m => [m, []]));
+  all.forEach(v => { const m = Number(String(v._ind.capture_date || '').split('/')[1]); if (byM.has(m)) byM.get(m).push(v); });
+  const maxM = Math.max(1, ...[...byM.values()].map(a => a.length));
+  document.getElementById('months').innerHTML = MONTHS.map(m => rowHtml(`${m}月 <span class="season">${SEASON(m)}</span>`, byM.get(m), maxM)).join('');
+  const byS = SIZES.map(([lab, lo, hi]) => [lab, all.filter(v => { const w = Number(v._ind.weight_total); return w >= lo && w < hi; })]);
+  const maxS = Math.max(1, ...byS.map(([, a]) => a.length));
+  document.getElementById('sizes').innerHTML = byS.map(([lab, a]) => rowHtml(lab, a, maxS)).join('');
+  const sorted = list.slice().sort((a, b) => String(b.individual.capture_date || '').localeCompare(String(a.individual.capture_date || '')));
+  document.getElementById('list').innerHTML = sorted.map(indCard).join('');
+}
+
+document.getElementById('share-btn').addEventListener('click', async () => {
+  const url = location.origin + location.pathname, b = document.getElementById('share-btn');
+  try { if (navigator.share) { await navigator.share({ title: '1頭ごとの味の記録 | 館山ジビエセンター', url }); return; }
+        await navigator.clipboard.writeText(url); b.textContent = '✓ リンクをコピーしました'; }
+  catch (e) { if (e && e.name === 'AbortError') return; b.textContent = 'リンク: ' + url; }
+  setTimeout(() => { b.textContent = '🔗 このページを共有'; }, 3000);
+});
+
+(async () => {
+  const st = document.getElementById('status');
+  const q = new URLSearchParams(location.search).get('no');
+  if (q) { document.getElementById('find-no').value = q; document.getElementById('find-form').requestSubmit(); }
+  try {
+    const list = await loadReviewed();
+    if (!list.length) { st.textContent = 'まだ1頭ごとの声は届いていません。'; return; }
+    st.hidden = true; document.getElementById('app').hidden = false;
+    render(list);
+  } catch (e) {
+    st.classList.add('err'); st.setAttribute('role', 'alert');
+    st.textContent = '声を読み込めませんでした。時間をおいてもう一度開いてください。';
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>館山ジビエセンター － 生物相（ヤマナハウス周辺）</title>
+<!-- 生物相（2026-12-04 沖「ヤマナハウスでの生物調査データも代表的な生物相としてシステムに取り入れて見られるようにしたい。
+     環境データと連動したジビエにしたい。ひとまず生物リスト見られるようにして」）
+     データは app_settings の biota_yamana（調査の確認種目録をExcelから取り込んだもの）。報告書の指定で
+     「重要種情報掲載のため取扱注意」のため、データは公開リポジトリに置かず、このページは管理者だけが開ける。
+     pack 形式: G=分類群, O=目, F=科（底生動物は 門|綱|科）, S=確認時期（"分類群:年 時期"）, rows=[g,o,f,和名,学名,時期ビット,重要種,外来種,flags(1=付近で見られる種,2=種まで決まっていない)] -->
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&family=Barlow+Condensed:wght@400;600;700&display=swap');
+:root {
+  --bg:#0f1117; --surface:#1a1e2a; --surface2:#222736; --border:#2e3447;
+  --accent:#7cc47f; --accent2:#4f9a55; --gold:#e8a44a; --red:#e05555; --blue:#5a8cd8; --yellow:#f0c040;
+  --text:#e8eaf0; --text2:#8b90a8; --radius:10px;
+}
+* { box-sizing:border-box; margin:0; padding:0; }
+body { background:var(--bg); color:var(--text); font-family:'Noto Sans JP',sans-serif; font-size:14px; min-height:100vh; }
+.header { background:var(--surface); border-bottom:2px solid var(--accent); padding:14px 20px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; position:sticky; top:0; z-index:100; }
+.header-title { font-size:19px; font-weight:700; color:var(--accent); }
+.header-sub { font-size:11px; color:var(--text2); margin-top:2px; }
+.nav { display:flex; gap:6px; flex-wrap:wrap; }
+.nav a { background:var(--surface2); border:1px solid var(--border); color:var(--text2); padding:6px 12px; border-radius:6px; text-decoration:none; font-size:12px; }
+.nav a:hover { color:var(--accent); border-color:var(--accent); }
+.wrap { max-width:1200px; margin:0 auto; padding:18px 20px 40px; }
+.caution { border:1px solid var(--yellow); color:#ffe9a8; background:rgba(240,192,64,.08); border-radius:8px; padding:9px 12px; font-size:12.5px; line-height:1.7; margin-bottom:14px; }
+.status { padding:10px 14px; border-radius:8px; margin-bottom:14px; font-size:13px; background:var(--surface2); border:1px solid var(--border); }
+.status.error { border-color:var(--red); color:#ffb4b4; }
+.card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:14px 16px; margin-bottom:14px; }
+.card h2 { font-size:15px; margin-bottom:8px; }
+.site dl { display:grid; grid-template-columns:7em 1fr; gap:4px 10px; font-size:13px; line-height:1.6; }
+.site dt { color:var(--text2); }
+.kpis { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px; margin-bottom:14px; }
+.kpi { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:10px 12px; cursor:pointer; min-height:44px; }
+.kpi.on { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent) inset; }
+.kpi .l { font-size:12px; color:var(--text2); }
+.kpi .v { font-family:'Barlow Condensed',sans-serif; font-size:26px; font-weight:700; margin-top:2px; }
+.kpi .s { font-size:11px; color:var(--text2); margin-top:2px; line-height:1.5; }
+.filters { display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; margin-bottom:10px; }
+.filters input[type=search] { flex:1 1 240px; min-width:0; height:38px; background:var(--surface2); border:1px solid var(--border); border-radius:6px; color:var(--text); padding:0 10px; font-size:14px; }
+.filters label { font-size:13px; color:var(--text2); display:flex; align-items:center; gap:5px; min-height:32px; cursor:pointer; }
+.filters select { height:36px; background:var(--surface2); border:1px solid var(--border); border-radius:6px; color:var(--text); padding:0 8px; font-size:13px; }
+.count { font-size:12.5px; color:var(--text2); margin-bottom:6px; }
+.tbl { overflow-x:auto; }
+table { width:100%; border-collapse:collapse; font-size:13px; }
+th, td { border-bottom:1px solid var(--border); padding:6px 8px; text-align:left; vertical-align:top; }
+th { color:var(--text2); font-weight:500; background:var(--surface2); position:sticky; top:0; white-space:nowrap; }
+td.sci { font-style:italic; color:var(--text2); }
+td.ja { font-weight:500; }
+.tag { display:inline-block; font-size:11px; border:1px solid var(--border); border-radius:4px; padding:0 5px; margin:1px 2px 1px 0; white-space:nowrap; }
+.tag.imp { border-color:var(--red); color:#ff9c9c; }
+.tag.ali { border-color:var(--blue); color:#a9c5f2; }
+.tag.near { border-color:var(--accent2); color:#b6e2b8; }
+.muted { color:var(--text2); font-size:12px; }
+.more { margin:10px auto 0; display:block; background:var(--surface2); border:1px solid var(--border); color:var(--text); border-radius:6px; padding:8px 18px; cursor:pointer; font-size:13px; min-height:40px; }
+.rep { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:10px; }
+.rep .g { background:var(--surface2); border:1px dashed var(--border); border-radius:8px; padding:10px 12px; }
+.rep .g b { color:var(--accent); }
+.note { font-size:12px; color:var(--text2); line-height:1.7; margin-top:8px; }
+@media (max-width:640px) {
+  .wrap { padding:12px; }
+  .site dl { grid-template-columns:1fr; }
+  .site dt { margin-top:4px; }
+  th.hide-sm, td.hide-sm { display:none; }
+}
+</style>
+<script src="admin-gate.js"></script>
+<script>if(!window.adminGate){document.addEventListener("DOMContentLoaded",function(){document.body.innerHTML='<div style="padding:24px;font-family:sans-serif;">管理者確認の部品（admin-gate.js）を読み込めなかったため、このページは開けません。再読み込みしてください。 <a href="index.html">業務アプリへ戻る</a></div>';});}</script>
+</head>
+<body>
+<div class="header">
+  <div><div class="header-title">🌿 生物相（ヤマナハウス周辺）</div><div class="header-sub">イノシシが暮らす里山に、どんな生きものがいるか（生物調査の確認種）</div></div>
+  <div class="nav"><a href="index.html?tab=analysis">📈 解析一覧</a><a href="index.html">📦 業務アプリ</a></div>
+</div>
+<div class="wrap">
+  <div class="caution">⚠ <b>重要種の情報を含むため取扱注意</b>（調査報告書の指定）。重要種（絶滅のおそれのある種）の名前や確認場所を、ラベル・SNS・公開ページなどに出さないでください。</div>
+  <div id="status" class="status">📥 データを読み込み中…</div>
+  <div id="site"></div>
+  <div class="kpis" id="kpis"></div>
+  <div class="card" id="listCard" style="display:none">
+    <h2>確認種の一覧</h2>
+    <div class="filters">
+      <input type="search" id="q" placeholder="🔍 和名・学名・科・目でさがす（例：トンボ、ラン科）" oninput="render()">
+      <label><input type="checkbox" id="fImp" onchange="render()"> 重要種だけ</label>
+      <label><input type="checkbox" id="fAli" onchange="render()"> 外来種だけ</label>
+      <label><input type="checkbox" id="fNear" onchange="render()"> ヤマナハウス付近で見られる種だけ</label>
+      <select id="fSeason" onchange="render()"><option value="">確認時期：すべて</option></select>
+    </div>
+    <div class="count" id="count"></div>
+    <div class="tbl"><table>
+      <thead><tr><th>分類群</th><th class="hide-sm">目</th><th>科</th><th>和名</th><th class="hide-sm">学名</th><th class="hide-sm">確認時期</th><th>区分</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+    <button class="more" id="more" onclick="showMore()" style="display:none">もっと表示</button>
+    <div class="note">学名・配列は調査の目録のとおり（河川水辺の国勢調査のための生物リストに準拠）。「〜属」「〜目」など種まで決まっていないものも一覧に含めています（種数には数えません）。
+      重要種の区分は 環境省レッドリスト・千葉県レッドデータブック等、外来種は 外来生物法・生態系被害防止外来種リストによる（目録の記載どおり）。</div>
+  </div>
+  <div class="card" id="repCard" style="display:none">
+    <h2>種の一覧がまだ無い分類群（代表種のみ）</h2>
+    <div class="rep" id="rep"></div>
+    <div class="note">鳥類・哺乳類・両生類・爬虫類は 2024年6〜10月に調査していますが、確認種の一覧（目録）はまだ受け取っていません。ここに出しているのは、調査報告書の「代表的な種」の欄に挙がっている名前だけです。</div>
+  </div>
+</div>
+<script>
+const SB_URL = 'https://clpdyrehdgzgiidbfucj.supabase.co';
+const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNscGR5cmVoZGd6Z2lpZGJmdWNqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzMyODEzNDksImV4cCI6MjA4ODg1NzM0OX0.cKxpyw0gyZj0Flsd8wzojiNFqyCEcrAF8tFpXXUmZck';
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+async function loadSetting(key){
+  const res = await fetch(`${SB_URL}/rest/v1/app_settings?key=eq.${encodeURIComponent(key)}&select=value`, { headers:{ 'apikey':SB_KEY, 'Authorization':`Bearer ${SB_KEY}` } });
+  if (!res.ok) throw new Error('通信に失敗しました（' + res.status + '）');
+  const rows = await res.json();
+  return rows[0] ? rows[0].value : null;
+}
+
+/* pack → 1行1種のオブジェクトにほどく（テストからも使う） */
+function biotaUnpack(pack){
+  const G = pack.G || [], O = pack.O || [], F = pack.F || [], S = pack.S || [];
+  const parseKV = s => (s ? s.split(';').map(x => { const i = x.indexOf(':'); return { k:x.slice(0,i), v:x.slice(i+1) }; }) : []);
+  return (pack.rows || []).map(r => {
+    const g = G[r[0]];
+    const fparts = String(F[r[2]] || '').split('|');
+    const fam = fparts[fparts.length - 1];
+    const seen = S.filter((s, i) => (r[5] & (1 << i)) && s.startsWith(g + ':')).map(s => s.slice(g.length + 1));
+    return { g, o:O[r[1]] || '', f:fam, ph:fparts.length === 3 ? fparts[0] : '', cl:fparts.length === 3 ? fparts[1] : '',
+      ja:r[3], sci:r[4], seen, imp:parseKV(r[6]), ali:parseKV(r[7]), near:!!(r[8] & 1), sp:!!(r[8] & 2) };
+  });
+}
+
+let DATA = null, ALL = [], GROUP = '', LIMIT = 300;
+function filtered(){
+  const q = (document.getElementById('q').value || '').trim().toLowerCase();
+  const fImp = document.getElementById('fImp').checked, fAli = document.getElementById('fAli').checked, fNear = document.getElementById('fNear').checked;
+  const fSeason = document.getElementById('fSeason').value;
+  return ALL.filter(e => (!GROUP || e.g === GROUP)
+    && (!fImp || e.imp.length) && (!fAli || e.ali.length) && (!fNear || e.near)
+    && (!fSeason || e.seen.includes(fSeason))
+    && (!q || [e.ja, e.sci, e.f, e.o, e.ph, e.cl].some(v => String(v || '').toLowerCase().includes(q))));
+}
+function render(){
+  LIMIT = 300; draw();
+}
+function showMore(){ LIMIT += 500; draw(); }
+function draw(){
+  const list = filtered();
+  const nSp = list.filter(e => !e.sp).length;
+  document.getElementById('count').textContent = `${list.length.toLocaleString()}件（うち種 ${nSp.toLocaleString()}種）` + (list.length > LIMIT ? `　先頭の ${LIMIT.toLocaleString()}件を表示中` : '');
+  document.getElementById('rows').innerHTML = list.slice(0, LIMIT).map(e => `<tr>
+    <td>${esc(e.g)}</td><td class="hide-sm">${esc(e.o)}</td><td>${esc(e.f)}</td>
+    <td class="ja">${esc(e.ja)}${e.sp ? ' <span class="muted">（種まで未決定）</span>' : ''}</td>
+    <td class="sci hide-sm">${esc(e.sci)}</td>
+    <td class="hide-sm muted">${esc(e.seen.join('・'))}</td>
+    <td>${e.imp.map(x => `<span class="tag imp" title="重要種">${esc(x.k)} ${esc(x.v)}</span>`).join('')}${e.ali.map(x => `<span class="tag ali" title="外来種">${esc(x.k)} ${esc(x.v)}</span>`).join('')}${e.near ? '<span class="tag near">付近</span>' : ''}</td>
+  </tr>`).join('') || '<tr><td colspan="7" class="muted">条件に合う種はありません</td></tr>';
+  document.getElementById('more').style.display = list.length > LIMIT ? '' : 'none';
+  // 時期の候補は選んでいる分類群のものだけ
+  const sel = document.getElementById('fSeason'), cur = sel.value;
+  const seasons = [...new Set(ALL.filter(e => !GROUP || e.g === GROUP).flatMap(e => e.seen))].sort();
+  const want = '<option value="">確認時期：すべて</option>' + seasons.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
+  if (sel.dataset.k !== GROUP) { sel.innerHTML = want; sel.dataset.k = GROUP; sel.value = seasons.includes(cur) ? cur : ''; }
+  document.querySelectorAll('.kpi[data-g]').forEach(k => k.classList.toggle('on', k.dataset.g === GROUP));
+}
+function pickGroup(g){ GROUP = (GROUP === g) ? '' : g; render(); }
+
+function renderSite(){
+  const s = DATA.site || {};
+  document.getElementById('site').innerHTML = `<div class="card site"><h2>${esc(s.name || '')}</h2><dl>
+    <dt>場所</dt><dd>${esc(s.area || '')}</dd>
+    <dt>主な環境</dt><dd>${esc((s.env || []).join('／'))}</dd>
+    <dt>調査期間</dt><dd>${esc(s.period || '')}</dd>
+    <dt>出典</dt><dd>${esc(s.source || '')}</dd></dl></div>`;
+  const groups = DATA.groups || {};
+  const kp = Object.keys(groups).filter(g => !groups[g].rep_only).map(g => {
+    const rows = ALL.filter(e => e.g === g);
+    const n = rows.filter(e => !e.sp).length, imp = rows.filter(e => e.imp.length).length, ali = rows.filter(e => e.ali.length).length;
+    return `<div class="kpi" data-g="${esc(g)}" onclick="pickGroup('${esc(g)}')" role="button" tabindex="0">
+      <div class="l">${esc(g)}</div><div class="v">${n.toLocaleString()}<span style="font-size:14px">種</span></div>
+      <div class="s">${esc(groups[g].total || '')}<br>重要種 ${imp}・外来種 ${ali}</div></div>`;
+  }).join('');
+  document.getElementById('kpis').innerHTML = kp;
+  const reps = Object.keys(groups).filter(g => groups[g].rep_only);
+  if (reps.length) {
+    document.getElementById('rep').innerHTML = reps.map(g => `<div class="g"><b>${esc(g)}</b><div style="margin-top:4px;font-size:13px">${
+      (DATA.rep && DATA.rep[g] && DATA.rep[g].length) ? esc(DATA.rep[g].join('、')) : '<span class="muted">代表種の記載なし</span>'}</div><div class="muted" style="margin-top:4px">調査：${esc(groups[g].surveyed || '')}・一覧は未入手</div></div>`).join('');
+    document.getElementById('repCard').style.display = '';
+  }
+}
+
+async function loadAll(){
+  const st = document.getElementById('status');
+  try {
+    DATA = await loadSetting('biota_yamana');
+    if (!DATA || !DATA.pack) { st.className = 'status error'; st.textContent = '生物相のデータがまだ登録されていません（app_settings の biota_yamana）。'; return; }
+    ALL = biotaUnpack(DATA.pack);
+    renderSite();
+    document.getElementById('listCard').style.display = '';
+    render();
+    st.textContent = `✅ ${ALL.length.toLocaleString()}件を読み込みました（取り込み ${DATA.imported_at || '-'}）。上の数字を押すと、その分類群だけを表示します。`;
+  } catch (e) {
+    st.className = 'status error';
+    st.textContent = '⚠ データを読み込めませんでした：' + (e.message || e) + '　再読み込みしてください。';
+  }
+}
+adminGate(() => loadAll());
+</script>
+</body>
+</html>

@@ -5,6 +5,9 @@
 //   3. Excel: 収支状況は「対象月の1か月前」の月次損益（2026-10-08 沖: 売上は対象月の1か月前までのもの）。
 //      見出し（B1・目次）もその月。その月の収支が無ければ空欄にして画面に出す（別の月で代用しない）
 //   4. 打合せ記録が無い月はテンプレートのまま（壊さない）
+//   5. （2026-12-16）協議事項が1枠に収まらないときは、1ページ目と同じ書式のページを複製して続きを流し込む
+//      （追番 1／2・2／2、改ページ、見出しも各ページに）。業務日誌の特筆事項に、市役所MTG・放射能検査・産廃搬出・
+//      施設チェック要改善・退勤時の特記事項（daily_report_notes）が入り、読めなかったものは画面に出す
 const { chromium } = require('/opt/node22/lib/node_modules/playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 
@@ -77,8 +80,21 @@ function rowHt(xml, r) { const m = xml.match(new RegExp('<row r="' + r + '"[^>]*
         { work_date: '2026-08-08', staff_id: 's1', staff_name: '大和田薫', clock_in: '08:00', clock_out: '12:00' },
         { work_date: '2026-08-08', staff_id: 's7', staff_name: '吉田友美', clock_in: '08:00', clock_out: null },
         { work_date: '2026-08-08', staff_id: 's8', staff_name: '黒川珠絵', clock_in: '08:00', clock_out: '13:00' },
+        // 8/12（架空）: 解体側は川島が最後（竹内より遅い）、カット側は石田（2026-12-16 追加の担当）
+        { work_date: '2026-08-12', staff_id: 's9', staff_name: '川島テスト', clock_in: '08:00', clock_out: '17:00' },
+        { work_date: '2026-08-12', staff_id: 's10', staff_name: '竹内テスト', clock_in: '08:00', clock_out: '16:00' },
+        { work_date: '2026-08-12', staff_id: 's11', staff_name: '石田テスト', clock_in: '08:00', clock_out: '17:20' },
       ] : []);
     }
+    if (/daily_report_notes/.test(u)) {
+      if (global.__notesFail) return r.fulfill({ status: 404, contentType: 'application/json', body: '{"code":"42P01","message":"relation does not exist"}' });
+      return J(/2026-08-01/.test(u) ? [{ note_date: '2026-08-23', note: '解体体験（5名）', author: '沖浩志', created_at: '2026-08-23T09:00:00Z' }, { note_date: '2026-08-23', note: '取材（地元紙）', author: '沖浩志', created_at: '2026-08-23T10:00:00Z' }] : []);
+    }
+    // 8/2（日）に2頭、8/3 に1頭。通し番号 102 が抜けている（検算で気づけるか）
+    if (/\/individuals\?capture_date/.test(u) && /2026-08-01/.test(u)) return J([['2026-08-02', 100], ['2026-08-02', 101], ['2026-08-03', 103]].map(([d, n]) => ({ capture_date: d, intake_status: null, label_id: 'TGC-08-T' + n, serial_number: n })));
+    if (/radiation_result_date/.test(u)) return J(/2026-08-01/.test(u) ? [{ radiation_result_date: '2026-08-07', radiation_result: '検出下限値以下' }, { radiation_result_date: '2026-08-07', radiation_result: '検出下限値以下' }] : []);
+    if (/waste_weighings/.test(u)) return J(/2026-08-01/.test(u) ? [{ weighed_on: '2026-08-12', net_kg: 410.5 }] : []);
+    if (/facility_check_logs/.test(u) && /result=eq/.test(u)) return J(/2026-08-01/.test(u) ? [{ check_date: '2026-08-05', room: '冷蔵・冷凍庫', item: 'ユニット冷蔵庫', note: '庫内5℃' }] : []);
     if (/cleaning_logs/.test(u)) {
       // 8/7 は勤怠が無い → 清掃アプリの記録で補う
       return J(/2026-08-01/.test(u) ? [{ room: '解体室', staff_name: '相川武士', cleaned_at: '2026-08-07T08:00:00+09:00' }] : []);
@@ -124,10 +140,17 @@ function rowHt(xml, r) { const m = xml.match(new RegExp('<row r="' + r + '"[^>]*
   const mt = sheetXml(f8, '4打ち合わせ記録簿'), pl = sheetXml(f8, '6収支状況'), idx = sheetXml(f8, '目次');
   T('打合せ記録簿: 第5回・実施日（和暦＋曜日＋時間）・場所', cell(mt, 'B4') === '第5回' && cell(mt, 'J7') === '令和8年8月19日（水） 15:00〜16:30' && cell(mt, 'J8') === '館山市役所　4号館2階南側会議室', [cell(mt, 'B4'), cell(mt, 'J7'), cell(mt, 'J8')].join(' | '));
   T('打合せ記録簿: 出席者（発注者側・受託者側）と方式', /土佐主事/.test(cell(mt, 'D7')) && cell(mt, 'D9') === '合同会社アルコ　沖' && cell(mt, 'J9') === '会議', [cell(mt, 'D7'), cell(mt, 'D9'), cell(mt, 'J9')].join(' | '));
-  const items = cell(mt, 'B11');
+  const items = (cell(mt, 'B11') || '') + '\n' + (cell(mt, 'B42') || '');
   T('打合せ記録簿: 協議事項が本文のまま入り、末尾に次回開催', /①先月の状況/.test(items) && /広域搬入/.test(items) && /次回開催: 令和8年9月16日/.test(items), (items || '').slice(-60));
-  T('打合せ記録簿: 長文なので B11:K31 の行の高さが広がる（23pt超・全行同じ）', rowHt(mt, 11) > 23 && rowHt(mt, 31) === rowHt(mt, 11) && /customHeight="1"/.test(mt.match(/<row r="20"[^>]*>/)[0]), `ht11=${rowHt(mt, 11)} ht31=${rowHt(mt, 31)}`);
-  T('打合せ記録簿: 行タグに ht が二重に付かない', !/<row r="12"[^>]*\sht="[^"]*"[^>]*\sht="/.test(mt) && /<row r="12"[^>]*\sht="27"/.test(mt), (mt.match(/<row r="12"[^>]*>/) || [''])[0]);
+  T('打合せ記録簿: 1枠（30行）に収まらないので2ページに分け、追番 1／2・2／2', cell(mt, 'J4') === '1／2' && cell(mt, 'J35') === '2／2' && /（次頁へ続く）$/.test(cell(mt, 'B11')) && /次回開催: 令和8年9月16日/.test(cell(mt, 'B42')), [cell(mt, 'J4'), cell(mt, 'J35'), (cell(mt, 'B42') || '').slice(-30)].join(' | '));
+  T('打合せ記録簿: 2ページ目にも見出し（第5回・実施日・場所・出席者）', cell(mt, 'B35') === '第5回' && cell(mt, 'J38') === '令和8年8月19日（水） 15:00〜16:30' && cell(mt, 'J39') === '館山市役所　4号館2階南側会議室' && /土佐主事/.test(cell(mt, 'D38')) && cell(mt, 'B33') === '打合せ記録簿', [cell(mt, 'B35'), cell(mt, 'J38'), cell(mt, 'B33')].join(' | '));
+  T('打合せ記録簿: 2ページ目の結合セル（B42:K62）と改ページ（31行目の後）・行の高さは1ページ目と同じ', /<mergeCell ref="B42:K62"\/>/.test(mt) && /<rowBreaks count="1"[^>]*><brk id="31"/.test(mt) && rowHt(mt, 42) === rowHt(mt, 11) && !/<row r="12"[^>]*\sht="[^"]*"[^>]*\sht="/.test(mt), `ht42=${rowHt(mt, 42)} ht11=${rowHt(mt, 11)} merge=${/B42:K62/.test(mt)} brk=${(mt.match(/<rowBreaks[^>]*>.{0,60}/) || [''])[0]}`);
+  T('打合せ記録簿: 本文は枠の幅（全角52字）で折り返し、1ページ30行以内', cell(mt, 'B11').split('\n').length <= 31 && cell(mt, 'B11').split('\n').every(l => l.length <= 52), cell(mt, 'B11').split('\n').length);
+  // 業務日誌の特筆事項
+  const nj = sheetXml(f8, '1業務日誌');
+  T('特筆事項: 8/19 は市役所定例ミーティング（第5回）', /市役所定例ミーティング（第5回） 15:00〜16:30/.test(cell(nj, 'E21')), cell(nj, 'E21'));
+  T('特筆事項: 8/7 放射能検査の判明・8/12 産廃搬出・8/5 施設チェック要改善', /放射性物質検査 結果判明 2頭（全頭 検出下限値以下）/.test(cell(nj, 'E9')) && /産廃搬出 411kg/.test(cell(nj, 'E14')) && /施設チェック要改善: ユニット冷蔵庫（庫内5℃）/.test(cell(nj, 'E7')), [cell(nj, 'E9'), cell(nj, 'E14'), cell(nj, 'E7')].join(' | '));
+  T('特筆事項: 8/23 は退勤時に書いた2件を並べる。何もない日は空白1字', cell(nj, 'E25') === '解体体験（5名）／取材（地元紙）' && cell(nj, 'E4') === ' ', [cell(nj, 'E25'), JSON.stringify(cell(nj, 'E4'))].join(' | '));
   T('収支状況: 8月の報告書は1か月前の 7月分（B1=7月）を転記、目次も「収支（令和8年7月分）」', cell(pl, 'B1') === '7月' && cell(pl, 'A1') === '令和8年度' && cell(idx, 'C15') === '収支（令和8年7月分）', [cell(pl, 'B1'), cell(idx, 'C15')].join(' | '));
   T('収支状況: 売上高 3,321,050・仕入 67,101・外注費 431,913・雑費 170,237', cell(pl, 'B2') === 3321050 && cell(pl, 'B4') === 67101 && cell(pl, 'B13') === 431913 && cell(pl, 'B34') === 170237, [cell(pl, 'B2'), cell(pl, 'B4'), cell(pl, 'B13'), cell(pl, 'B34')].join(' | '));
   T('収支状況: 無い科目（福利厚生費 B12・雑収入 B38）は空欄、式（B35・B42）は残る', cell(pl, 'B12') === null && cell(pl, 'B38') === null && cell(pl, 'B35') === 'F' && cell(pl, 'B42') === 'F', [cell(pl, 'B12'), cell(pl, 'B38'), cell(pl, 'B35')].join(' | '));
@@ -140,12 +163,24 @@ function rowHt(xml, r) { const m = xml.match(new RegExp('<row r="' + r + '"[^>]*
   T('冷凍庫(ホシザキ): アプリの「冷凍庫1（ホシザキ）」の記録 8/6 = -17 を拾い、他は -18', cell(ck, 'H41') === -17 && cell(ck, 'C41') === -18 && cell(ck, 'C47') === -20 && cell(ck, 'C39') === -60, [cell(ck, 'H41'), cell(ck, 'C41'), cell(ck, 'C47'), cell(ck, 'C39')].join(' | '));
   T('苦情: 「令和8年8月の苦情はありません」', cell(cp, 'B4') === '－' && cell(cp, 'E4') === '令和8年8月の苦情はありません', [cell(cp, 'B4'), cell(cp, 'E4')].join(' | '));
 
+  // 3b2) 休みの日曜は空欄。受入や特筆事項のある日曜は、ふつうの日と同じに出す（2026-12-24: 手で消していて、受入のあった10/18まで消えていた）
+  const cs0 = sheetXml(f8, '3清掃記録');
+  T('休みの日曜（8/9）は、出勤・受入・点検・温度・清掃が空欄', [cell(nj, 'C11'), cell(nj, 'D11'), cell(ck, 'K3'), cell(ck, 'K20'), cell(ck, 'K21'), cell(cs0, 'K4')].every(v => v === null), [cell(nj, 'C11'), cell(nj, 'D11'), cell(ck, 'K3'), cell(ck, 'K21')].join(' | '));
+  T('受入のある日曜（8/2・2頭）は、頭数も点検も出す', cell(nj, 'D4') === 2 && cell(ck, 'D3') === '○', [cell(nj, 'D4'), cell(ck, 'D3')].join(' | '));
+  T('特筆事項のある日曜（8/23）は、点検も出す', cell(nj, 'D25') === 0 && cell(ck, 'Y3') === '○', [cell(nj, 'D25'), cell(ck, 'Y3')].join(' | '));
+  T('日曜も解体を受ける 2027-01-04 からは、日曜を休みにしない', (await page.evaluate(() => [cityDayOff('2027-01-03', { indByDay: {} }, []), cityDayOff('2027-01-10', { indByDay: {} }, []), cityDayOff('2026-12-26', { indByDay: {} }, [])])).join() === 'true,false,false');
+  const warn8 = await page.evaluate(() => [...document.querySelectorAll('.toast-error')].map(x => x.textContent).join('｜'));
+  T('受入計を通し番号でも検算し、合わないときは画面に残す（3頭・100〜103番）', /受入計 3頭が、通し番号の数と合いません（100〜103番＝4頭）/.test(warn8), warn8);
+  T('番号が続いていれば、検算の警告は出ない', (await page.evaluate(() => cityHeadsCheck({ indByDay: { a: 2, b: 1 }, serials: [7, 9, 8] }))) === '');
+
   // 3c) 清掃記録の担当は勤怠から（2026-09-18）: 解体側＝解体担当で最後に帰った人、カット側＝精肉担当で最後に帰った人。沖・田口だけの日は沖
   const cs = sheetXml(f8, '3清掃記録');
   T('8/5: 解体側は今泉（17:10・大和田16:00より遅い）、カット側は白石。外周も解体側の人', cell(cs, 'G4') === '今' && cell(cs, 'G10') === '白' && cell(cs, 'G3') === '今', [cell(cs, 'G4'), cell(cs, 'G10'), cell(cs, 'G3')].join(' | '));
   T('8/5: 沖・田口は最後まで居ても担当にしない', cell(cs, 'G4') !== '沖' && cell(cs, 'G10') !== '田', '');
   T('8/6: 沖と田口だけの日は両方とも 沖', cell(cs, 'H4') === '沖' && cell(cs, 'H10') === '沖', [cell(cs, 'H4'), cell(cs, 'H10')].join(' | '));
-  T('8/8（土）: 解体側は大橋（12:40）→「橋」、カット側は黒川（吉田は未打刻なので後ろ）。週次の行にも入る', cell(cs, 'J4') === '橋' && cell(cs, 'J10') === '黒' && cell(cs, 'J5') === '橋' && cell(cs, 'J11') === '黒', [cell(cs, 'J4'), cell(cs, 'J10'), cell(cs, 'J5'), cell(cs, 'J11')].join(' | '));
+  T('8/8（土）: 大橋は退職したので担当にせず、解体側は大和田（12:00）→「大」、カット側は黒川（吉田は未打刻なので後ろ）。週次の行にも入る', cell(cs, 'J4') === '大' && cell(cs, 'J10') === '黒' && cell(cs, 'J5') === '大' && cell(cs, 'J11') === '黒', [cell(cs, 'J4'), cell(cs, 'J10'), cell(cs, 'J5'), cell(cs, 'J11')].join(' | '));
+  T('8/12: 新しい担当 — 解体側は川島（竹内より遅い）→「川」、カット側は石田→「石」', cell(cs, 'N4') === '川' && cell(cs, 'N10') === '石', [cell(cs, 'N4'), cell(cs, 'N10')].join(' | '));
+  T('清掃記録の凡例: 大橋・名取を消し、今泉・吉田・川島・竹内・石田・渡邊', /今・・・今泉、吉・・・吉田、川・・・川島、竹・・・竹内、石・・・石田、渡・・・渡邊/.test(cell(cs, 'A14')) && !/大橋|名取/.test(cell(cs, 'A14')), cell(cs, 'A14'));
   T('平日（8/5）は週次の行が空欄', cell(cs, 'G5') === null && cell(cs, 'G11') === null, [cell(cs, 'G5'), cell(cs, 'G11')].join(' | '));
   T('勤怠が無い日（8/7）は清掃アプリの記録で補う（相川→「相」）', cell(cs, 'I4') === '相' && cell(cs, 'I10') === null, [cell(cs, 'I4'), cell(cs, 'I10')].join(' | '));
   T('出勤の無い日（8/9）は空欄', cell(cs, 'K4') === null && cell(cs, 'K10') === null, '');
@@ -162,6 +197,17 @@ function rowHt(xml, r) { const m = xml.match(new RegExp('<row r="' + r + '"[^>]*
   const pl5 = sheetXml(await excel('2026-05'), '6収支状況');
   T('5月: 1か月前の4月分の収支（売上 3,669,421）・B1=4月', cell(pl5, 'B1') === '4月' && cell(pl5, 'B2') === 3669421 && cell(pl5, 'B34') === 124140, [cell(pl5, 'B1'), cell(pl5, 'B2')].join(' | '));
   T('4月: 打合せ記録が無い月はテンプレートのまま（案内文が残る）', /議事録メールを基に記入/.test(cell(mt4, 'B11')) && cell(mt4, 'B4') === '第　回' && rowHt(mt4, 11) === 23, [cell(mt4, 'B4'), rowHt(mt4, 11)].join(' | '));
+  // 6) 特記事項の表が読めない（マイグレーション前など）ときも報告書は作り、読めなかったことを画面に出す
+  global.__notesFail = true;
+  const f8b = await excel('2026-08');
+  const sticky = await page.evaluate(() => document.body.innerText);
+  T('特記事項が読めないときは空欄で作り、画面に「読み込めず」と出す（黙って空にしない）', /特記事項（退勤時の入力）/.test(sticky) && /市役所定例ミーティング/.test(cell(sheetXml(f8b, '1業務日誌'), 'E21')), '');
+  global.__notesFail = false;
+  // 7) 業務アプリの「特筆事項」欄: 自動の分と書いた分を日ごとに出す
+  await setMonth('2026-08');
+  await page.evaluate(() => { document.getElementById('city-notes').open = true; return cityNotesLoad(); }); await page.waitForTimeout(300);
+  const nl = await page.evaluate(() => document.getElementById('city-notes-list').innerText + ' || ' + document.getElementById('city-notes-state').textContent);
+  T('特筆事項の欄: 8/23 の書いた分（取消ボタン付き）と 8/19 の自動（市役所MTG）', /解体体験（5名）/.test(nl) && /取消/.test(nl) && /市役所定例ミーティング/.test(nl) && /書いた分 0件|書いた分 2件/.test(nl), nl.slice(0, 200));
   T('pageerrorなし', errors.length === 0, errors.join(' / '));
 
   let pass = 0;
