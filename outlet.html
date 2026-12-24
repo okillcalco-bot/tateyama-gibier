@@ -769,7 +769,16 @@ function scanLoadZxing() {
     document.head.appendChild(s);
   });
 }
-let cameraRun = 0;
+let cameraRun = 0, cameraHint = null;
+// 何も読めないまま5秒たったら、どうすればよいかを出す（黙って待たせない）
+function scanCamHintStart(skuMode, run) {
+  clearTimeout(cameraHint);
+  cameraHint = setTimeout(() => {
+    if (run !== cameraRun) return;
+    scanNg(skuMode ? '商品バーコードを読めていません。縦線のバーコードを近づけて、画面いっぱいに映してください。'
+      : 'まだ読めていません。袋のQRを近づけて映してください。QRの無い袋は「商品バーコードで＋1」か、下の数量欄を使います。');
+  }, 5000);
+}
 async function scanCamToggle(skuMode = false) {
   if (scanCam) { scanCamStop(); return; }
   const run = ++cameraRun;
@@ -782,11 +791,17 @@ async function scanCamToggle(skuMode = false) {
     await scanLoadZxing();
     if (run !== cameraRun) return;
     const hints = new Map();
-    hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [ZXing.BarcodeFormat.CODE_128, ZXing.BarcodeFormat.EAN_13, ZXing.BarcodeFormat.QR_CODE]);
+    // ラベルには袋のQRと商品のJANが並んでいる。全部の種類を探すとJANを先に拾って袋を数えられない（2026-12-25 疑似カメラで実測）。
+    // 袋: QRと旧8桁（CODE128）だけ／商品: JANと商品番号（CODE128）だけを探す
+    hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, skuMode
+      ? [ZXing.BarcodeFormat.EAN_13, ZXing.BarcodeFormat.CODE_128]
+      : [ZXing.BarcodeFormat.QR_CODE, ZXing.BarcodeFormat.CODE_128]);
     const reader = scanCam = new ZXing.BrowserMultiFormatReader(hints, 200);
     v.style.display = 'block';
+    scanCamHintStart(skuMode, run);
     await scanCam.decodeFromConstraints({ video: { facingMode: 'environment' } }, v, (res) => {
       if (!res || run !== cameraRun) return;
+      scanCamHintStart(skuMode, run);
       let code = res.getText();
       const m = code.match(/[?&/](?:s|c|code)=?(\d{8})\b/) || code.match(/\b(\d{8})\b/);   // ラベルのQR（物語ページのURL）でも番号を拾う
       if (m && !/^\d{8}$/.test(code)) code = m[1];
@@ -811,6 +826,7 @@ async function scanCamToggle(skuMode = false) {
 }
 function scanCamStop() {
   cameraRun++;
+  clearTimeout(cameraHint);
   scanCamLast = {code:'',at:0};
   try { if (scanCam) scanCam.reset(); } catch (e) {}
   scanCam = null;
