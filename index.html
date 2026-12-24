@@ -554,6 +554,7 @@ select.form-input{appearance:none;background-image:url("data:image/svg+xml,%3Csv
   <button class="tab-btn" data-tab="aging" style="display:none;">&#x1F969; 熟成管理<span class="nav-badge" id="nav-badge-aging"></span></button>
   <button class="tab-btn" data-tab="processing">&#x1F52A; 精肉入力<span class="nav-badge" id="nav-badge-processing"></span></button>
   <button class="tab-btn" data-tab="kakou">&#x1F356; 加工処理<span class="nav-badge" id="nav-badge-kakou"></span></button>
+  <a class="tab-btn" href="deli-line.html" id="nav-deli">&#x1F371; 惣菜・小売ライン（計量・ラベル）</a>
   <button class="tab-btn" data-tab="products">&#x1F6CD; 加工調理<span class="nav-badge" id="nav-badge-products"></span></button>
   <button class="tab-btn" data-tab="recipes">&#x1F373; 料理・レシピ（栄養成分）</button>
   <button class="tab-btn" data-tab="inventory">&#x1F4E6; 在庫一覧</button>
@@ -15136,7 +15137,7 @@ async function loadKakouLog() {
   if (!body) return;
   try {
     // 完成パック（tier3）＝加工処理の実績。バッチ(individual_code)ごとにまとめる。
-    const rows = await sb('GET', 'inventory', null, `?tier=eq.3&deleted_at=is.null&or=(individual_code.like.TGC-MIB-*,individual_code.like.TGC-SLB-*)&select=individual_code,part_name,process_type,species,weight,weight_kg,operator,processed_by,processed_at,created_at&order=created_at.desc&limit=1000`);
+    const rows = await sb('GET', 'inventory', null, `?tier=eq.3&deleted_at=is.null&or=(individual_code.like.TGC-MIB-*,individual_code.like.TGC-SLB-*,individual_code.like.TGC-DLB-*)&select=individual_code,part_name,process_type,species,weight,weight_kg,operator,processed_by,processed_at,created_at&order=created_at.desc&limit=1000`);
     if (!rows.length) { body.innerHTML = '<tr><td colspan="6" class="empty-state">記録がありません</td></tr>'; return; }
     const batches = {};
     rows.forEach(r => {
@@ -15159,9 +15160,9 @@ async function loadKakouLog() {
         <td style="font-size:12px;color:var(--text2);">${esc2(sizes)}（計${g.n}パック）</td>
         <td style="color:var(--gold);font-size:12px;">${esc2(g.code)}</td>
         <td>${esc2(g.op)}</td>
-        <td style="white-space:nowrap;">
+        <td style="white-space:nowrap;">${/^TGC-DLB-/.test(g.code) ? '<a class="btn btn-sm" style="padding:3px 10px;font-size:12px;text-decoration:none;" href="deli-line.html">惣菜・小売ラインで作成</a>' : `
           <button class="btn btn-sm btn-primary" style="padding:3px 10px;font-size:12px;" onclick="kkRepackOpen('${esc2(g.code)}')">追加パック</button>
-          <button class="btn btn-sm" style="padding:3px 10px;font-size:12px;" onclick="kkReprintBatch('${esc2(g.code)}')">🖨 ラベル再発行</button>
+          <button class="btn btn-sm" style="padding:3px 10px;font-size:12px;" onclick="kkReprintBatch('${esc2(g.code)}')">🖨 ラベル再発行</button>`}
         </td>
       </tr>`;
     }).join('') || '<tr><td colspan="6" class="empty-state">記録がありません</td></tr>';

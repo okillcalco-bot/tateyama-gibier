@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>惣菜・小売ライン | 館山ジビエセンター</title>
+<script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+<script src="product-label.js?v=20261225"></script>
+<script src="product-line.js?v=20261225"></script>
+<style>
+:root {
+  --bg: #f5f6f2; --surface: #ffffff; --surface2: #eff1ea; --border: #dfe3d6; --gold: #8d6a1d; --gold2: #97772a;
+  --text: #23271c; --text2: #626854; --red: #b93d3d; --green: #2f7029; --amber: #8a5a00; --radius: 12px;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: 'Noto Sans JP','Meiryo','Yu Gothic UI',sans-serif; background: var(--bg); color: var(--text); font-size: 17px; line-height: 1.6; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+.wrap { max-width: 1400px; margin: 0 auto; padding: 10px 14px 40px; }
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 10px; }
+.top h1 { font-size: 20px; color: var(--gold); margin-right: auto; }
+.top a { color: var(--gold); font-size: 14px; display: inline-flex; align-items: center; min-height: 48px; }
+.top label { font-size: 14px; color: var(--text2); display: flex; align-items: center; gap: 6px; }
+select, input[type=number], input[type=text] { min-height: 48px; padding: 6px 10px; border: 1px solid #b9bfa9; border-radius: 8px; background: #fff; }
+.btn { min-height: 48px; padding: 8px 16px; border: 2px solid var(--border); border-radius: 10px; background: var(--surface); font-weight: 700; }
+.btn:disabled { opacity: .45; cursor: default; }
+#scale-btn.on { border-color: var(--green); color: var(--green); }
+#say { min-height: 58px; display: flex; align-items: center; padding: 10px 16px; border-radius: var(--radius); font-weight: 700; margin-bottom: 10px; background: var(--surface2); border: 2px solid var(--border); overflow-wrap: anywhere; }
+#say.ok { background: #e7f3e4; border-color: var(--green); color: #1f5519; }
+#say.ng { background: #fdecea; border-color: var(--red); color: #7a1f16; }
+#debt { display: none; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 16px; border: 2px solid var(--red); border-radius: var(--radius); background: #fdecea; color: #7a1f16; font-weight: 700; margin-bottom: 10px; }
+.cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 12px; }
+.card h2 { font-size: 16px; color: var(--gold); margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+.no { display: inline-flex; width: 26px; height: 26px; border-radius: 50%; background: var(--gold); color: #fff; align-items: center; justify-content: center; font-size: 15px; flex: none; }
+.pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
+.pbtn { min-height: 64px; padding: 8px 10px; border: 2px solid var(--border); border-radius: 10px; background: #fff; font-weight: 700; font-size: 16px; text-align: left; line-height: 1.35; }
+.gl { font-weight: 700; margin: 12px 0 6px; display: flex; align-items: center; gap: 8px; } .gl:first-child { margin-top: 0; }
+.ln { display: inline-block; padding: 2px 10px; border-radius: 6px; font-size: 14.5px; font-weight: 700; color: #fff; background: #2f7029; white-space: nowrap; }
+.ln.souzai { background: #8a4b00; } .ln.shokuniku { background: #7d2f4f; } .ln.pet { background: #46527a; }
+.picked { display: flex; align-items: center; gap: 12px; }
+.picked b { font-size: 24px; line-height: 1.3; flex: 1; }
+.mat { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 6px; }
+.mat .m { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.mat .s { font-size: 13.5px; color: var(--text2); }
+.mat .w { color: var(--red); font-size: 14px; font-weight: 700; }
+.hint { color: var(--text2); font-size: 14.5px; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+.row input { width: 170px; }
+#w-now { font-size: 84px; font-weight: 800; line-height: 1.05; font-variant-numeric: tabular-nums; text-align: center; }
+#w-now small { font-size: 34px; font-weight: 700; }
+#w-judge { text-align: center; font-weight: 700; font-size: 20px; min-height: 34px; }
+#w-box { border-radius: 10px; padding: 12px 8px; background: var(--surface2); }
+#w-box.box-ok { background: #dcefd7; } #w-box.box-low { background: #fff0c4; } #w-box.box-ng { background: #fbdcd8; }
+#go { width: 100%; min-height: 92px; margin-top: 10px; border: none; border-radius: var(--radius); background: var(--green); color: #fff; font-size: 26px; font-weight: 800; }
+#go:disabled { background: #b9bfa9; }
+.pk { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-top: 1px solid var(--border); }
+.pk .m { flex: 1; min-width: 0; font-size: 15.5px; overflow-wrap: anywhere; }
+.pk .btn { min-height: 44px; padding: 4px 12px; font-size: 14.5px; }
+details { margin-top: 8px; } summary { cursor: pointer; color: var(--gold); font-weight: 700; min-height: 32px; }
+details ul { padding-left: 22px; font-size: 14.5px; color: var(--text2); }
+dialog { margin: auto; border: none; border-radius: 14px; padding: 20px; max-width: 520px; width: calc(100% - 32px); }
+dialog::backdrop { background: rgba(0,0,0,.45); }
+dialog p { white-space: pre-line; margin-bottom: 14px; font-weight: 700; }
+dialog .btn { display: block; width: 100%; margin-top: 8px; min-height: 58px; }
+@media (max-width: 900px) { .cols { grid-template-columns: minmax(0, 1fr); } #w-now { font-size: 64px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1>惣菜・小売ライン</h1>
+    <label>作業者 <select id="op"><option value="">選ぶ</option></select></label>
+    <button class="btn" id="scale-btn" type="button">⚖️ はかりをつなぐ</button>
+    <a href="index.html">業務アプリへ戻る</a>
+  </div>
+  <div id="say" role="status" aria-live="polite">読み込んでいます…</div>
+  <div id="debt" role="alert"><span id="debt-text"></span><button class="btn" id="debt-btn" type="button">もう一度送る</button></div>
+  <div class="cols">
+    <div>
+      <section class="card"><h2><span class="no">1</span>つくる商品</h2><div id="prod"></div></section>
+      <section class="card"><h2><span class="no">2</span>原料の袋</h2>
+        <div id="mats"></div>
+        <div class="row"><input id="code-in" type="text" inputmode="numeric" autocomplete="off" placeholder="8桁を手で入れる" aria-label="原料の袋の8桁">
+          <button class="btn" id="code-btn" type="button">入れる</button></div>
+      </section>
+    </div>
+    <div>
+      <section class="card"><h2><span class="no">3</span>量って登録</h2>
+        <div id="w-box"><div id="w-now">--- <small>g</small></div><div id="w-judge"></div></div>
+        <button id="go" type="button" disabled>登録してラベルを出す</button>
+        <div class="row">
+          <label class="hint">入れ物の重さ <input id="tare" type="number" min="0" max="500" step="0.1" inputmode="decimal" style="width:96px"> g を引く</label>
+          <button class="btn" id="man-btn" type="button">重さを手で入れる</button>
+          <span id="man-row" style="display:none"><input id="man" type="number" min="0" step="0.1" inputmode="decimal" aria-label="手で入れる重さ（g）" style="width:120px"> g</span>
+        </div>
+      </section>
+      <section class="card"><h2><span class="no">4</span>今日できた袋 <span id="cnt" class="hint"></span></h2><div id="packs"></div></section>
+    </div>
+  </div>
+  <details class="card"><summary>使い方と、機材のつなぎ方</summary><ul>
+    <li>商品は、画面で選ぶか、商品のバーコード（JAN）を読みます。原料は、袋のQRか8桁を読みます。どの画面の状態でも、読むだけで入ります。</li>
+    <li>商品は、TGC（味付け肉）・アルコ（惣菜）・アルコ（食肉製品）に分かれています。1つの原料の袋を、違う区分の商品には使えません（どちらが何kg使ったか分からなくなるため）。</li>
+    <li>袋をはかりに載せて「登録してラベルを出す」を押すと、在庫と店頭在庫が1つ増え、ラベルが1枚出ます。</li>
+    <li>内容量より軽い袋（計量法で認められた差を超えるもの）は登録できません。</li>
+    <li>はかり: A&amp;D の Bluetooth はかり＋受信機 AD-8541-PC をUSBに挿し、「はかりをつなぐ」を押します。次からは自動でつながります（Windows の Chrome か Edge）。</li>
+    <li>プリンタ: TM-C3500 をWindowsの「通常使うプリンター」にし、紙は80×110mm。印刷のたびに出る確認画面は、Chrome を <code>--kiosk-printing</code> つきで開くと出なくなります。</li>
+  </ul></details>
+</div>
+<dialog id="dlg"><p id="dlg-text"></p><div id="dlg-btns"></div></dialog>
+<script>
+/* 惣菜・小売ライン（2026-12-25）: 味付け肉・味付けミンチ・ジャーキーなど、小売の商品を1袋ずつ量って作る画面。
+   これまでは道の駅の画面で「完成」の数を手で足していたので、どの個体の肉かが切れていた。
+   ここで作った袋は、個体 → 原料の袋 → まとまり（TGC-DLB-日付-番号）→ 商品の袋（TGC-DL-日付-番号）とつながり、ラベルのQRから物語ページが開く。
+   データの形は加工処理（index.html の kkSubmit）と同じ: inventory tier3・processing_log・product_movements「完成」・products.stock_qty */
+const SB_URL = 'https://clpdyrehdgzgiidbfucj.supabase.co';
+const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNscGR5cmVoZGd6Z2lpZGJmdWNqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzMyODEzNDksImV4cCI6MjA4ODg1NzM0OX0.cKxpyw0gyZj0Flsd8wzojiNFqyCEcrAF8tFpXXUmZck';
+async function sb(method, table, body, query = '') {
+  const res = await fetch(`${SB_URL}/rest/v1/${table}${query}`, {
+    method, headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, 'Content-Type': 'application/json', Prefer: 'return=representation' },
+    body: body ? JSON.stringify(body) : undefined });
+  const t = await res.text();
+  if (!res.ok) { const e = new Error(t); e.http = res.status; throw e; }   // e.http が無い失敗＝通信が切れた（届いたか分からない）
+  return t ? JSON.parse(t) : [];
+}
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const enc = encodeURIComponent;
+const lsGet = k => { try { return localStorage.getItem(k); } catch (_) { return null; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (_) {} };
+const ymd = (d = new Date()) => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+const short = l => String(l).replace(/^TGC-\d+-/, '');
+const kgOf = r => parseFloat(r.weight_kg != null ? r.weight_kg : r.weight) || 0;
+const why = e => e && e.http ? `（${String(e.message || '').replace(/[{}"]/g, '').slice(0, 90)}）` : '（通信が切れました）';
+
+let products = [], productCodes = {}, labels = {};
+const st = { product: null, mats: [], batch: null, packs: [], saving: false, needClear: false, manual: false };
+
+/* ── 知らせ ── */
+function beep(ok) {
+  try {
+    const ac = beep.ac || (beep.ac = new (window.AudioContext || window.webkitAudioContext)());
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.frequency.value = ok ? 1320 : 260; g.gain.value = .15; o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + (ok ? .08 : .35));
+  } catch (_) {}
+}
+function say(kind, text) { const el = $('say'); el.className = kind; el.textContent = text; if (kind) beep(kind === 'ok'); }
+function ask(text, buttons) {   // 大きいボタンの確認。返り値は押したボタンの値（閉じたら null）
+  return new Promise(res => {
+    const d = $('dlg'); $('dlg-text').textContent = text; $('dlg-btns').innerHTML = '';
+    let out = null;
+    buttons.forEach(([v, t]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = t; b.onclick = () => { out = v; d.close(); }; $('dlg-btns').appendChild(b); });
+    d.onclose = () => { d.onclose = null; res(out); };
+    d.showModal(); if (document.activeElement) document.activeElement.blur();
+  });
+}
+
+/* ── 商品 ── */
+const labelOf = p => p && (labels.items || {})[p.id];
+const lineOf = p => p ? productLineOf(p.name, labelOf(p)) : null;
+const lineTag = k => `<span class="ln ${k}">${esc(productLineLabel(k))}</span>`;
+function nominalG(p) {
+  const it = labelOf(p);
+  const m = String((it && it.amount) || '').match(/^(\d+(?:\.\d+)?)\s*g/) || String(p.name).match(/(\d+(?:\.\d+)?)\s*g$/);
+  return m ? parseFloat(m[1]) : 0;
+}
+/* 計量法（特定商品・量目公差 表一）: 表示より軽いときに認められる差 */
+function tolG(n) { return n <= 50 ? n * .04 : n <= 100 ? 2 : n <= 500 ? n * .02 : n <= 1000 ? 10 : n * .01; }
+function judge(net, n) {
+  const r = v => Math.round(v * 10) / 10;
+  if (net < r(n - tolG(n))) return { k: 'ng', stop: true, t: `あと ${r(n - net)}g 足りません（登録できません）` };
+  if (net < n) return { k: 'low', t: `表示より ${r(n - net)}g 軽め（認められた差の中）` };
+  if (net > n * 1.6) return { k: 'ng', stop: true, t: `重すぎます。商品の違いか、2袋載っていないか確かめてください` };
+  if (net > n * 1.1) return { k: 'low', t: `${r(net - n)}g 多めです` };
+  return { k: 'ok', t: 'ちょうどよい重さです' };
+}
+async function pickProduct(p) {
+  if (st.saving) return;
+  if (!labelOf(p)) { say('ng', `「${p.name}」は表示の内容（原材料など）が登録されていないので、ここでは作れません`); return; }
+  if (!productCodes[p.id]) { say('ng', `「${p.name}」はJANコードが決まっていないので、ここでは作れません`); return; }
+  if (!nominalG(p)) { say('ng', `「${p.name}」は内容量（g）が分からないので、ここでは作れません`); return; }
+  if (!lineOf(p)) { say('ng', `「${p.name}」は、TGC・アルコ惣菜・アルコ食肉製品のどれか決まっていないので、ここでは作れません。事務所へ知らせてください`); return; }
+  if (st.product && String(st.product.id) === String(p.id)) { say('ok', `商品はもう「${p.name}」になっています`); return; }
+  // 商品を変えたら、まとまりを分ける（原料の残りはそのまま使える）
+  st.product = p; st.batch = null; $('tare').value = lsGet('deli_tare_' + p.id) || '';
+  // 区分（TGC・アルコ惣菜・アルコ食肉製品）をまたいで同じ袋を使うと、どちらが何kg使ったか分からなくなる
+  const off = st.mats.filter(m => m.opened && m.line !== lineOf(p));
+  if (off.length) {
+    st.mats = st.mats.filter(m => !off.includes(m));
+    say('ng', `商品: ${p.name}。${off.map(m => m.scan_code).join('・')} は${productLineLabel(off[0].line)}の商品にあけた袋なので外しました。${productLineLabel(lineOf(p))}用の袋を読んでください`); render(); return;
+  }
+  say('ok', st.mats.length ? `商品: ${p.name}（原料はそのまま使います）` : `商品: ${p.name}。次に、原料の袋のQRを読んでください`);
+  render();
+}
+
+/* ── 原料 ── */
+const spKey = s => /イノシシ|猪/.test(s || '') ? '猪' : /シカ|鹿/.test(s || '') ? '鹿' : /キョン/.test(s || '') ? 'キョン' : (s || '');
+function matProblems(m) {   // この商品のラベルと、原料の個体が食い違っていないか
+  const it = labelOf(st.product), out = [];
+  if (it) {
+    const raw = String(it.raw || '');
+    const inRaw = [...new Set((raw.match(/イノシシ|猪|シカ|鹿|キョン/g) || []).map(spKey))];
+    if (inRaw.length && !inRaw.includes(spKey(m.species))) out.push({ stop: true, t: `ラベルの原材料は「${inRaw.join('・')}」ですが、この袋は${m.species}です` });
+    const other = m.inds.filter(i => i.capture_city && !/館山/.test(i.capture_city));
+    if (/館山産/.test(raw) && other.length) out.push({ ask: true, t: `ラベルは「館山産」ですが、${other.map(i => `${short(i.label_id)}（${i.capture_city}）`).join('・')} が入っています` });
+  }
+  const below = r => /下限|不検出|未満|以下/.test(r);
+  const hit = m.inds.filter(i => i.radiation_result && !below(i.radiation_result));
+  if (hit.length) out.push({ stop: true, t: `放射能検査で検出されています（${hit.map(i => short(i.label_id)).join('・')}）。使わずに分けて置き、責任者に電話してください` });
+  const wait = m.inds.filter(i => spKey(i.species) === '猪' && !i.radiation_result);
+  if (wait.length) out.push({ stop: true, t: `放射能検査の結果がまだです（${wait.map(i => short(i.label_id)).join('・')}）` });
+  if (!m.labels.length) out.push({ ask: true, t: 'どの個体の肉か、記録がつながっていない袋です（QRを読んでも物語が出ません）' });
+  return out;
+}
+async function matLoad(q) {
+  const rows = await sb('GET', 'inventory', null, `?${q}&deleted_at=is.null&select=id,ident_code,scan_code,part_name,process_type,weight,weight_kg,species,individual_id,individual_code,grade,status,tier`);
+  if (!rows.length) return null;
+  const m = rows[0];
+  m.labels = m.individual_id ? [m.individual_id] : [];
+  if (!m.labels.length && m.individual_code) {
+    const l = await sb('GET', 'processing_log', null, `?child_ident_code=eq.${enc(m.individual_code)}&individual_id=not.is.null&select=individual_id`);
+    m.labels = [...new Set(l.map(x => x.individual_id))];
+  }
+  m.inds = m.labels.length ? await sb('GET', 'individuals', null, `?label_id=in.(${m.labels.map(l => enc('"' + l + '"')).join(',')})&deleted_at=is.null&select=label_id,species,capture_city,radiation_result`) : [];
+  return m;
+}
+async function matAdd(q, shown) {
+  let m;
+  try { m = await matLoad(q); } catch (e) { say('ng', `${shown}: 読み込めませんでした${why(e)}。もう一度読んでください`); return; }
+  if (!m) { say('ng', `${shown}: 在庫表にない番号です`); return; }
+  const name = `${m.part_name || ''} ${kgOf(m).toFixed(2)}kg`;
+  if (st.mats.some(x => x.id === m.id)) { say('ng', `${shown}（${name}）はもう原料に入っています`); return; }
+  if (/^TGC-DLB-/.test(m.individual_code || '')) { say('ng', `${shown} はできあがった商品の袋です。原料の袋を読んでください`); return; }
+  if (m.status === '加工済') {
+    // この画面で今日あけた袋の続き（画面を開き直したときなど）なら使える
+    let l = [];
+    try { l = await sb('GET', 'processing_log', null, `?parent_ident_code=eq.${enc(m.ident_code)}&child_ident_code=like.TGC-DLB-*&select=child_ident_code,process_type,created_at&order=created_at.desc&limit=1`); } catch (e) { say('ng', `${shown}: 読み込めませんでした${why(e)}`); return; }
+    if (!l.length || Date.now() - new Date(l[0].created_at) > 3 * 864e5) { say('ng', `${shown}（${name}）は、もう加工に使った袋です`); return; }
+    m.opened = true; m.line = lineOf(products.find(p => p.name === l[0].process_type) || { name: l[0].process_type });
+    if (st.product && m.line !== lineOf(st.product)) { say('ng', `${shown}（${name}）は${productLineLabel(m.line)}の商品にあけた袋です。${productLineLabel(lineOf(st.product))}の商品には、別の袋を使ってください`); return; }
+  } else if (m.status !== '在庫') { say('ng', `${shown}（${name}）は在庫表で「${m.status}」です。この袋が手元にあるなら、使う前に事務所へ知らせてください`); return; }
+  const same = st.mats.find(x => spKey(x.species) !== spKey(m.species));
+  let mode = 'add';
+  if (st.batch) {
+    mode = await ask(`いまの原料で ${st.batch.n}袋 作っています。\n${shown}（${name}）をどう使いますか？`, [['add', '前の原料の残りと混ぜる'], ['swap', 'この原料に入れ替える'], ['no', 'やめる']]);
+    if (mode !== 'add' && mode !== 'swap') { say('', '原料は変えていません'); return; }
+  }
+  if (mode === 'add' && same) { say('ng', `獣種が混ざります（${same.species}と${m.species}）。入れ替えるときは、先に✕で外してください`); return; }
+  const stop = matProblems(m).find(x => x.stop);
+  if (stop) { say('ng', `${shown}: ${stop.t}`); return; }
+  // 原料が変わったら、まとまりを分ける（先に作った袋に、あとから足した個体が混ざって見えないように）
+  if (mode === 'swap') st.mats = [];
+  st.batch = null; st.mats.push(m);
+  say('ok', `原料: ${name}（${m.labels.map(short).join('・') || '個体不明'}）${st.product ? '' : '。次に、つくる商品を選んでください'}`);
+  render();
+}
+function matRemove(i) {
+  if (st.saving) return;
+  const m = st.mats[i]; st.mats.splice(i, 1); st.batch = null;
+  say('', `${m.scan_code || m.ident_code} を原料から外しました` + (m.opened ? '（袋をあけた記録は残ります）' : '')); render();
+}
+
+/* ── 読み取り（有線・無線のハンディスキャナはどちらもキーボードとして届く） ── */
+function codeOf(raw) {
+  const t = String(raw || '').trim();
+  const url = t.match(/(?:s\.html|https?).*?(\d{8})\D*$/i);   // 袋のQR。配列の違いで記号が化けても、最後の8桁を使う
+  if (url) return { k: 'bag', c: url[1] };
+  const d = t.replace(/\s+/g, '');
+  if (/^\d{13}$/.test(d) || /^9\d{7}$/.test(d)) return { k: 'sku', c: d };
+  if (/^\d{8}$/.test(d)) return { k: 'bag', c: d };
+  if (/^TGC-/i.test(d)) return { k: 'ident', c: d.toUpperCase() };
+  return { k: '', c: t };
+}
+let scanQ = Promise.resolve();
+function handleCode(raw) { scanQ = scanQ.then(() => handleOne(raw)).catch(e => say('ng', '読み取りの処理で失敗しました' + why(e))); return scanQ; }
+async function handleOne(raw) {
+  const x = codeOf(raw);
+  if (!x.c) return;
+  if (st.saving) { say('ng', '前の袋を保存中です。終わってからもう一度読んでください'); return; }
+  if (x.k === 'sku') {
+    const id = Object.keys(productCodes).find(k => String(productCodes[k]) === x.c);
+    const p = id && products.find(q => String(q.id) === String(id));
+    if (!p) { say('ng', `${x.c}: 登録のない商品バーコードです`); return; }
+    return pickProduct(p);
+  }
+  if (x.k === 'bag') return matAdd('scan_code=eq.' + x.c, x.c);
+  if (x.k === 'ident') return matAdd('ident_code=eq.' + enc(x.c), x.c);
+  say('ng', `「${x.c.slice(0, 40)}」は、袋の8桁でも商品のバーコードでもありません`);
+}
+const kb = { buf: '', t: 0 };
+function onKey(e) {
+  if ($('dlg').open) { if (e.key === 'Enter') e.preventDefault(); return; }   // 確認中に読んでもボタンを押したことにしない
+  const el = document.activeElement, inField = el && /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName);
+  // 日本語入力がオンのままだと key が Process になるので、押されたキーそのもの（code）から読む
+  let key = e.key;
+  if (key === 'Process' || key === 'Unidentified') { const m = /^(?:Digit|Numpad)(\d)$/.exec(e.code); key = m ? m[1] : /^(?:Numpad)?Enter$/.test(e.code) ? 'Enter' : key; }
+  if (inField) {
+    if (key !== 'Enter' && key !== 'Tab') return;
+    const v = String(el.value || '');
+    if (el.id === 'code-in') { if (key === 'Enter' && v.trim()) { e.preventDefault(); codeSubmit(); } return; }
+    if (el.tagName === 'INPUT' && codeOf(v).k) {   // 重さの欄にカーソルがあるまま読んだとき
+      e.preventDefault(); el.value = ''; el.blur(); if (el.id === 'tare') tareSave(); render(); handleCode(v);
+    } else if (key === 'Enter') { e.preventDefault(); el.blur(); }
+    return;
+  }
+  const now = Date.now();
+  if (now - kb.t > 600) kb.buf = '';
+  kb.t = now;
+  if (key === 'Enter' || key === 'Tab') {
+    if (kb.buf.length < 4) { kb.buf = ''; return; }
+    e.preventDefault(); e.stopPropagation();   // スキャナの Enter で、直前に押したボタンをもう一度押さない
+    const v = kb.buf; kb.buf = ''; handleCode(v);
+  } else if (key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    kb.buf += key;
+    if (key === ' ') e.preventDefault();
+  }
+}
+document.addEventListener('keydown', onKey, true);
+function codeSubmit() { const v = $('code-in').value; $('code-in').value = ''; $('code-in').blur(); if (v.trim()) handleCode(v); }
+
+/* ── はかり（A&D・Bluetooth受信機 AD-8541-PC → USB） ── */
+const scale = { port: null, reader: null, on: false, last: 0, g: null, stable: false, over: false, busy: false };
+function scaleParse(line) {
+  const t = String(line || '').trim();
+  const h = (t.match(/^([A-Z]{2})\s*,/) || [])[1];
+  if (!h) return null;
+  if (h === 'OL') return { over: true, g: null, stable: false };
+  const m = t.match(/([+-])\s*(\d+(?:\.\d+)?)\s*(kg|g)\b/i);
+  if (!m || !/^(ST|QT|US|SD)$/.test(h)) return null;
+  const v = parseFloat(m[2]) * (/kg/i.test(m[3]) ? 1000 : 1) * (m[1] === '-' ? -1 : 1);
+  return { g: Math.round(v * 10) / 10, stable: h !== 'US', over: false };
+}
+function scaleLine(line) {
+  const r = scaleParse(line);
+  if (!r) return false;
+  scale.last = Date.now(); scale.g = r.g; scale.stable = r.stable; scale.over = r.over;
+  if (r.g != null && st.product && r.g < Math.max(20, nominalG(st.product) * .3)) st.needClear = false;   // 袋を下ろした
+  render(); return true;
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function scaleAskOnce() {
+  const p = scale.port;
+  if (!p || !p.writable || p.writable.locked) return;
+  const w = p.writable.getWriter();
+  try { await w.write(new TextEncoder().encode('Q\r\n')); } catch (_) {} finally { w.releaseLock(); }
+}
+async function scaleRead(port) {   // 切れるまで読み続ける
+  const dec = new TextDecoder(); let buf = '';
+  const rd = scale.reader = port.readable.getReader();
+  try {
+    for (;;) {
+      const { value, done } = await rd.read();
+      if (done) return;
+      buf += dec.decode(value, { stream: true });
+      let i; while ((i = buf.search(/[\r\n]/)) >= 0) { const l = buf.slice(0, i); buf = buf.slice(i + 1); if (l.trim()) scaleLine(l); }
+      if (buf.length > 500) buf = '';   // 速さが合っていないときの読めない文字
+    }
+  } finally { try { rd.releaseLock(); } catch (_) {} }
+}
+async function scaleStop() {
+  scale.on = false; scale.g = null; scale.stable = false;
+  try { if (scale.reader) await scale.reader.cancel(); } catch (_) {}
+  await sleep(30);
+  try { if (scale.port) await scale.port.close(); } catch (_) {}
+  scale.reader = null; scale.port = null;
+}
+/* 通信の速さは機種の設定で違う。前に通じた速さ→2400→9600…の順に、読める行が来るまで試す */
+async function scaleOpen(port, quiet) {
+  if (scale.busy || scale.on) return; scale.busy = true;
+  const saved = parseInt(lsGet('deli_scale_baud') || '');
+  for (const baud of [...new Set([saved, 2400, 9600, 4800, 19200].filter(Boolean))]) {
+    try { await port.open({ baudRate: baud, dataBits: 7, stopBits: 1, parity: 'even' }); }
+    catch (e) { scale.busy = false; render(); if (!quiet) say('ng', `はかりの受信機を開けません（${e.message}）。精肉の画面など、ほかの画面でつないでいたら切ってください`); return; }
+    scale.port = port; scale.last = 0;
+    scaleRead(port).catch(() => {}).then(() => { if (scale.on && scale.port === port) scaleLost(); });
+    for (let i = 0; i < 8 && !scale.last; i++) { await scaleAskOnce(); await sleep(250); }
+    if (scale.last) { scale.on = true; scale.busy = false; lsSet('deli_scale_baud', String(baud)); say('ok', 'はかりにつながりました'); render(); return; }
+    await scaleStop();
+  }
+  scale.busy = false; render();
+  if (!quiet) say('ng', 'はかりから数字が届きません。はかりの電源と、受信機のランプを確かめて、もう一度押してください。急ぐときは「重さを手で入れる」が使えます');
+}
+async function scaleLost() { await scaleStop(); st.needClear = false; render(); say('ng', 'はかりとの接続が切れました。電源と受信機を確かめて「はかりをつなぐ」を押してください'); }
+async function scaleButton() {
+  if (scale.on) { await scaleStop(); say('', 'はかりを切り離しました'); render(); return; }
+  if (!('serial' in navigator)) { say('ng', 'このブラウザでは、はかりをつなげません。Windows の Chrome か Edge で開いてください（重さを手で入れれば使えます）'); return; }
+  let port; try { port = await navigator.serial.requestPort(); } catch (_) { say('', 'はかりは選ばれていません'); return; }
+  say('', 'はかりを探しています…'); await scaleOpen(port);
+}
+async function scaleAuto() {
+  if (!('serial' in navigator)) return;
+  try { const ps = await navigator.serial.getPorts(); if (ps.length === 1) await scaleOpen(ps[0], true); } catch (_) {}
+}
+if ('serial' in navigator) navigator.serial.addEventListener('connect', () => setTimeout(scaleAuto, 800));
+setInterval(() => {   // 自分から送ってこない設定のはかりには、こちらから聞く。返事が無くなったら古い重さを使わない
+  if (!scale.on) return;
+  const gap = Date.now() - scale.last;
+  if (gap > 500) scaleAskOnce();
+  if (gap > 3000 && scale.g != null) { scale.g = null; scale.stable = false; render(); }
+}, 400);
+
+/* ── いまの重さ ── */
+function tareSave() { if (st.product) lsSet('deli_tare_' + st.product.id, $('tare').value); }
+function current() {   // { net, stable, man } 量れていなければ null
+  const tare = parseFloat($('tare').value) || 0;
+  const g = st.manual ? parseFloat($('man').value) : scale.on && !scale.over ? scale.g : null;
+  if (g == null || isNaN(g)) return null;
+  return { net: Math.round((g - tare) * 10) / 10, stable: st.manual || scale.stable, man: st.manual };
+}
+function blocked() {   // 登録できない理由（無ければ ''）
+  if (st.saving) return '保存しています…';
+  if (!$('op').value) return '作業者を選んでください';
+  if (!st.product) return 'つくる商品を選んでください';
+  if (!st.mats.length) return '原料の袋のQRを読んでください';
+  for (const m of st.mats) { const p = matProblems(m).find(x => x.stop); if (p) return p.t; }
+  const c = current();
+  if (!c) return st.manual ? '重さ（g）を入れてください' : scale.over ? 'はかりの上限を超えています' : scale.on ? 'はかりの返事を待っています' : 'はかりをつなぐか、重さを手で入れてください';
+  if (!st.manual && st.needClear) return '登録しました。次の袋に載せかえてください';
+  if (c.net < 5) return '袋を載せてください';
+  const j = judge(c.net, nominalG(st.product));
+  if (j.stop) return j.t;
+  if (!c.stable) return '重さが落ち着くのを待っています';
+  return '';
+}
+
+/* ── 登録 ── */
+async function nextNo(prefix, rows) { return Math.max(0, ...rows.map(r => parseInt((String(r).startsWith(prefix) ? String(r).slice(prefix.length) : '').match(/^\d+$/) || 0) || 0)) + 1; }
+async function batchOpen(op) {
+  const pre = `TGC-DLB-${ymd()}-`;
+  const [a, b] = await Promise.all([
+    sb('GET', 'inventory', null, `?individual_code=like.${pre}*&select=individual_code&order=individual_code.desc&limit=200`),
+    sb('GET', 'processing_log', null, `?child_ident_code=like.${pre}*&select=child_ident_code&order=child_ident_code.desc&limit=200`)]);
+  const code = pre + String(await nextNo(pre, [...a.map(x => x.individual_code), ...b.map(x => x.child_ident_code)])).padStart(3, '0');
+  // 原料の袋を「加工済」にする。ほかの画面が先に使っていたら、ここで分かる（在庫の行だけを書き換える）
+  const taken = [], now = new Date().toISOString();
+  const back = async () => { for (const m of taken) { try { await sb('PATCH', 'inventory', { status: '在庫', updated_at: now }, `?id=eq.${m.id}&status=eq.${enc('加工済')}`); } catch (e) { throw new Error(`原料 ${m.scan_code} が「加工済」のまま戻せませんでした。事務所へ知らせてください`); } } };
+  try {
+    for (const m of st.mats.filter(x => !x.opened)) {
+      const r = await sb('PATCH', 'inventory', { status: '加工済', updated_at: now }, `?id=eq.${m.id}&status=eq.${enc('在庫')}&deleted_at=is.null`);
+      if (!r.length) { const e = new Error(`原料 ${m.scan_code || m.ident_code} は、ほかの画面で使われたか出荷されています。✕で外してください`); e.plain = true; throw e; }
+      taken.push(m);
+    }
+    // 個体 → 原料の袋 → まとまり。重さは袋につき1回だけ書く（複数の個体が混ざった袋は、個体の行には重さを書かない）
+    const row = (m, id, w) => ({ parent_ident_code: m.ident_code, child_ident_code: code, weight: w, result_weight_kg: null, process_type: st.product.name, operator: op, individual_id: id });
+    await sb('POST', 'processing_log', st.mats.flatMap(m => { const w = m.opened ? null : kgOf(m);
+      return m.labels.length === 1 ? [row(m, m.labels[0], w)] : [row(m, null, w), ...m.labels.map(l => row(m, l, null))]; }));
+  } catch (e) { await back(); throw e; }
+  const kg = taken.reduce((s, m) => s + kgOf(m), 0);
+  taken.forEach(m => { m.opened = true; m.mine = code; m.line = lineOf(st.product); });
+  const species = st.mats[0].species;
+  return { code, n: 0, product: st.product, species, note: `惣菜・小売ラインから自動（${code}）${productLineLabel(lineOf(st.product))} 原料 ${species}肉 ${kg > 0 ? kg.toFixed(2) + 'kg' : '前のまとまりの残り'}` };
+}
+async function packPost(batch, net, op) {
+  const pre = `TGC-DL-${ymd()}-`, now = new Date().toISOString();
+  const used = await sb('GET', 'inventory', null, `?ident_code=like.${pre}*&select=ident_code&order=ident_code.desc&limit=5`);
+  let no = await nextNo(pre, used.map(x => x.ident_code));
+  for (let i = 0; ; i++) {
+    const ident = pre + String(no).padStart(3, '0'), kg = Math.round(net) / 1000;
+    const rec = { individual_id: null, individual_code: batch.code, species: batch.species, part_name: batch.product.name, ident_code: ident, weight: kg, weight_kg: kg, status: '在庫',
+      grade: st.mats[0].grade || '並', operator: op, processed_by: op, processed_at: now, tier: 3, parent_inventory_id: st.mats[0].id, process_type: batch.product.name };
+    try { const r = await sb('POST', 'inventory', rec); return r[0]; }
+    catch (e) {
+      if (e.http && /23505|duplicate/i.test(e.message) && i < 6) { no++; continue; }
+      if (!e.http) {   // 送れたのか分からない。番号で確かめる（1袋が2件に分かれない）
+        await sleep(600);
+        const r = await sb('GET', 'inventory', null, `?ident_code=eq.${enc(ident)}&individual_code=eq.${enc(batch.code)}&select=*`);
+        if (r.length) return r[0];
+      }
+      throw e;
+    }
+  }
+}
+async function register() {
+  const b = blocked(); if (b) { say('ng', b); return; }
+  // 産地の食い違いなどは、同じ原料につき1回だけ確かめる
+  const q = st.mats.flatMap(m => m.asked ? [] : matProblems(m).filter(x => x.ask).map(x => x.t));
+  if (q.length) {
+    if (await ask(q.join('\n') + '\n\nこのまま登録しますか？', [['no', 'やめて原料を確かめる'], ['yes', 'このまま登録する']]) !== 'yes') { say('', '登録していません'); return; }
+    st.mats.forEach(m => { m.asked = true; });
+    if (blocked()) { say('ng', blocked()); return; }
+  }
+  const c = current(), op = $('op').value;
+  st.saving = true; render();
+  try {
+    if (!st.batch) st.batch = await batchOpen(op);
+    const batch = st.batch, inv = await packPost(batch, c.net, op);
+    batch.n++; st.needClear = true; if (c.man) $('man').value = '';
+    const pk = { id: inv.id, ident: inv.ident_code, scan: inv.scan_code, kg: kgOf(inv), batch: batch.code, product: batch.product, status: '在庫', at: inv.processed_at };
+    st.packs.unshift(pk);
+    // 線の記録と店頭在庫は、印刷を待たせずに送る。失敗したら赤い帯に残し、もう一度送れる
+    debt.push({ k: 'log', row: { parent_ident_code: batch.code, child_ident_code: inv.ident_code, weight: null, result_weight_kg: pk.kg, process_type: batch.product.name, operator: op, individual_id: null } });
+    debt.push({ k: 'stock', product: batch.product, batch: batch.code, note: batch.note, op, delta: 1, n: batchCount(batch.code) });
+    const sent = debtSend();
+    say('ok', `${batch.product.name} ${Math.round(c.net)}g を登録しました（このまとまりで ${batch.n}袋目）`);
+    try { labelPrint([pk]); } catch (e) { say('ng', `登録はできましたが、ラベルを刷れませんでした: ${e.message}`); }
+    await sent;
+  } catch (e) { say('ng', (e.plain ? e.message : `登録できませんでした${why(e)}${e.http ? '' : '。通信を確かめて、もう一度押してください'}`)); }
+  finally { st.saving = false; render(); }
+}
+const batchCount = code => st.packs.filter(p => p.batch === code).length;
+
+/* ── あとから送るもの（線の記録・店頭在庫・BASE）。残っているあいだは赤い帯を出す ── */
+const debt = []; const base = {}; let debtBusy = null, debtErr = '';
+async function stockAdd(j) {
+  if (!j.mv) {   // まとまりごとに「完成」1行。袋が増えるたびに行を増やさず、数だけ書き直す
+    const f = await sb('GET', 'product_movements', null, `?movement_type=eq.${enc('完成')}&product_id=eq.${j.product.id}&note=like.*${enc(j.batch)}*&select=id&limit=1`);
+    if (f.length) await sb('PATCH', 'product_movements', { qty: j.n }, `?id=eq.${f[0].id}`);
+    else if (j.n > 0) await sb('POST', 'product_movements', { product_id: j.product.id, product_name: j.product.name, movement_type: '完成', qty: j.n, staff_name: j.op, destination: 'センター', note: j.note });
+    j.mv = true;
+  }
+  for (let i = 0; i < 6; i++) {   // 今の数を読んで、その数のままなら書き換える（ほかの端末の分を消さない）
+    const p = (await sb('GET', 'products', null, `?id=eq.${j.product.id}&select=stock_qty`))[0];
+    if (!p) throw new Error('商品が見つかりません');
+    const old = p.stock_qty || 0;
+    if (j.want != null && old === j.want) { base[j.product.id] = { name: j.product.name, qty: old }; return; }   // 返事だけ届いていなかった
+    j.want = old + j.delta;
+    const r = await sb('PATCH', 'products', { stock_qty: j.want, updated_at: new Date().toISOString() }, `?id=eq.${j.product.id}&${p.stock_qty == null ? 'stock_qty=is.null' : 'stock_qty=eq.' + old}`);
+    if (r.length) { base[j.product.id] = { name: j.product.name, qty: j.want }; return; }
+    j.want = null;
+  }
+  throw new Error('店頭在庫の数がほかの端末と重なりました');
+}
+function debtSend() {
+  if (debtBusy) return debtBusy;
+  debtBusy = (async () => {
+    debtErr = '';
+    while (debt.length) {
+      const j = debt[0];
+      try { if (j.k === 'log') await sb('POST', 'processing_log', [j.row]); else await stockAdd(j); }
+      catch (e) { debtErr = why(e); break; }
+      debt.shift();
+    }
+    for (const id of Object.keys(base)) {   // BASE（ネットショップ）は最後の数だけ送る
+      const b = base[id]; delete base[id];
+      const ng = await basePush(id, b.qty);
+      if (ng) baseNg[id] = `${b.name}（${b.qty}・${ng}）`; else delete baseNg[id];
+    }
+  })().finally(() => { debtBusy = null; render(); });
+  return debtBusy;
+}
+const baseNg = {};
+async function basePush(id, qty) {
+  try {
+    const p = await sb('GET', 'products', null, `?id=eq.${id}&select=base_item_id`);
+    if (!p.length || !p[0].base_item_id) return '';
+    const r = await sb('POST', 'rpc/base_update_stock', { p_item_id: p[0].base_item_id, p_stock: qty });
+    return r && r.error ? (r.error === 'not_connected' ? 'BASEとの接続が切れています' : String(r.error_description || r.error).slice(0, 60)) : '';
+  } catch (e) { return '通信'; }
+}
+window.addEventListener('beforeunload', e => { if (st.saving || debt.length) { e.preventDefault(); e.returnValue = ''; } });
+
+/* ── ラベル ── */
+function labelPrint(list) {
+  if (typeof JsBarcode !== 'function') throw new Error('バーコードの部品を読み込めませんでした。通信を確かめて、画面を開き直してください');
+  const noQr = list.filter(p => !/^\d{8}$/.test(String(p.scan || ''))); if (noQr.length) throw new Error('袋の8桁が付いていません');
+  const f = document.createElement('iframe'); f.id = 'sku-label-frame';
+  f.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;border:none;opacity:0;';
+  document.body.appendChild(f);
+  const d = f.contentDocument; d.open(); d.write(skuLabelHtmlLarge(list.map(p => ({ product: p.product, n: 1, packs: [p.scan] })), labels, list.length === 1 && list[0].at)); d.close();
+  if ([...d.querySelectorAll('.lb.full')].some(l => l.scrollHeight > l.clientHeight + 1)) { f.remove(); throw new Error('表示が80×110mmに入りきりません。原材料などの文字数を見直してください'); }
+  // 印刷のために見えない枠へ移した操作先を、すぐ画面へ戻す（戻さないと、次に読んだバーコードが枠の中へ消える）
+  const back = () => { try { f.blur(); } catch (_) {} window.focus(); };
+  d.addEventListener('keydown', onKey, true); f.contentWindow.addEventListener('afterprint', back);
+  f.contentWindow.focus(); f.contentWindow.print(); back();
+  setTimeout(() => { try { f.remove(); } catch (_) {} }, 8000);
+}
+async function reprint(i) { try { labelPrint([st.packs[i]]); say('ok', `${st.packs[i].scan} のラベルを刷り直しました`); } catch (e) { say('ng', 'ラベルを刷れませんでした: ' + e.message); } }
+async function cancelPack(i) {
+  if (st.saving) return;
+  const p = st.packs[i];
+  if (await ask(`${p.product.name} ${Math.round(p.kg * 1000)}g（${p.scan}）の登録を取り消しますか？\n出たラベルは捨ててください。`, [['no', 'やめる'], ['yes', '取り消す']]) !== 'yes') return;
+  st.saving = true; render();
+  try {
+    const r = await sb('PATCH', 'inventory', { deleted_at: new Date().toISOString() }, `?id=eq.${p.id}&status=eq.${enc('在庫')}&deleted_at=is.null`);
+    if (!r.length) { say('ng', `${p.scan} は、もう出荷などに使われているので取り消せません`); return; }
+    st.packs.splice(st.packs.indexOf(p), 1);
+    if (st.batch && st.batch.code === p.batch) st.batch.n = Math.max(0, st.batch.n - 1);
+    debt.push({ k: 'stock', product: p.product, batch: p.batch, note: '', op: $('op').value, delta: -1, n: batchCount(p.batch) });
+    await debtSend();
+    say('ok', `${p.scan} の登録を取り消しました`);
+    // このまとまりの袋が全部なくなったら、原料も在庫に戻せる
+    const mine = st.mats.filter(m => m.mine === p.batch);
+    if (!batchCount(p.batch) && mine.length && await ask(`このまとまりの袋は全部取り消しました。\n原料（${mine.map(m => m.scan_code).join('・')}）を在庫に戻しますか？`, [['yes', '在庫に戻す'], ['no', 'そのまま続けて使う']]) === 'yes') {
+      for (const m of mine) { await sb('PATCH', 'inventory', { status: '在庫', updated_at: new Date().toISOString() }, `?id=eq.${m.id}&status=eq.${enc('加工済')}`); m.opened = false; m.line = null; delete m.mine; }
+      st.mats = st.mats.filter(m => !mine.includes(m)); st.batch = null; say('ok', '原料を在庫に戻しました');
+    }
+  } catch (e) { say('ng', `取り消しの途中で失敗しました${why(e)}。一覧を確かめてください`); }
+  finally { st.saving = false; render(); }
+}
+
+/* ── 画面 ── */
+let prodKey = null;
+function render() {
+  const busy = st.saving;
+  const pk = JSON.stringify([st.product && st.product.id, products.length, busy]);
+  if (pk !== prodKey) {   // 重さが動くたびに商品のボタンを作り直さない（押せなくなるため）
+    prodKey = pk;
+    $('prod').innerHTML = st.product
+      ? `<div class="picked"><b>${lineTag(lineOf(st.product))}<br>${esc(st.product.name)}</b><button class="btn" type="button" id="prod-change" ${busy ? 'disabled' : ''}>変える</button></div>`
+      : Object.keys(PRODUCT_LINES).map(k => [k, products.filter(p => labelOf(p) && lineOf(p) === k)]).filter(x => x[1].length)
+        .map(([k, ps]) => `<div class="gl">${lineTag(k)}</div><div class="pgrid">${ps.map(p => `<button type="button" class="pbtn" data-pid="${esc(p.id)}">${esc(p.name)}</button>`).join('')}</div>`).join('') || '<span class="hint">作れる商品がありません</span>';
+  }
+  const mk = JSON.stringify([st.mats.map(m => [m.id, m.opened]), st.product && st.product.id, busy]);
+  if (mk !== render.mk) {
+    render.mk = mk;
+    $('mats').innerHTML = st.mats.map((m, i) => `<div class="mat"><div class="m"><b>${esc(m.part_name || '')} ${kgOf(m).toFixed(2)}kg</b>
+      <div class="s">${esc(m.scan_code || m.ident_code)}・${esc(m.species || '')}・${esc(m.labels.map(short).slice(0, 8).join('・') || '個体不明')}${m.labels.length > 8 ? ` ほか${m.labels.length - 8}頭` : ''}${m.opened ? '・使用中' : ''}</div>
+      ${matProblems(m).map(x => `<div class="w">⚠ ${esc(x.t)}</div>`).join('')}</div>
+      <button class="btn" type="button" data-mat="${i}" aria-label="${esc(m.scan_code || m.ident_code)} を外す" ${busy ? 'disabled' : ''}>✕</button></div>`).join('')
+      || '<div class="hint">原料の袋のQRか8桁を読んでください。何袋でも足せます。</div>';
+  }
+  const c = current(), n = st.product ? nominalG(st.product) : 0, b = blocked();
+  $('w-now').innerHTML = `${c ? (Number.isInteger(c.net) ? c.net : c.net.toFixed(1)) : '---'} <small>g</small>`;
+  const j = c && n && c.net >= 5 && !(st.needClear && !st.manual) ? judge(c.net, n) : null;
+  $('w-box').className = j ? 'box-' + j.k : '';
+  $('w-judge').textContent = b && !(j && j.stop) ? b : j ? j.t : n ? `内容量 ${n}g` : '';
+  $('go').disabled = !!b; $('go').textContent = busy ? '保存しています…' : '登録してラベルを出す';
+  $('scale-btn').textContent = scale.busy ? '⚖️ 探しています…' : scale.on ? '⚖️ はかり接続中' : '⚖️ はかりをつなぐ';
+  $('scale-btn').classList.toggle('on', scale.on); $('scale-btn').disabled = scale.busy;
+  $('man-row').style.display = st.manual ? '' : 'none'; $('man-btn').textContent = st.manual ? 'はかりの値を使う' : '重さを手で入れる';
+  const lk = JSON.stringify([st.packs.map(p => p.id), busy]);
+  if (lk !== render.lk) {
+    render.lk = lk;
+    const g = {}; st.packs.forEach(p => { g[p.product.name] = (g[p.product.name] || 0) + 1; });
+    $('cnt').textContent = st.packs.length ? `${st.packs.length}袋（${Object.entries(g).map(([k, v]) => `${k} ${v}`).join('、')}）` : '';
+    $('packs').innerHTML = st.packs.slice(0, 12).map((p, i) => `<div class="pk"><div class="m"><b>${Math.round(p.kg * 1000)}g</b> ${esc(p.product.name)}<br><span class="hint">${esc(p.scan)}・${esc(p.batch.replace('TGC-DLB-', ''))}</span></div>
+      <button class="btn" type="button" data-re="${i}" ${busy ? 'disabled' : ''}>刷り直す</button><button class="btn" type="button" data-del="${i}" ${busy ? 'disabled' : ''}>取り消す</button></div>`).join('') || '<div class="hint">まだありません。</div>';
+  }
+  const ng = Object.values(baseNg), d = debt.filter(x => x.k === 'stock').reduce((s, x) => s + x.delta, 0);
+  const show = (debt.length && !debtBusy) || ng.length;
+  $('debt').style.display = show ? 'flex' : 'none';
+  $('debt-text').textContent = [debt.length && !debtBusy ? `袋は登録できていますが、続きの記録（${[d ? `店頭在庫 ${d > 0 ? '+' : ''}${d}` : '', debt.some(x => x.k === 'log') ? '個体とのつながり' : ''].filter(Boolean).join('・') || '店頭在庫'}）を送れていません${debtErr}。画面を閉じないでください。` : '',
+    ng.length ? `BASE（ネットショップ）の在庫数を更新できませんでした: ${ng.join('、')}。BASEの管理画面で確かめてください。` : ''].filter(Boolean).join(' ');
+  $('debt-btn').style.display = debt.length ? '' : 'none';
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || b.closest('dialog')) return;
+  b.blur();   // スキャナの Enter で、押したボタンがもう一度押されないように
+  if (b.dataset.pid) pickProduct(products.find(p => String(p.id) === b.dataset.pid));
+  else if (b.id === 'prod-change') { st.product = null; st.batch = null; render(); }
+  else if (b.dataset.mat) matRemove(+b.dataset.mat);
+  else if (b.dataset.re) reprint(+b.dataset.re);
+  else if (b.dataset.del) cancelPack(+b.dataset.del);
+  else if (b.id === 'go') register();
+  else if (b.id === 'code-btn') codeSubmit();
+  else if (b.id === 'scale-btn') scaleButton();
+  else if (b.id === 'man-btn') { st.manual = !st.manual; $('man').value = ''; render(); if (st.manual) $('man').focus(); }
+  else if (b.id === 'debt-btn') debtSend();
+});
+$('man').addEventListener('input', render);
+$('tare').addEventListener('input', () => { tareSave(); render(); });
+$('op').addEventListener('change', () => { lsSet('deli_operator', $('op').value); $('op').blur(); render(); });
+
+async function init() {
+  try {
+    const [p, codes, lb, staff, today] = await Promise.all([
+      sb('GET', 'products', null, `?deleted_at=is.null&category=eq.${enc('小売')}&select=id,name,stock_qty&order=name.asc`),
+      sb('GET', 'app_settings', null, '?key=eq.product_barcodes&select=value'), sb('GET', 'app_settings', null, '?key=eq.product_labels&select=value'),
+      sb('GET', 'staff', null, '?is_active=eq.true&deleted_at=is.null&select=name&order=name.asc'),
+      sb('GET', 'inventory', null, `?individual_code=like.TGC-DLB-${ymd()}-*&deleted_at=is.null&select=id,ident_code,scan_code,individual_code,part_name,weight,weight_kg,status,processed_at&order=ident_code.desc&limit=1000`)]);
+    products = p; productCodes = (codes[0] && codes[0].value && codes[0].value.map) || {}; labels = (lb[0] && lb[0].value) || {};
+    const keep = lsGet('deli_operator');
+    $('op').innerHTML = '<option value="">選ぶ</option>' + staff.map(s => `<option${s.name === keep ? ' selected' : ''}>${esc(s.name)}</option>`).join('');
+    st.packs = today.map(r => ({ id: r.id, ident: r.ident_code, scan: r.scan_code, kg: kgOf(r), batch: r.individual_code, at: r.processed_at, product: p.find(x => x.name === r.part_name) || { id: null, name: r.part_name } })).filter(x => x.product.id);
+    say('', 'つくる商品を選んで、原料の袋のQRを読んでください'); render(); scaleAuto();
+  } catch (e) {
+    say('ng', `読み込めませんでした${why(e)}。通信を確かめて、画面を開き直してください`);
+  }
+}
+init();
+</script>
+</body>
+</html>
