@@ -79,6 +79,8 @@ const INV = [ { individual_id:'TGC-08-T001', part_name:'ヒレ', grade:'極上',
   T('オスは肉ランクに関係なく100円/kg', c.male_rank_ignored.unit === 100 && c.male_rank_ignored.price === 4000, JSON.stringify(c.male_rank_ignored));
 
   // 計算（画面）
+  // 「毎回入れるお知らせ」（buyback-notice-topics で測る）は外し、従来の組み方を測る
+  await page.evaluate(() => { if (typeof TOPICS !== 'undefined') TOPICS.blocks = []; });
   await page.evaluate(() => runCalc());
   await page.waitForTimeout(800);
   const ui = await page.evaluate(() => ({ heads: document.getElementById('kHeads').textContent, total: document.getElementById('kTotal').textContent, pending: document.getElementById('kPending').textContent, payees: document.getElementById('kPayees').textContent, payeesSub: document.getElementById('kPayeesSub').textContent,

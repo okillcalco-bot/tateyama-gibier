@@ -15,6 +15,9 @@
 //     5. ほかの注文もまとめた請求書は取消さずに止める
 //     6. 取消に失敗したら作り直さない
 //     7. 書類発行タブ（generateDoc）からも同じように聞く
+//     8. 1つの注文に生きている請求書が2枚（分けて請求）あるとき、出し直すと2枚とも取消す（1枚だけ取消して二重請求にしない）
+//        2026-12-17 南房企画: モモ(069)とロース(070)に分けた注文を出し直したら、070だけ取消されて069と071が両方生きていた
+//     9. 請求書一覧に、書類発行タブで作った請求書（documents.order_id あり）も出る（以前は order_id=is.null で除いていた）
 const { chromium } = require('/opt/node22/lib/node_modules/playwright');
 const path = require('path');
 
@@ -26,8 +29,15 @@ const path = require('path');
     d1: { id: 'd1', order_id: 'o1', doc_type: '請求書', status: '発行済', doc_number: 'INV-TEST-101', partner_name: '架空の間違った宛名', billing_status: '未入金', memo: null },
     d2: { id: 'd2', order_id: 'o2', doc_type: '請求書', status: '発行済', doc_number: 'INV-TEST-102', partner_name: '架空食堂', billing_status: '一部入金', memo: null },
     d3: { id: 'd3', order_id: null, doc_type: '請求書', status: '発行済', doc_number: 'INV-TEST-103', partner_name: '架空食堂', billing_status: '未入金', memo: null },
+    d5: { id: 'd5', order_id: 'o5', doc_type: '請求書', status: '発行済', doc_number: 'INV-TEST-105', partner_name: '架空精肉', billing_status: '未入金', memo: 'モモ分' },
+    d6: { id: 'd6', order_id: null, doc_type: '請求書', status: '発行済', doc_number: 'INV-TEST-106', partner_name: '架空精肉', billing_status: '未入金', memo: 'ロース分' },
   };
-  const LINKS = [{ order_id: 'o1', document_id: 'd1' }, { order_id: 'o2', document_id: 'd2' }, { order_id: 'o3', document_id: 'd3' }, { order_id: 'o4', document_id: 'd3' }];
+  const LINKS = [{ order_id: 'o1', document_id: 'd1' }, { order_id: 'o2', document_id: 'd2' }, { order_id: 'o3', document_id: 'd3' }, { order_id: 'o4', document_id: 'd3' }, { order_id: 'o5', document_id: 'd5' }, { order_id: 'o5', document_id: 'd6' }];
+  const LIST = [
+    { id: 'L1', order_id: null, source: 'invoice_ui', doc_type: '請求書', status: '発行済', doc_number: 'INV-TEST-201', partner_name: '架空食堂', total_amount: 1000, issue_date: '2026-12-17', due_date: '2099-01-31', snapshot: { lines: [] } },
+    { id: 'L2', order_id: 'o9', source: 'doc_ui', doc_type: '請求書', status: '取消', doc_number: 'INV-TEST-202', partner_name: '架空精肉', total_amount: 2000, issue_date: '2026-12-17', due_date: '2099-01-31', snapshot: { lines: [] } },
+  ];
+  let listUrl = '';
   const net = { patches: [], failPatch: false };
   await page.route('**/*', rt => {
     const req = rt.request(); const url = decodeURIComponent(req.url()); const m = req.method();
@@ -44,6 +54,7 @@ const path = require('path');
       return J([]);
     }
     if (m !== 'GET') return J([{ id: 'new' }], 201);
+    if (/\/documents\b/.test(url) && /doc_type=eq/.test(url) && /order=created_at/.test(url)) { listUrl = url; return J(LIST); }
     if (/\/documents\b/.test(url) && /order_id=in/.test(url)) { const ids = inIds('order_id'); return J(Object.values(DOCS).filter(d => ids.includes(d.order_id) && alive(d))); }
     if (/\/documents\b/.test(url) && /[?&]id=in/.test(url)) { const ids = inIds('id'); return J(Object.values(DOCS).filter(d => ids.includes(d.id))); }
     if (/\/document_orders\b/.test(url)) {
@@ -94,6 +105,20 @@ const path = require('path');
     return window.__c;
   });
   T('7. 書類発行タブからも「出し直しますか？」と聞く', gd.length >= 1 && /出し直しますか/.test(gd[0]) && /INV-TEST-101/.test(gd[0]), JSON.stringify(gd));
+
+  // 8. 1つの注文に2枚（分けて請求）
+  net.patches.length = 0;
+  g = await guard(['o5'], true);
+  T('8. 2枚とも出し直しの確認に出る', g.c.length === 1 && /INV-TEST-105/.test(g.c[0]) && /INV-TEST-106/.test(g.c[0]), JSON.stringify(g.c));
+  T('8. OK → 2枚とも取消（1枚だけ残して二重請求にしない）', g.ok === true && DOCS.d5.status === '取消' && DOCS.d6.status === '取消' && net.patches.length === 2, JSON.stringify([g.ok, DOCS.d5.status, DOCS.d6.status, net.patches.length]));
+  DOCS.d5.status = '発行済'; DOCS.d6.status = '発行済';
+  const cf = await page.evaluate(async () => (await invAliveInvoiceConflicts(['o5'])).map(c => c.doc_number).sort());
+  T('8. 同じ注文の生きている請求書を全部数える（月まとめの止めも同じ関数）', JSON.stringify(cf) === JSON.stringify(['INV-TEST-105', 'INV-TEST-106']), JSON.stringify(cf));
+  // 9. 請求書一覧
+  await page.evaluate(async () => { invListType = '請求書'; if (!document.getElementById('invListBody')) { const t = document.createElement('tbody'); t.id = 'invListBody'; document.body.appendChild(t); } await loadInvoiceList(); });
+  const listText = await page.evaluate(() => document.getElementById('invListBody').innerText);
+  T('9. 一覧の読み込みで order_id=is.null を付けない', listUrl && !/order_id=is\.null/.test(listUrl), listUrl);
+  T('9. 書類発行タブで作った請求書も一覧に出る（取消も見える・作った場所が分かる）', /INV-TEST-201/.test(listText) && /INV-TEST-202/.test(listText) && /書類発行タブで作成/.test(listText) && /取消/.test(listText), listText.replace(/\s+/g, ' ').slice(0, 200));
 
   T('ページエラーなし', errors.length === 0, errors.join(' / '));
   await browser.close();

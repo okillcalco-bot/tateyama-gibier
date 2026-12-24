@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>館山ジビエセンター － 経営の打ち手</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&family=Barlow+Condensed:wght@400;600;700&display=swap');
+:root {
+  --bg:#0f1117; --surface:#1a1e2a; --surface2:#222736; --border:#2e3447;
+  --accent:#e8a44a; --accent2:#c06a2a; --green:#4caf7d; --red:#e05555; --blue:#5a8cd8; --yellow:#f0c040;
+  --text:#e8eaf0; --text2:#8b90a8; --radius:10px;
+}
+* { box-sizing:border-box; margin:0; padding:0; }
+body { background:var(--bg); color:var(--text); font-family:'Noto Sans JP',sans-serif; font-size:14px; min-height:100vh; }
+.header { background:var(--surface); border-bottom:2px solid var(--accent); padding:14px 20px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; position:sticky; top:0; z-index:100; }
+.header-title { font-family:'Barlow Condensed',sans-serif; font-size:20px; font-weight:700; color:var(--accent); letter-spacing:.05em; }
+.header-sub { font-size:11px; color:var(--text2); margin-top:2px; }
+.nav { display:flex; gap:8px; flex-wrap:wrap; }
+.nav a { background:var(--surface2); border:1px solid var(--border); color:var(--text2); padding:6px 12px; border-radius:6px; text-decoration:none; font-size:12px; }
+.nav a:hover { color:var(--accent); border-color:var(--accent); }
+.wrap { max-width:1100px; margin:0 auto; padding:16px; }
+.lead { font-size:12.5px; color:var(--text2); line-height:1.7; margin-bottom:14px; }
+.status { padding:10px 14px; border-radius:8px; margin-bottom:14px; font-size:13px; background:var(--surface2); border:1px solid var(--border); }
+.status.error { border-color:var(--red); color:#ffb4b4; }
+.kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:10px; margin-bottom:16px; }
+.kpi { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:12px 14px; }
+.kpi .l { font-size:11.5px; color:var(--text2); }
+.kpi .v { font-family:'Barlow Condensed',sans-serif; font-size:26px; font-weight:700; margin-top:2px; }
+.kpi .s { font-size:11.5px; color:var(--text2); margin-top:2px; }
+.card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:14px 16px; margin-bottom:14px; }
+.card h2 { font-size:15px; margin-bottom:6px; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.badge { font-size:11px; font-weight:500; padding:2px 8px; border-radius:20px; border:1px solid var(--border); color:var(--text2); }
+.badge.warn { border-color:var(--yellow); color:var(--yellow); }
+.badge.bad { border-color:var(--red); color:#ff9a9a; }
+.badge.ok { border-color:var(--green); color:var(--green); }
+.find { font-size:13.5px; line-height:1.7; margin:6px 0; }
+.find b { color:var(--accent); }
+.acts { margin:8px 0 4px 0; padding:8px 12px; background:var(--surface2); border-radius:8px; }
+.acts .t { font-size:12px; color:var(--text2); margin-bottom:4px; }
+.acts li { margin-left:1.2em; font-size:13px; line-height:1.7; }
+details { margin-top:8px; }
+summary { cursor:pointer; font-size:12.5px; color:var(--text2); padding:6px 0; min-height:28px; }
+table { width:100%; border-collapse:collapse; font-size:12.5px; margin-top:6px; }
+th, td { border-bottom:1px solid var(--border); padding:6px 8px; text-align:left; }
+th { color:var(--text2); font-weight:500; background:var(--surface2); }
+td.n, th.n { text-align:right; font-variant-numeric:tabular-nums; }
+.tbl { overflow-x:auto; }
+.note { font-size:11.5px; color:var(--text2); line-height:1.6; margin-top:8px; }
+@media (max-width:600px) { .wrap { padding:12px; } .kpi .v { font-size:22px; } }
+</style>
+<script src="admin-gate.js"></script>
+<script>if(!window.adminGate){document.addEventListener("DOMContentLoaded",function(){document.body.innerHTML='<div style="padding:24px;font-family:sans-serif;">管理者確認の部品（admin-gate.js）を読み込めなかったため、このページは開けません。再読み込みしてください。 <a href="index.html">業務アプリへ戻る</a></div>';});}</script>
+</head>
+<body>
+<div class="header">
+  <div><div class="header-title">🧭 経営の打ち手</div><div class="header-sub">売上・在庫・取引先・送料のデータから「次に何をするか」を出す</div></div>
+  <div class="nav"><a href="index.html?tab=analysis">📈 解析一覧</a><a href="sales-dashboard.html">📊 売上分析</a><a href="finance-analysis.html">💴 収支解析</a><a href="index.html">📦 業務アプリ</a></div>
+</div>
+<div class="wrap">
+  <p class="lead">業務アプリの記録（注文・出荷・在庫）から、経営の相談相手のつもりで「気づいたこと」と「打ち手」を出します。
+    数字は開くたびに計算し直します。打ち手は決まった目安（下の各欄に書いてあります）から機械的に出したもので、最後に決めるのは人です。</p>
+  <div id="status" class="status">📥 データを読み込み中…</div>
+  <div class="kpis" id="kpis"></div>
+  <div id="cards"></div>
+</div>
+<script>
+const SB_URL = 'https://clpdyrehdgzgiidbfucj.supabase.co';
+const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNscGR5cmVoZGd6Z2lpZGJmdWNqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzMyODEzNDksImV4cCI6MjA4ODg1NzM0OX0.cKxpyw0gyZj0Flsd8wzojiNFqyCEcrAF8tFpXXUmZck';
+const SB_PAGE = 1000;
+async function sbPaged(query, fetchOnce){
+  const m = /([?&])limit=(\d+)/.exec(query || ''); const want = m ? Number(m[2]) : 0;
+  if (!(want > SB_PAGE) || /[?&]offset=/.test(query)) return fetchOnce(query);
+  const out = []; let offset = 0;
+  for (;;) {
+    const lim = Math.min(SB_PAGE, want - out.length);
+    const rows = await fetchOnce(query.replace(/([?&])limit=\d+/, `$1limit=${lim}&offset=${offset}`));
+    if (!Array.isArray(rows)) return rows;
+    out.push(...rows);
+    if (rows.length !== lim || out.length >= want) return out;
+    offset += rows.length;
+  }
+}
+async function sb(table, query=''){ return sbPaged(query, q => sbOnce(table, q)); }
+async function sbOnce(table, query=''){
+  const headers = { 'apikey':SB_KEY, 'Authorization':`Bearer ${SB_KEY}` };
+  const sk = staffKeyGet(); if (sk) headers['x-staff-key'] = sk;
+  const res = await fetch(`${SB_URL}/rest/v1/${table}${query}`, { headers });
+  if (!res.ok) throw new Error(await res.text());
+  const t = await res.text(); return t ? JSON.parse(t) : [];
+}
+function staffKeyGet(){ try { return localStorage.getItem('tg_staff_key') || sessionStorage.getItem('tg_staff_key') || ''; } catch(e){ return ''; } }
+async function staffKeyEnsure(){
+  let k = staffKeyGet(); if (k) return k;
+  k = prompt('スタッフキーを入力してください\n（売上・顧客データを開くのに必要です）'); if (!k) return '';
+  k = k.trim();
+  try {
+    const res = await fetch(`${SB_URL}/rest/v1/rpc/staff_key_ok`, { method:'POST', headers:{ 'apikey':SB_KEY, 'Authorization':`Bearer ${SB_KEY}`, 'Content-Type':'application/json' }, body: JSON.stringify({ p_staff_key:k }) });
+    if (!res.ok || (await res.json()) !== true) { alert('スタッフキーが違います'); return ''; }
+  } catch(e){ alert('スタッフキーを確認できませんでした'); return ''; }
+  try { localStorage.setItem('tg_staff_key', k); } catch(e){}
+  return k;
+}
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+const yen = n => '¥' + Math.round(Number(n) || 0).toLocaleString();
+const kg = n => (Math.round((Number(n) || 0) * 10) / 10).toLocaleString() + 'kg';
+const ymd = d => d.toISOString().slice(0, 10);
+const daysBetween = (a, b) => Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 86400000);
+const W = v => Number(v.weight != null ? v.weight : v.weight_kg) || 0;
+
+/* ───────── 目安（打ち手を出す基準）。ここを変えれば判断の線が変わる ───────── */
+const RULE = {
+  window: 90,          // 売れ行きを見る期間（日）
+  slowDays: 180,       // 在庫が何日分を超えたら「売れ残り」
+  slowMinKg: 5,        // 売れ残りとして挙げる最低の在庫量
+  shortDays: 21,       // 在庫が何日分を切ったら「品切れ注意」
+  shortMinSold: 10,    // 品切れ注意は、期間中にこれ以上売れている部位だけ
+  dormantDays: 60,     // 3回以上買った取引先が何日注文なしで「ご無沙汰」
+  onceDays: 45,        // 1回だけ買って何日たったら「2回目のお声がけ」
+  topShareWarn: 50,    // 上位5社の売上シェアが何％を超えたら注意
+  freightRatioWarn: 25,// 送料が売上の何％を超えたら注意（取引先ごと）
+  packMaxKg: 10,       // 枝肉以外で1袋がこれを超えたら重さの入力間違いを疑う
+};
+
+/* ───────── 診断（純関数。テストから直接呼べる） ───────── */
+const NON_SALE_PART = /^枝肉|毛皮|骨$/;
+function diagStock(inv, items, today){
+  const from = ymd(new Date(new Date(today + 'T00:00:00') - RULE.window * 86400000));
+  const st = {}, sold = {};
+  inv.forEach(v => { const p = v.part_name || '（部位なし）'; const s = st[p] || (st[p] = { part:p, packs:0, kg:0, oldest:null }); s.packs++; s.kg += W(v); const d = String(v.created_at || '').slice(0, 10); if (d && (!s.oldest || d < s.oldest)) s.oldest = d; });
+  items.forEach(i => { if (!i.order_date || i.order_date < from || i.order_date > today) return; const p = i.part_name || '（部位なし）'; const s = sold[p] || (sold[p] = { kg:0, amt:0 }); s.kg += Number(i.weight) || 0; s.amt += Number(i.amount) || 0; });
+  const rows = Object.values(st).map(s => { const so = sold[s.part] || { kg:0, amt:0 }; const perDay = so.kg / RULE.window; return Object.assign(s, { sold:so.kg, soldAmt:so.amt, days: perDay > 0 ? Math.round(s.kg / perDay) : null, age: s.oldest ? daysBetween(s.oldest, today) : null }); });
+  const slow = rows.filter(r => r.kg >= RULE.slowMinKg && (r.days == null || r.days > RULE.slowDays) && !NON_SALE_PART.test(r.part)).sort((a, b) => b.kg - a.kg);
+  const short = rows.filter(r => r.sold >= RULE.shortMinSold && r.days != null && r.days < RULE.shortDays).sort((a, b) => a.days - b.days);
+  return { rows: rows.sort((a, b) => b.kg - a.kg), slow, short, from };
+}
+function diagAnomaly(inv){
+  return inv.filter(v => !/^枝肉/.test(v.part_name || '') && W(v) > RULE.packMaxKg).map(v => ({ ident:v.ident_code, part:v.part_name, kg:W(v), created:String(v.created_at || '').slice(0, 10) })).sort((a, b) => b.kg - a.kg);
+}
+function diagCustomers(orders, today){
+  const by = {};
+  orders.forEach(o => { const k = o.customer_id || ('名前:' + (o.customer_name || '')); if (!o.customer_id && !o.customer_name) return; const c = by[k] || (by[k] = { name:o.customer_name || '（名前なし）', n:0, amt:0, first:o.order_date, last:o.order_date }); c.n++; c.amt += Number(o.total_amount) || 0; if (o.order_date < c.first) c.first = o.order_date; if (o.order_date > c.last) c.last = o.order_date; });
+  const list = Object.values(by).filter(c => !/店頭販売|宛名なし/.test(c.name));
+  const total = list.reduce((s, c) => s + c.amt, 0);
+  const top = list.slice().sort((a, b) => b.amt - a.amt);
+  const top5 = top.slice(0, 5); const share = total ? Math.round(top5.reduce((s, c) => s + c.amt, 0) * 1000 / total) / 10 : 0;
+  const dormant = list.filter(c => c.n >= 3 && daysBetween(c.last, today) > RULE.dormantDays).sort((a, b) => b.amt - a.amt);
+  const once = list.filter(c => c.n === 1 && daysBetween(c.last, today) > RULE.onceDays).sort((a, b) => b.amt - a.amt);
+  const month = today.slice(0, 7);
+  const fresh = list.filter(c => c.first.slice(0, 7) === month);
+  return { count:list.length, total, top5, share, dormant, once, fresh };
+}
+function diagFreight(ships, orders, today){
+  const from = ymd(new Date(new Date(today + 'T00:00:00') - RULE.window * 86400000));
+  const ord = new Map(orders.map(o => [o.id, o]));
+  const s = ships.filter(x => x.shipment_date && x.shipment_date >= from && x.shipment_date <= today);
+  const blank = s.filter(x => x.freight == null);
+  const by = {};
+  s.forEach(x => { const o = ord.get(x.order_id); if (!o || !(Number(x.freight) > 0)) return; const k = o.customer_id || o.customer_name; const c = by[k] || (by[k] = { name:o.customer_name, n:0, freight:0, sales:0, seen:new Set() }); c.n++; c.freight += Number(x.freight); if (!c.seen.has(o.id)) { c.seen.add(o.id); c.sales += Number(o.total_amount) || 0; } });
+  const heavy = Object.values(by).filter(c => c.n >= 2 && c.sales > 0 && c.freight * 100 / c.sales > RULE.freightRatioWarn).map(c => Object.assign(c, { ratio: Math.round(c.freight * 1000 / c.sales) / 10 })).sort((a, b) => b.ratio - a.ratio);
+  const totalFreight = s.reduce((t, x) => t + (Number(x.freight) || 0), 0);
+  return { shipments:s.length, blank, heavy, totalFreight, from };
+}
+function diagMonth(orders, today){
+  const ym = today.slice(0, 7), day = Number(today.slice(8, 10));
+  const d = new Date(today + 'T00:00:00'); const prev = new Date(d.getFullYear(), d.getMonth() - 1, 1);
+  const pym = ymd(new Date(prev.getTime() - prev.getTimezoneOffset() * 60000)).slice(0, 7);
+  const dim = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  const sum = f => orders.filter(f).reduce((s, o) => s + (Number(o.total_amount) || 0), 0);
+  const cur = sum(o => o.order_date && o.order_date.slice(0, 7) === ym && o.order_date <= today);
+  const prevSame = sum(o => o.order_date && o.order_date.slice(0, 7) === pym && Number(o.order_date.slice(8, 10)) <= day);
+  const prevAll = sum(o => o.order_date && o.order_date.slice(0, 7) === pym);
+  return { ym, pym, cur, prevSame, prevAll, forecast: day ? Math.round(cur / day * dim) : 0, day, dim };
+}
+
+/* ───────── 表示 ───────── */
+function card(title, badge, body){ return `<div class="card"><h2>${title} ${badge}</h2>${body}</div>`; }
+function acts(list){ return list.length ? `<div class="acts"><div class="t">打ち手</div><ul>${list.map(a => `<li>${a}</li>`).join('')}</ul></div>` : ''; }
+function render(D){
+  const today = D.today;
+  const m = diagMonth(D.orders, today);
+  const st = diagStock(D.inv, D.items, today);
+  const an = diagAnomaly(D.inv);
+  const cu = diagCustomers(D.orders, today);
+  const fr = diagFreight(D.ships, D.orders, today);
+  const diff = m.prevSame ? Math.round((m.cur - m.prevSame) * 100 / m.prevSame) : null;
+  document.getElementById('kpis').innerHTML = [
+    ['今月の売上（注文の記録）', yen(m.cur), `${m.day}日まで。前月の同じ日まで ${yen(m.prevSame)}${diff != null ? `（${diff >= 0 ? '+' : ''}${diff}%）` : ''}`],
+    ['今月の着地見込み', yen(m.forecast), `今のペースで${m.dim}日まで。前月は ${yen(m.prevAll)}`],
+    ['取引先（期間中に注文あり）', cu.count.toLocaleString() + '件', `今月の新しい取引先 ${cu.fresh.length}件`],
+    ['在庫（精肉・加工のパック）', kg(D.inv.reduce((s, v) => s + W(v), 0)), `${D.inv.length.toLocaleString()}パック`],
+  ].map(k => `<div class="kpi"><div class="l">${k[0]}</div><div class="v">${k[1]}</div><div class="s">${k[2]}</div></div>`).join('');
+
+  const out = [];
+  // 1. 売れ残り
+  out.push(card('🧊 売れ残っている部位', st.slow.length ? `<span class="badge bad">${st.slow.length}部位</span>` : '<span class="badge ok">なし</span>',
+    `<p class="find">直近${RULE.window}日の売れ行きで割ると、在庫が<b>${RULE.slowDays}日分を超える</b>（または期間中に注文で1kgも売れていない）部位：${st.slow.length ? st.slow.slice(0, 6).map(r => `<b>${esc(r.part)}</b> ${kg(r.kg)}（${r.days == null ? '注文の記録なし' : r.days + '日分'}）`).join('、') : 'ありません'}。</p>`
+    + acts(st.slow.length ? [
+      'この部位を<b>作るのをいったん止める</b>（特にスライス・ミンチなど、加工して増やしている物）。原料のブロックのまま置いておけば、売れる形に後から変えられる',
+      '飲食店向けに<b>まとめ買いの値段</b>や、他の部位とのセットを出す。出店・道の駅・ネットショップで小売に回す',
+      '古いものから出す（下の表の「いちばん古い日」）。期限が近い物はペットフードや自社の加工調理に回す',
+    ] : [])
+    + `<details><summary>部位ごとの在庫と売れ行き（全部）</summary><div class="tbl"><table><thead><tr><th>部位</th><th class="n">在庫</th><th class="n">パック</th><th class="n">${RULE.window}日の販売</th><th class="n">在庫は何日分</th><th>いちばん古い日</th></tr></thead><tbody>${st.rows.map(r => `<tr><td>${esc(r.part)}</td><td class="n">${kg(r.kg)}</td><td class="n">${r.packs}</td><td class="n">${kg(r.sold)}</td><td class="n">${r.days == null ? '—' : r.days.toLocaleString() + '日'}</td><td>${esc(r.oldest || '')}</td></tr>`).join('')}</tbody></table></div></details>`
+    + `<p class="note">販売は注文の記録（業務アプリ・受発注）だけで数えています。店頭・出店・道の駅で売れた分は入っていないので、小売向けの部位は実際より売れていないように見えます。</p>`));
+  // 2. 品切れ注意
+  out.push(card('⚠️ 品切れが近い部位', st.short.length ? `<span class="badge warn">${st.short.length}部位</span>` : '<span class="badge ok">なし</span>',
+    `<p class="find">よく売れているのに、在庫が<b>${RULE.shortDays}日分を切っている</b>部位：${st.short.length ? st.short.map(r => `<b>${esc(r.part)}</b> 残り${kg(r.kg)}（約${r.days}日分・${RULE.window}日で${kg(r.sold)}売れた）`).join('、') : 'ありません'}。</p>`
+    + acts(st.short.length ? [
+      '精肉のときにこの部位を<b>優先して取る</b>（スライス・ミンチ用に回しすぎない）',
+      '在庫が少ない間は、仲卸などの大口より<b>いつもの飲食店の注文を優先</b>する（現場ルール「卸売の優先順位」）',
+      '値上げの余地を見る：品切れが続く部位は、標準価格が安すぎる可能性がある',
+    ] : [])));
+  // 3. 取引先
+  const shareBad = cu.share > RULE.topShareWarn;
+  out.push(card('🤝 取引先', `<span class="badge ${shareBad ? 'warn' : 'ok'}">上位5社 ${cu.share}%</span>`,
+    `<p class="find">売上の<b>${cu.share}%</b>が上位5社（${cu.top5.map(c => esc(c.name)).join('、')}）です${shareBad ? `。${RULE.topShareWarn}%を超えていて、1社の注文が止まると影響が大きい状態です` : ''}。`
+    + `3回以上買ってくれたのに<b>${RULE.dormantDays}日以上注文がない</b>取引先が<b>${cu.dormant.length}件</b>、1回だけで<b>${RULE.onceDays}日以上</b>たっている取引先が<b>${cu.once.length}件</b>あります。</p>`
+    + acts([
+      ...(cu.dormant.length ? [`ご無沙汰の取引先（下の表）に、入荷した部位を添えて<b>声をかける</b>。止まった理由（価格・品質・量）を聞けると次に活きる`] : []),
+      ...(cu.once.length ? [`1回だけの取引先に<b>2回目のお声がけ</b>をする（食べた感想を聞く・おすすめ部位を案内）。2回目が続けば常連になりやすい`] : []),
+      ...(shareBad ? ['上位の取引先に頼りすぎないよう、<b>新しい飲食店</b>を月に数件増やす目標を置く'] : []),
+    ])
+    + `<details><summary>ご無沙汰の取引先（${cu.dormant.length}件）・1回だけの取引先（${cu.once.length}件）</summary><div class="tbl"><table><thead><tr><th>取引先</th><th>区分</th><th class="n">回数</th><th class="n">売上</th><th>最後の注文</th></tr></thead><tbody>${cu.dormant.map(c => `<tr><td>${esc(c.name)}</td><td>ご無沙汰</td><td class="n">${c.n}</td><td class="n">${yen(c.amt)}</td><td>${esc(c.last)}</td></tr>`).join('')}${cu.once.map(c => `<tr><td>${esc(c.name)}</td><td>1回だけ</td><td class="n">1</td><td class="n">${yen(c.amt)}</td><td>${esc(c.last)}</td></tr>`).join('')}</tbody></table></div></details>`));
+  // 4. 送料
+  out.push(card('🚚 送料', `<span class="badge ${fr.blank.length || fr.heavy.length ? 'warn' : 'ok'}">空欄 ${fr.blank.length}件</span>`,
+    `<p class="find">直近${RULE.window}日の出荷${fr.shipments}件で送料は計<b>${yen(fr.totalFreight)}</b>。送料が<b>空欄の出荷が${fr.blank.length}件</b>あります。送料が売上の<b>${RULE.freightRatioWarn}%を超える</b>取引先が<b>${fr.heavy.length}件</b>（2回以上出荷した先）。</p>`
+    + acts([
+      ...(fr.blank.length ? ['空欄の送料を埋める（送り状の控えか、運送会社の請求で）。請求書の送料欄と収支の計算に効く（現場ルール「送料は必ず記録する」）'] : []),
+      ...(fr.heavy.length ? ['送料の割合が高い取引先には、<b>まとめて送る</b>（注文をまとめる・最低注文量を決める）か、送料を別に頂く相談をする'] : []),
+    ])
+    + (fr.heavy.length ? `<details><summary>送料の割合が高い取引先（${fr.heavy.length}件）</summary><div class="tbl"><table><thead><tr><th>取引先</th><th class="n">出荷</th><th class="n">送料</th><th class="n">売上</th><th class="n">送料÷売上</th></tr></thead><tbody>${fr.heavy.map(c => `<tr><td>${esc(c.name)}</td><td class="n">${c.n}</td><td class="n">${yen(c.freight)}</td><td class="n">${yen(c.sales)}</td><td class="n">${c.ratio}%</td></tr>`).join('')}</tbody></table></div></details>` : '')));
+  // 5. データの異常
+  out.push(card('🔎 データの確認が要るもの', an.length ? `<span class="badge bad">${an.length}件</span>` : '<span class="badge ok">なし</span>',
+    `<p class="find">枝肉以外で<b>1袋${RULE.packMaxKg}kgを超える</b>在庫が<b>${an.length}件</b>あります${an.length ? `（${an.slice(0, 4).map(a => `${esc(a.part)} ${kg(a.kg)}`).join('、')}${an.length > 4 ? ' ほか' : ''}）` : ''}。重さの入力間違い（g と kg の取り違えなど）の可能性があり、在庫の量や上の計算を狂わせます。</p>`
+    + acts(an.length ? ['下の表の袋を実物で確認し、重さが違えば業務アプリで直す（沖さんへ写真でも可）'] : [])
+    + (an.length ? `<details><summary>確認が要る袋（${an.length}件）</summary><div class="tbl"><table><thead><tr><th>袋</th><th>部位</th><th class="n">重さ</th><th>登録日</th></tr></thead><tbody>${an.map(a => `<tr><td>${esc(a.ident)}</td><td>${esc(a.part)}</td><td class="n">${kg(a.kg)}</td><td>${esc(a.created)}</td></tr>`).join('')}</tbody></table></div></details>` : '')));
+  out.push(`<div class="card"><h2>📏 打ち手を出している目安</h2><p class="note">売れ行きは直近${RULE.window}日／売れ残り＝在庫が${RULE.slowDays}日分超（${RULE.slowMinKg}kg以上）／品切れ注意＝${RULE.shortDays}日分未満（期間中${RULE.shortMinSold}kg以上売れた部位）／ご無沙汰＝3回以上買って${RULE.dormantDays}日注文なし／2回目のお声がけ＝1回だけで${RULE.onceDays}日経過／上位5社の注意線＝${RULE.topShareWarn}%／送料の注意線＝売上の${RULE.freightRatioWarn}%／重さの確認＝枝肉以外で1袋${RULE.packMaxKg}kg超。<br>注文の記録は業務アプリに移った2026年8月以降が中心です。季節（秋冬に搬入が増える）による変動は、まだ1年分のデータがないため考えていません。</p></div>`);
+  document.getElementById('cards').innerHTML = out.join('');
+}
+
+async function loadAll(){
+  const st = document.getElementById('status');
+  try {
+    const today = ymd(new Date(Date.now() + 9 * 3600000));
+    const from = '2026-04-01';
+    const [orders, items, inv, ships] = await Promise.all([
+      sb('orders', `?select=id,order_date,customer_id,customer_name,total_amount,status&status=neq.キャンセル&order_date=gte.${from}&limit=20000`),
+      sb('order_items', `?select=order_id,part_name,species,weight,amount&limit=50000`),
+      sb('inventory', `?select=ident_code,part_name,species,weight,weight_kg,created_at&deleted_at=is.null&status=eq.在庫&limit=30000`),
+      sb('shipments', `?select=order_id,shipment_date,freight&shipment_date=gte.${from}&limit=20000`),
+    ]);
+    const od = new Map(orders.map(o => [o.id, o.order_date]));
+    const its = items.filter(i => od.has(i.order_id)).map(i => Object.assign({}, i, { order_date: od.get(i.order_id) }));
+    render({ today, orders, items: its, inv, ships });
+    st.textContent = `✅ ${today} 時点。注文 ${orders.length.toLocaleString()}件・在庫 ${inv.length.toLocaleString()}パック・出荷 ${ships.length.toLocaleString()}件から計算しました。`;
+  } catch (e) {
+    st.className = 'status error'; st.textContent = '読み込めませんでした: ' + (e.message || e) + '（スタッフキーのある端末で開いてください）';
+  }
+}
+adminGate(() => staffKeyEnsure().then(() => loadAll()));
+</script>
+</body>
+</html>

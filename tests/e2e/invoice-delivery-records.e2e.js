@@ -73,7 +73,7 @@ async function openPage(browser, vw, vh) {
   return { ctx, page, errors, st };
 }
 async function typeIn(page, v) { await page.fill('#invCustomerInput', v); await page.dispatchEvent('#invCustomerInput', 'input'); }
-const rows = page => page.$$eval('#invPullList label', ls => ls.map(l => ({ text: l.innerText.replace(/\s+/g, ' '), checked: l.querySelector('input').checked, dim: l.style.opacity !== '' })));
+const rows = page => page.$$eval('#invPullList .inv-pull-row', ls => ls.map(l => ({ text: l.innerText.replace(/\s+/g, ' '), checked: l.querySelector('input.inv-pull-cb').checked, dim: l.style.opacity !== '' })));
 
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROME || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome' });
@@ -156,7 +156,7 @@ const rows = page => page.$$eval('#invPullList label', ls => ls.map(l => ({ text
   const ph = await openPage(browser, 390, 844);
   await typeIn(ph.page, 'C9001 テスト食堂'); await ph.page.waitForTimeout(800);
   const sp = await ph.page.evaluate(() => { const b = document.getElementById('invPullBox').getBoundingClientRect();
-    return { docW: document.documentElement.scrollWidth, vw: innerWidth, boxRight: Math.round(b.right), rows: document.querySelectorAll('#invPullList label').length,
+    return { docW: document.documentElement.scrollWidth, vw: innerWidth, boxRight: Math.round(b.right), rows: document.querySelectorAll('#invPullList .inv-pull-row').length,
       ctlRight: Math.round(Math.max(...[...document.querySelectorAll('#invPullBox .inv-pull-ctl *, #invPullActions button')].map(e => e.getBoundingClientRect().right))) }; });
   ck('スマホ: 横はみ出しなし・納品記録の欄と操作も画面の中・4件出る', sp.docW <= sp.vw && sp.boxRight <= sp.vw && sp.ctlRight <= sp.vw && sp.rows === 4, JSON.stringify(sp));
   ck('スマホ: JSエラーなし', ph.errors.length === 0, ph.errors.join(' / '));

@@ -71,6 +71,8 @@ print(json.dumps(out))
   await page.goto('file://' + path.resolve(__dirname, '../../buyback.html'));
   await page.waitForTimeout(700);
   await page.selectOption('#fYear', '8'); await page.selectOption('#fHalf', 'H1');
+  // 「毎回入れるお知らせ」（buyback-notice-topics で測る）は外し、従来の組み方を測る
+  await page.evaluate(() => { if (typeof TOPICS !== 'undefined') TOPICS.blocks = []; });
   await page.evaluate(() => { fillPeriod(); return runCalc(); });
   await page.waitForTimeout(800);
 
@@ -79,7 +81,7 @@ print(json.dumps(out))
   const measure = f => JSON.parse(execFileSync('python3', ['-c', MEASURE, f], { encoding: 'utf8' }));
   const render = async (name, html) => {
     const hp = path.join(outDir, name + '.html'); fs.writeFileSync(hp, html);
-    const p2 = await ctx.newPage(); await p2.route('**/fonts.*', r => r.fulfill({ status: 200, body: '' }));
+    const p2 = await ctx.newPage(); await p2.addInitScript(() => { window.print = () => {}; }); await p2.route('**/fonts.*', r => r.fulfill({ status: 200, body: '' }));
     await p2.goto('file://' + hp); await p2.waitForTimeout(300);
     const a = path.join(outDir, name + '-css.pdf'), b = path.join(outDir, name + '-none.pdf');
     await p2.pdf({ path: a, format: 'A4', preferCSSPageSize: true, printBackground: true });

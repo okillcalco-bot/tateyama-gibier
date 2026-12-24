@@ -82,6 +82,8 @@ const invOthers = (h, me) => !['A食堂', 'B商店', 'トレタテ', 'ノブレ�
     }
     if (/\/document_items\b/.test(url)) { if (m === 'POST') docItems.push(...body()); return J([], 201); }
     if (/\/documents\b/.test(url)) {
+      // 本番と同じく「発行済」への更新（PATCH id=eq.）を保存済みの行に反映する（2026-11-03 見出しは下書き→明細・紐付け→発行済の順になった）
+      if (m === 'PATCH') { const id = (url.match(/id=eq\.([^&]+)/) || [])[1]; const row = docs.find(d => d.id === id); if (row) Object.assign(row, JSON.parse(req.postData() || '{}')); return J(row ? [row] : []); }
       if (m === 'POST') { const h = body()[0]; const row = { id: 'd' + (docs.length + 1), ...h }; docs.push(row); return J([row], 201); }
       if (/doc_number=like/.test(url)) return J(docs.map(d => ({ doc_number: d.doc_number })));
       const ids = (url.match(/id=in\.\(([^)]*)\)/) || [])[1];
@@ -257,11 +259,12 @@ const invOthers = (h, me) => !['A食堂', 'B商店', 'トレタテ', 'ノブレ�
   ck('発行後に「発行した請求書」の一覧が出て、1社ずつ「📄 PDF」ボタンがある', /2026年9月分の発行済み請求書 4件/.test(issued) && nBtn === 4 && /INV-202610-001/.test(issued), issued.slice(0, 160));
   await page.evaluate(() => { window.__one = []; window.open = () => { const w = { document: { _h: '', open() {}, write(h) { this._h += h; }, close() {} }, close() {} }; window.__one.push(w); return w; }; });
   const firstName = await page.evaluate(() => invBatchIssued[0].p.name);
-  await page.evaluate(() => document.querySelector('#invBatchIssued .inv-issued-pdf').click());
+  // 2026-12-04: 「📄 PDF保存」はファイルを直接保存する（invoice-pdf-single-save で測る）。印刷画面は「🖨」で開く
+  await page.evaluate(() => document.querySelector('#invBatchIssued .inv-issued-print').click());
   const one = await page.evaluate(() => window.__one[0] ? window.__one[0].document._h : '');
   const sheetsInOne = (one.match(/<div class="sheet">/g) || []).length;
   const title = (one.match(/<title>([^<]*)<\/title>/) || [])[1] || '';
-  ck('「📄 PDF」で、その請求先1社だけの請求書が開く', sheetsInOne === 1 && one.includes(firstName) && invOthers(one, firstName), title);
+  ck('「🖨」で、その請求先1社だけの請求書が開く', sheetsInOne === 1 && one.includes(firstName) && invOthers(one, firstName), title);
   ck('PDFのファイル名は「請求書_発行日_宛名_番号」', new RegExp('^請求書_20261006_' + firstName + '_INV-202610-00[1-4]$').test(title), title);
   const op = await ctx.newPage(); await op.setContent(one, { waitUntil: 'load' });
   const onePdf = (await op.pdf({ format: 'A4', preferCSSPageSize: true })).toString('latin1');
