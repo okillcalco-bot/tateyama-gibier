@@ -7,6 +7,7 @@
 <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
 <script src="product-label.js?v=20261225"></script>
 <script src="product-line.js?v=20261225"></script>
+<script src="alco-sale.js?v=20261225"></script>
 <style>
 :root {
   --bg: #f5f6f2; --surface: #ffffff; --surface2: #eff1ea; --border: #dfe3d6; --gold: #8d6a1d; --gold2: #97772a;
@@ -43,6 +44,7 @@ select, input[type=number], input[type=text] { min-height: 48px; padding: 6px 10
 .mat { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 6px; }
 .mat .m { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .mat .s { font-size: 13.5px; color: var(--text2); }
+.mat .y { color: #8a4b00; font-size: 14px; font-weight: 700; }
 .mat .w { color: var(--red); font-size: 14px; font-weight: 700; }
 .hint { color: var(--text2); font-size: 14.5px; }
 .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
@@ -100,7 +102,7 @@ dialog .btn { display: block; width: 100%; margin-top: 8px; min-height: 58px; }
   </div>
   <details class="card"><summary>使い方と、機材のつなぎ方</summary><ul>
     <li>商品は、画面で選ぶか、商品のバーコード（JAN）を読みます。原料は、袋のQRか8桁を読みます。どの画面の状態でも、読むだけで入ります。</li>
-    <li>商品は、TGC（味付け肉）・アルコ（惣菜）・アルコ（食肉製品）に分かれています。1つの原料の袋を、違う区分の商品には使えません（どちらが何kg使ったか分からなくなるため）。</li>
+    <li>商品は、TGC（味付け肉）・アルコ（惣菜）・アルコ（食肉製品）に分かれています。アルコの商品に原料の袋をあけると、その肉をTGCからアルコへ売った記録（スタートメンバー価格）が自動でつきます。TGCの商品にあけた袋を、アルコの商品には使えません（逆も同じ）。</li>
     <li>袋をはかりに載せて「登録してラベルを出す」を押すと、在庫と店頭在庫が1つ増え、ラベルが1枚出ます。</li>
     <li>内容量より軽い袋（計量法で認められた差を超えるもの）は登録できません。</li>
     <li>はかり: A&amp;D の Bluetooth はかり＋受信機 AD-8541-PC をUSBに挿し、「はかりをつなぐ」を押します。次からは自動でつながります（Windows の Chrome か Edge）。</li>
@@ -133,7 +135,7 @@ const short = l => String(l).replace(/^TGC-\d+-/, '');
 const kgOf = r => parseFloat(r.weight_kg != null ? r.weight_kg : r.weight) || 0;
 const why = e => e && e.http ? `（${String(e.message || '').replace(/[{}"]/g, '').slice(0, 90)}）` : '（通信が切れました）';
 
-let products = [], productCodes = {}, labels = {};
+let products = [], productCodes = {}, labels = {}, pmList = [];
 const st = { product: null, mats: [], batch: null, packs: [], saving: false, needClear: false, manual: false };
 
 /* ── 知らせ ── */
@@ -158,6 +160,9 @@ function ask(text, buttons) {   // 大きいボタンの確認。返り値は押
 /* ── 商品 ── */
 const labelOf = p => p && (labels.items || {})[p.id];
 const lineOf = p => p ? productLineOf(p.name, labelOf(p)) : null;
+const deptOf = k => (PRODUCT_LINES[k] || {}).dept || null;   // gibier（TGC）か alco（アルコ）。売上の行き先
+const isAlco = p => deptOf(lineOf(p)) === 'alco';
+const yen = n => Number(n).toLocaleString() + '円';
 const lineTag = k => `<span class="ln ${k}">${esc(productLineLabel(k))}</span>`;
 function nominalG(p) {
   const it = labelOf(p);
@@ -183,11 +188,11 @@ async function pickProduct(p) {
   if (st.product && String(st.product.id) === String(p.id)) { say('ok', `商品はもう「${p.name}」になっています`); return; }
   // 商品を変えたら、まとまりを分ける（原料の残りはそのまま使える）
   st.product = p; st.batch = null; $('tare').value = lsGet('deli_tare_' + p.id) || '';
-  // 区分（TGC・アルコ惣菜・アルコ食肉製品）をまたいで同じ袋を使うと、どちらが何kg使ったか分からなくなる
-  const off = st.mats.filter(m => m.opened && m.line !== lineOf(p));
+  // TGCの商品にあけた袋はTGCの肉、アルコの商品にあけた袋はアルコが買った肉。またいで使うと売上が合わなくなる
+  const off = st.mats.filter(m => (m.sold && !isAlco(p)) || (m.opened && deptOf(m.line) !== deptOf(lineOf(p))));
   if (off.length) {
     st.mats = st.mats.filter(m => !off.includes(m));
-    say('ng', `商品: ${p.name}。${off.map(m => m.scan_code).join('・')} は${productLineLabel(off[0].line)}の商品にあけた袋なので外しました。${productLineLabel(lineOf(p))}用の袋を読んでください`); render(); return;
+    say('ng', `商品: ${p.name}。${off.map(m => m.scan_code).join('・')} は${off[0].sold ? 'アルコに売った' : 'TGCの商品にあけた'}袋なので外しました。${isAlco(p) ? 'アルコ' : 'TGC'}用の袋を読んでください`); render(); return;
   }
   say('ok', st.mats.length ? `商品: ${p.name}（原料はそのまま使います）` : `商品: ${p.name}。次に、原料の袋のQRを読んでください`);
   render();
@@ -209,6 +214,7 @@ function matProblems(m) {   // この商品のラベルと、原料の個体が�
   if (hit.length) out.push({ stop: true, t: `放射能検査で検出されています（${hit.map(i => short(i.label_id)).join('・')}）。使わずに分けて置き、責任者に電話してください` });
   const wait = m.inds.filter(i => spKey(i.species) === '猪' && !i.radiation_result);
   if (wait.length) out.push({ stop: true, t: `放射能検査の結果がまだです（${wait.map(i => short(i.label_id)).join('・')}）` });
+  if (isAlco(st.product) && !m.sold && alcoUnitPrice(pmList, m) == null) out.push({ ask: true, t: `「${m.part_name}」はスタートメンバーの単価が決まっていません。0円のまま、アルコへ売った記録がつきます（あとで事務所で単価を入れます）` });
   if (!m.labels.length) out.push({ ask: true, t: 'どの個体の肉か、記録がつながっていない袋です（QRを読んでも物語が出ません）' });
   return out;
 }
@@ -231,13 +237,18 @@ async function matAdd(q, shown) {
   const name = `${m.part_name || ''} ${kgOf(m).toFixed(2)}kg`;
   if (st.mats.some(x => x.id === m.id)) { say('ng', `${shown}（${name}）はもう原料に入っています`); return; }
   if (/^TGC-DLB-/.test(m.individual_code || '')) { say('ng', `${shown} はできあがった商品の袋です。原料の袋を読んでください`); return; }
-  if (m.status === '加工済') {
+  if (m.status === '出荷済') {   // 出荷登録で先にアルコへ売ってある袋は、アルコの商品に使える
+    try { m.sold = await alcoSoldFind(sb, m); } catch (e) { say('ng', `${shown}: 読み込めませんでした${why(e)}。もう一度読んでください`); return; }
+    if (m.sold && st.product && !isAlco(st.product)) { say('ng', `${shown}（${name}）はアルコに売った肉です。TGCの商品には、別の袋を使ってください`); return; }
+  }
+  if (m.status === '加工済' || m.sold) {
     // この画面で今日あけた袋の続き（画面を開き直したときなど）なら使える
     let l = [];
     try { l = await sb('GET', 'processing_log', null, `?parent_ident_code=eq.${enc(m.ident_code)}&child_ident_code=like.TGC-DLB-*&select=child_ident_code,process_type,created_at&order=created_at.desc&limit=1`); } catch (e) { say('ng', `${shown}: 読み込めませんでした${why(e)}`); return; }
-    if (!l.length || Date.now() - new Date(l[0].created_at) > 3 * 864e5) { say('ng', `${shown}（${name}）は、もう加工に使った袋です`); return; }
-    m.opened = true; m.line = lineOf(products.find(p => p.name === l[0].process_type) || { name: l[0].process_type });
-    if (st.product && m.line !== lineOf(st.product)) { say('ng', `${shown}（${name}）は${productLineLabel(m.line)}の商品にあけた袋です。${productLineLabel(lineOf(st.product))}の商品には、別の袋を使ってください`); return; }
+    if (m.sold && !l.length) l = null;   // 売ってあるが、まだあけていない袋
+    if (l && (!l.length || Date.now() - new Date(l[0].created_at) > 3 * 864e5)) { say('ng', `${shown}（${name}）は、もう加工に使った袋です`); return; }
+    if (l) { m.opened = true; m.line = lineOf(products.find(p => p.name === l[0].process_type) || { name: l[0].process_type }); }
+    if (l && st.product && deptOf(m.line) !== deptOf(lineOf(st.product))) { say('ng', `${shown}（${name}）は${isAlco(st.product) ? 'TGC' : 'アルコ'}の商品にあけた袋です。${isAlco(st.product) ? 'アルコ' : 'TGC'}の商品には、別の袋を使ってください`); return; }
   } else if (m.status !== '在庫') { say('ng', `${shown}（${name}）は在庫表で「${m.status}」です。この袋が手元にあるなら、使う前に事務所へ知らせてください`); return; }
   const same = st.mats.find(x => spKey(x.species) !== spKey(m.species));
   let mode = 'add';
@@ -431,23 +442,30 @@ async function batchOpen(op) {
     sb('GET', 'inventory', null, `?individual_code=like.${pre}*&select=individual_code&order=individual_code.desc&limit=200`),
     sb('GET', 'processing_log', null, `?child_ident_code=like.${pre}*&select=child_ident_code&order=child_ident_code.desc&limit=200`)]);
   const code = pre + String(await nextNo(pre, [...a.map(x => x.individual_code), ...b.map(x => x.child_ident_code)])).padStart(3, '0');
-  // 原料の袋を「加工済」にする。ほかの画面が先に使っていたら、ここで分かる（在庫の行だけを書き換える）
-  const taken = [], now = new Date().toISOString();
-  const back = async () => { for (const m of taken) { try { await sb('PATCH', 'inventory', { status: '在庫', updated_at: now }, `?id=eq.${m.id}&status=eq.${enc('加工済')}`); } catch (e) { throw new Error(`原料 ${m.scan_code} が「加工済」のまま戻せませんでした。事務所へ知らせてください`); } } };
+  // 原料の袋を「加工済」にする（アルコの商品なら、アルコへ売って「出荷済」）。ほかの画面が先に使っていたら、ここで分かる（在庫の行だけを書き換える）
+  const taken = [], now = new Date().toISOString(), to = isAlco(st.product) ? '出荷済' : '加工済';
+  let sale = null;
+  const back = async () => { for (const m of taken) { try { await sb('PATCH', 'inventory', { status: '在庫', updated_at: now }, `?id=eq.${m.id}&status=eq.${enc(to)}`); } catch (e) { throw alcoErr(`原料 ${m.scan_code} が「${to}」のまま戻せませんでした。事務所へ知らせてください`); } } };
   try {
-    for (const m of st.mats.filter(x => !x.opened)) {
-      const r = await sb('PATCH', 'inventory', { status: '加工済', updated_at: now }, `?id=eq.${m.id}&status=eq.${enc('在庫')}&deleted_at=is.null`);
+    for (const m of st.mats.filter(x => !x.opened && !x.sold)) {
+      const r = await sb('PATCH', 'inventory', { status: to, updated_at: now }, `?id=eq.${m.id}&status=eq.${enc('在庫')}&deleted_at=is.null`);
       if (!r.length) { const e = new Error(`原料 ${m.scan_code || m.ident_code} は、ほかの画面で使われたか出荷されています。✕で外してください`); e.plain = true; throw e; }
       taken.push(m);
     }
+    if (to === '出荷済' && taken.length) sale = await alcoSaleAdd(sb, taken, pmList, op);
     // 個体 → 原料の袋 → まとまり。重さは袋につき1回だけ書く（複数の個体が混ざった袋は、個体の行には重さを書かない）
     const row = (m, id, w) => ({ parent_ident_code: m.ident_code, child_ident_code: code, weight: w, result_weight_kg: null, process_type: st.product.name, operator: op, individual_id: id });
     await sb('POST', 'processing_log', st.mats.flatMap(m => { const w = m.opened ? null : kgOf(m);
       return m.labels.length === 1 ? [row(m, m.labels[0], w)] : [row(m, null, w), ...m.labels.map(l => row(m, l, null))]; }));
-  } catch (e) { await back(); throw e; }
-  const kg = taken.reduce((s, m) => s + kgOf(m), 0);
-  taken.forEach(m => { m.opened = true; m.mine = code; m.line = lineOf(st.product); });
+  } catch (e) {
+    if (sale) await alcoSaleVoid(sb, sale.orderId, taken.map(m => m.id), sale.code);
+    await back(); throw e;
+  }
+  const kg = st.mats.filter(m => !m.opened).reduce((s, m) => s + kgOf(m), 0);
+  if (sale) sale.rows.forEach(r => { r.m.sold = { orderId: sale.orderId, code: sale.code, yen: r.yen, here: true }; });
+  st.mats.forEach(m => { if (!m.opened) { m.opened = true; m.line = lineOf(st.product); if (taken.includes(m)) m.mine = code; } });
   const species = st.mats[0].species;
+  if (sale) st.saleSay = `原料 ${kg.toFixed(2)}kg をアルコへ売った記録もつけました（${sale.rows.some(r => r.yen == null) ? '単価の無いものあり・' : ''}${yen(sale.rows.reduce((s, r) => s + (r.yen || 0), 0))}）`;
   return { code, n: 0, product: st.product, species, note: `惣菜・小売ラインから自動（${code}）${productLineLabel(lineOf(st.product))} 原料 ${species}肉 ${kg > 0 ? kg.toFixed(2) + 'kg' : '前のまとまりの残り'}` };
 }
 async function packPost(batch, net, op) {
@@ -473,10 +491,10 @@ async function packPost(batch, net, op) {
 async function register() {
   const b = blocked(); if (b) { say('ng', b); return; }
   // 産地の食い違いなどは、同じ原料につき1回だけ確かめる
-  const q = st.mats.flatMap(m => m.asked ? [] : matProblems(m).filter(x => x.ask).map(x => x.t));
+  const q = st.mats.flatMap(m => m.asked === st.product.id ? [] : matProblems(m).filter(x => x.ask).map(x => x.t));
   if (q.length) {
     if (await ask(q.join('\n') + '\n\nこのまま登録しますか？', [['no', 'やめて原料を確かめる'], ['yes', 'このまま登録する']]) !== 'yes') { say('', '登録していません'); return; }
-    st.mats.forEach(m => { m.asked = true; });
+    st.mats.forEach(m => { m.asked = st.product.id; });
     if (blocked()) { say('ng', blocked()); return; }
   }
   const c = current(), op = $('op').value;
@@ -491,7 +509,7 @@ async function register() {
     debt.push({ k: 'log', row: { parent_ident_code: batch.code, child_ident_code: inv.ident_code, weight: null, result_weight_kg: pk.kg, process_type: batch.product.name, operator: op, individual_id: null } });
     debt.push({ k: 'stock', product: batch.product, batch: batch.code, note: batch.note, op, delta: 1, n: batchCount(batch.code) });
     const sent = debtSend();
-    say('ok', `${batch.product.name} ${Math.round(c.net)}g を登録しました（このまとまりで ${batch.n}袋目）`);
+    say('ok', `${batch.product.name} ${Math.round(c.net)}g を登録しました（このまとまりで ${batch.n}袋目）${st.saleSay ? '。' + st.saleSay : ''}`); st.saleSay = '';
     try { labelPrint([pk]); } catch (e) { say('ng', `登録はできましたが、ラベルを刷れませんでした: ${e.message}`); }
     await sent;
   } catch (e) { say('ng', (e.plain ? e.message : `登録できませんでした${why(e)}${e.http ? '' : '。通信を確かめて、もう一度押してください'}`)); }
@@ -581,10 +599,14 @@ async function cancelPack(i) {
     // このまとまりの袋が全部なくなったら、原料も在庫に戻せる
     const mine = st.mats.filter(m => m.mine === p.batch);
     if (!batchCount(p.batch) && mine.length && await ask(`このまとまりの袋は全部取り消しました。\n原料（${mine.map(m => m.scan_code).join('・')}）を在庫に戻しますか？`, [['yes', '在庫に戻す'], ['no', 'そのまま続けて使う']]) === 'yes') {
-      for (const m of mine) { await sb('PATCH', 'inventory', { status: '在庫', updated_at: new Date().toISOString() }, `?id=eq.${m.id}&status=eq.${enc('加工済')}`); m.opened = false; m.line = null; delete m.mine; }
+      for (const m of mine) {
+        if (m.sold) await alcoSaleVoid(sb, m.sold.orderId, [m.id], m.sold.code);
+        await sb('PATCH', 'inventory', { status: '在庫', updated_at: new Date().toISOString() }, `?id=eq.${m.id}&status=eq.${enc(m.sold ? '出荷済' : '加工済')}`);
+        m.opened = false; m.line = null; m.sold = null; delete m.mine;
+      }
       st.mats = st.mats.filter(m => !mine.includes(m)); st.batch = null; say('ok', '原料を在庫に戻しました');
     }
-  } catch (e) { say('ng', `取り消しの途中で失敗しました${why(e)}。一覧を確かめてください`); }
+  } catch (e) { say('ng', e.plain ? e.message : `取り消しの途中で失敗しました${why(e)}。一覧を確かめてください`); }
   finally { st.saving = false; render(); }
 }
 
@@ -600,11 +622,13 @@ function render() {
       : Object.keys(PRODUCT_LINES).map(k => [k, products.filter(p => labelOf(p) && lineOf(p) === k)]).filter(x => x[1].length)
         .map(([k, ps]) => `<div class="gl">${lineTag(k)}</div><div class="pgrid">${ps.map(p => `<button type="button" class="pbtn" data-pid="${esc(p.id)}">${esc(p.name)}</button>`).join('')}</div>`).join('') || '<span class="hint">作れる商品がありません</span>';
   }
-  const mk = JSON.stringify([st.mats.map(m => [m.id, m.opened]), st.product && st.product.id, busy]);
+  const alco = isAlco(st.product);
+  const mk = JSON.stringify([st.mats.map(m => [m.id, m.opened, !!m.sold]), st.product && st.product.id, busy]);
   if (mk !== render.mk) {
     render.mk = mk;
     $('mats').innerHTML = st.mats.map((m, i) => `<div class="mat"><div class="m"><b>${esc(m.part_name || '')} ${kgOf(m).toFixed(2)}kg</b>
       <div class="s">${esc(m.scan_code || m.ident_code)}・${esc(m.species || '')}・${esc(m.labels.map(short).slice(0, 8).join('・') || '個体不明')}${m.labels.length > 8 ? ` ほか${m.labels.length - 8}頭` : ''}${m.opened ? '・使用中' : ''}</div>
+      ${m.sold ? `<div class="y">アルコが買った肉${m.sold.yen == null ? '' : '（' + yen(m.sold.yen) + '）'}</div>` : alco && alcoUnitPrice(pmList, m) != null ? `<div class="y">アルコへ売る ${yen(alcoUnitPrice(pmList, m))}/kg × ${kgOf(m).toFixed(2)}kg = ${yen(Math.round(kgOf(m) * alcoUnitPrice(pmList, m)))}</div>` : ''}
       ${matProblems(m).map(x => `<div class="w">⚠ ${esc(x.t)}</div>`).join('')}</div>
       <button class="btn" type="button" data-mat="${i}" aria-label="${esc(m.scan_code || m.ident_code)} を外す" ${busy ? 'disabled' : ''}>✕</button></div>`).join('')
       || '<div class="hint">原料の袋のQRか8桁を読んでください。何袋でも足せます。</div>';
@@ -653,12 +677,13 @@ $('op').addEventListener('change', () => { lsSet('deli_operator', $('op').value)
 
 async function init() {
   try {
-    const [p, codes, lb, staff, today] = await Promise.all([
+    const [p, codes, lb, staff, today, pm] = await Promise.all([
       sb('GET', 'products', null, `?deleted_at=is.null&category=eq.${enc('小売')}&select=id,name,stock_qty&order=name.asc`),
       sb('GET', 'app_settings', null, '?key=eq.product_barcodes&select=value'), sb('GET', 'app_settings', null, '?key=eq.product_labels&select=value'),
       sb('GET', 'staff', null, '?is_active=eq.true&deleted_at=is.null&select=name&order=name.asc'),
-      sb('GET', 'inventory', null, `?individual_code=like.TGC-DLB-${ymd()}-*&deleted_at=is.null&select=id,ident_code,scan_code,individual_code,part_name,weight,weight_kg,status,processed_at&order=ident_code.desc&limit=1000`)]);
-    products = p; productCodes = (codes[0] && codes[0].value && codes[0].value.map) || {}; labels = (lb[0] && lb[0].value) || {};
+      sb('GET', 'inventory', null, `?individual_code=like.TGC-DLB-${ymd()}-*&deleted_at=is.null&select=id,ident_code,scan_code,individual_code,part_name,weight,weight_kg,status,processed_at&order=ident_code.desc&limit=1000`),
+      sb('GET', 'price_master', null, '?select=species,part_name,grade,price_standard,price_startmember')]);
+    pmList = pm; products = p; productCodes = (codes[0] && codes[0].value && codes[0].value.map) || {}; labels = (lb[0] && lb[0].value) || {};
     const keep = lsGet('deli_operator');
     $('op').innerHTML = '<option value="">選ぶ</option>' + staff.map(s => `<option${s.name === keep ? ' selected' : ''}>${esc(s.name)}</option>`).join('');
     st.packs = today.map(r => ({ id: r.id, ident: r.ident_code, scan: r.scan_code, kg: kgOf(r), batch: r.individual_code, at: r.processed_at, product: p.find(x => x.name === r.part_name) || { id: null, name: r.part_name } })).filter(x => x.product.id);

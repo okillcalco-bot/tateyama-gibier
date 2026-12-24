@@ -16025,6 +16025,59 @@ const DOC_DEFS = [
         rows: orders.map(o => [o.order_date, o.order_code, o.customer_name || '', o.channel || '', '¥' + Number(o.total_amount || 0).toLocaleString(), o.status]),
         note: '注文データから自動転記。店頭・イベント販売は加工処理の持ち出し/店頭販売記録を参照。' };
     } },
+  // 2026-12-24 沖「アルコ商品は肉もアルコに売ってから、その売り上げがアルコに入る形にして」。区分は product-line.js の1か所で決める
+  { key: 'tgc_alco_sales', cat: '経理・税理士', title: 'TGCとアルコの売上の内訳（小売の商品・ロカの原料）', gen: async (m) => {
+      const [d1, d2] = docMonthRange(m);
+      const t1 = encodeURIComponent(d1 + 'T00:00:00+09:00'), t2 = encodeURIComponent(d2 + 'T23:59:59+09:00');
+      const [mv, prods, lb, ords] = await Promise.all([
+        sb('GET', 'product_movements', null, `?movement_type=in.(${['店頭販売', '出店販売', '出店取消', '出荷'].map(encodeURIComponent).join(',')})&created_at=gte.${t1}&created_at=lte.${t2}&select=product_id,product_name,movement_type,qty,destination&order=id.asc&limit=100000`),
+        sb('GET', 'products', null, '?select=id,name,price&limit=5000'),
+        sb('GET', 'app_settings', null, '?key=eq.product_labels&select=value'),
+        sb('GET', 'orders', null, `?customer_name=eq.${encodeURIComponent('アルコ')}&delivery_date=gte.${d1}&delivery_date=lte.${d2}&status=neq.${encodeURIComponent('キャンセル')}&select=id,order_code&limit=1000`),
+      ]);
+      const its = ords.length ? await sb('GET', 'order_items', null, `?order_id=in.(${ords.map(o => o.id).join(',')})&select=order_id,part_name,weight_kg,unit_price,subtotal&limit=20000`) : [];
+      const items = (lb[0] && lb[0].value && lb[0].value.items) || {};
+      const byId = {}; prods.forEach(p => { byId[p.id] = p; });
+      const y = n => '¥' + Math.round(n).toLocaleString(), warn = [];
+      // ① 原料の肉（TGC → アルコ）
+      const raw = {}; let rawKg = 0, rawYen = 0;
+      its.filter(i => Number(i.weight_kg) > 0).forEach(i => {
+        const k = `${i.part_name}|${i.unit_price == null ? '' : i.unit_price}`, g = raw[k] || (raw[k] = { part: i.part_name, unit: i.unit_price, kg: 0, yen: 0 });
+        g.kg += Number(i.weight_kg); g.yen += Number(i.subtotal) || 0; rawKg += Number(i.weight_kg); rawYen += Number(i.subtotal) || 0;
+        if (i.unit_price == null) g.none = true;
+      });
+      const rawRows = Object.values(raw).sort((a, b) => b.yen - a.yen).map(g => ['TGC', '原料の肉', `${g.part}${g.none ? '（単価なし・要確認）' : ` @${Number(g.unit).toLocaleString()}円/kg`}`, g.kg.toFixed(2) + 'kg', y(g.yen), 'アルコ']);
+      if (Object.values(raw).some(g => g.none)) warn.push('単価の無い原料が0円で入っています。受発注管理でその注文の単価を入れてください。');
+      // ② 小売の商品
+      const pr = {};
+      mv.forEach(x => {
+        const p = byId[x.product_id]; if (!p) return;   // 「出店売上」のような商品ではない行
+        const n = (x.movement_type === '出店取消' ? -1 : 1) * (Number(x.qty) || 0);
+        const g = pr[p.id] || (pr[p.id] = { p, n: 0, at: {} });
+        g.n += n; const d = x.destination || '（店の記録なし）'; g.at[d] = (g.at[d] || 0) + n;
+      });
+      const side = { gibier: [], alco: [], '': [] }, sum = { gibier: 0, alco: 0, '': 0 };
+      Object.values(pr).filter(g => g.n !== 0).forEach(g => {
+        const k = productLineOf(g.p.name, items[g.p.id]);
+        const meat = !k && /^(イノシシ|猪|シカ|鹿|キョン)\s*(スライス|小間切れ|ミンチ|.*ブロック)/.test(g.p.name);   // 生の肉の小売パックはTGC
+        const dep = k ? PRODUCT_LINES[k].dept : meat ? 'gibier' : '', yen = g.n * (Number(g.p.price) || 0);
+        sum[dep] += yen;
+        if (!g.p.price) warn.push(`「${g.p.name}」は値段が登録されていないので0円です。`);
+        side[dep].push([dep === 'alco' ? 'アルコ' : dep ? 'TGC' : '（未定）', k ? PRODUCT_LINES[k].kind : meat ? '肉（小売）' : '区分なし・要確認', g.p.name, g.n + '袋', y(yen),
+          Object.entries(g.at).filter(e => e[1]).sort((a, b) => b[1] - a[1]).map(([d, n]) => `${d} ${n}`).join('・')]);
+      });
+      Object.values(side).forEach(a => a.sort((p, q) => p[1].localeCompare(q[1]) || p[2].localeCompare(q[2])));
+      if (side[''].length) warn.push('区分の決まっていない商品があります。どちらの売上か決めてください。');
+      const rows = [
+        ...rawRows, ...side.gibier, ['TGC 計', '', '原料の肉＋小売の商品', '', y(rawYen + sum.gibier), ''],
+        ...side.alco, ['アルコ 計', '', '小売の商品', '', y(sum.alco), ''],
+        ['アルコ 差引', '', '商品の売上 − 原料の肉（材料・人件費・店の手数料は引いていない）', '', y(sum.alco - rawYen), ''],
+        ...side[''],
+      ];
+      return { columns: ['売上の行き先', '区分', '商品・部位', '数量', '金額（税込）', '売り先'], rows,
+        note: ['小売の商品は、店の売上記録の袋数 × 今の定価。店の手数料は引いていない。飲食店などへの肉の注文は「売上一覧」にある。',
+          '原料の肉は、惣菜・小売ラインでアルコの商品に袋をあけたとき（または出荷登録でアルコに出したとき）の注文から。2026-12-25 より前にロカで使った肉は、記録していない分がある。', ...warn].join(' ') };
+    } },
   { key: 'shipping_list', cat: '経理・税理士', title: '出荷一覧', gen: async (m) => {
       const [d1, d2] = docMonthRange(m);
       const ships = await sb('GET', 'shipments', null, `?shipment_date=gte.${d1}&shipment_date=lte.${d2}&select=*&order=shipment_date.asc&limit=500`);
@@ -19078,7 +19131,7 @@ loadOrgInfo();
   }
   inputs[0].focus();
 })();
-</script><script src="recipes.js"></script>
+</script><script src="recipes.js"></script><script src="product-line.js?v=20261225"></script>
 <script src="field-voice.js?v=1"></script>
 </body>
 </html>
