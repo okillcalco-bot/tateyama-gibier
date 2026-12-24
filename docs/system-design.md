@@ -221,7 +221,7 @@
 | 領域 | 画面・表 |
 |---|---|
 | 衛生（HACCP） | 清掃記録 `cleaning_logs`（3,009）・施設点検 `facility_check_logs`（4,581）・防虫 `pest_control_logs` |
-| 衛生（提出書類） | `haccp.html`。様式7 の文章は `app_settings.haccp_ccp_plan`（無ければ画面の初期値。実際のやり方が分からない所は［要確認］と出る）、様式8 は `haccp_corrective_actions`（下書き→確定）、月ごとの温度・金属探知は `facility_check_logs`（区分「日」）と `cleaning_logs`（冷蔵・冷凍庫）から作る。`cleaning_logs.note` に「追記」とある温度は後から補った値で、測定値として扱わない（「転記」は月次業務報告書の写し） |
+| 衛生（提出書類） | `haccp.html`。様式7 の文章は `app_settings.haccp_ccp_plan`（無ければ画面の初期値。実際のやり方が分からない所の［要確認］は画面にだけ出し、紙では空欄）。**紙には内部向けの文（転記・追記・記録のしかたの説明）を載せない。記録の無い欄は「—」か空欄で、値では埋めない。あとから記入した日は、時刻か記録者の欄に記入日が出る**（2026-12-24）、様式8 は `haccp_corrective_actions`（下書き→確定）、月ごとの温度・金属探知は `facility_check_logs`（区分「日」）と `cleaning_logs`（冷蔵・冷凍庫）から作る。`cleaning_logs.note` に「追記」とある温度は後から補った値で、測定値として扱わない（「転記」は月次業務報告書の写し） |
 | 衛生（出店） | `haccp.html#stand`・`event_hygiene_logs`（出店の日ごとの点検 ○×・温度・記録者。`sale_event_id` で `sale_events` とつながる）。委託販売は入れない。出店の日より後に入れた点検は、紙に記入日が出る |
 | 産廃 | `sanpai.html`・`waste_weighings`・`waste_checklists` |
 | 勤怠・給与 | `punch.html`・`attendance`（956）・`shifts`・`payroll.html`・`payroll_lines` |

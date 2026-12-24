@@ -17,15 +17,15 @@ const METAL = '金属検出機';
 const LIMIT = { 冷蔵: 10, 冷凍: -15 };
 
 /* 様式7 の文章（手引書 p.54・p.55 の例を、今の記録のしかたに合わせたもの）。
-   実際のやり方が記録から分からないところは ［要確認：…］ と書き、紙でも黄色く出す（黙って埋めない）。 */
+   実際のやり方が記録から分からないところは ［要確認：…］ と書く。これは画面にだけ出し、紙では空欄にする（保健所に出す紙に内部向けの文を載せない・2026-12-24 沖）。 */
 const PLAN_DEF = {
   cold: { title: '重要管理のポイント ①冷蔵・冷凍による製品の保管', rows: [
     ['process', '工程', 0, '冷蔵・冷凍による製品の保管'],
     ['limit', '管理基準', 0, '冷蔵庫内温度を10℃以下に保持、冷凍庫内温度を−15℃以下に保持\n（冷蔵）ユニット冷蔵庫\n（冷凍）冷凍庫1（ホシザキ）、大型冷蔵冷凍庫1、大型冷凍庫2、冷凍ストッカー1・2、冷凍ストッカー（−60℃）'],
     [null, 'モニタリング方法'],
     ['m_what', '何を', 1, '冷蔵庫・冷凍庫の温度計'],
-    ['m_how', 'どのようにして', 1, '①庫内温度を1台ずつ「冷蔵庫内・冷凍庫内温度チェック表」に記録する（退勤時の施設チェックの画面で登録）。\n②霜取り中は「dF」と記録し、復帰時に実測温度と時刻を記録する。'],
-    ['m_freq', '頻度', 1, '作業日の終業前（退勤時）、停電の復帰時\n［要確認：手引書の例は「始業時」と「終業前」の2回。始業時も見ていれば書き足す］'],
+    ['m_how', 'どのようにして', 1, '①庫内温度を1台ずつ「冷蔵庫内・冷凍庫内温度チェック表」に記録する。\n②霜取り中は「dF」と記録し、復帰時に実測温度と時刻を記録する。'],
+    ['m_freq', '頻度', 1, '作業日の終業前（退勤時）、停電の復帰時\n［要確認：始業時も見ていれば書き足す（手引書の例は、始業時と終業前の2回）］'],
     ['m_who', '担当者', 1, '作業者（その日の施設チェックの担当者）'],
     [null, '改善措置'],
     ['c_cause', '逸脱原因の確認', 1, '【冷蔵庫・冷凍庫】\n①外観、電源、保管状況等を調べる。\n②ドアと本体の間にあるパッキンの破損はないか確認する。\n③電源コードの破損、ショート、接続ミス等を確認する。\n④温度が高い製品を多量に入れていないか確認する。\n⑤電気系統の原因が疑われたら専門業者に連絡する。設定温度の再調整をしても定めた温度にならない場合は、機器メーカーに修理を依頼する。\n⑥再調整の後、管理基準の温度以下に下がることを確認する。\n【庫内の製品】\n①管理基準を逸脱した冷蔵庫・冷凍庫の製品は、表面温度を測定する。\n②冷蔵保存の製品が10℃を超えた場合は廃棄する。冷凍保存の製品が−15℃から10℃未満の場合は、冷蔵品に変更して保管を続け、10℃を超えた場合は廃棄する。\n③製品を、管理基準を逸脱していない他の冷蔵庫・冷凍庫に移し替える。'],
@@ -33,8 +33,8 @@ const PLAN_DEF = {
     ['c_rep', '報告', 1, '①原因、対応結果等を施設責任者に口頭で報告し、追加の措置があれば実施する。\n②改善内容を「改善措置記録表」に記録し、施設責任者に報告する。'],
     ['c_who', '担当者', 1, '衛生管理者'],
     [null, '検証方法'],
-    ['v_what', '何を', 1, '冷蔵庫内・冷凍庫内温度チェック表、冷蔵庫・冷凍庫の温度計、改善措置記録表'],
-    ['v_how', 'どのようにして', 1, '①温度チェック表、改善措置記録表の内容が適正か評価し、衛生管理計画等を見直す。\n②標準温度計で冷蔵庫・冷凍庫の温度計を校正する（誤差温度の確認）。［要確認：校正の記録が見つからない］\n③誤差温度を「冷蔵庫内・冷凍庫内温度チェック表」に記録する。'],
+    ['v_what', '何を', 1, '冷蔵庫内・冷凍庫内温度チェック表、改善措置記録表'],
+    ['v_how', 'どのようにして', 1, '温度チェック表、改善措置記録表の内容が適正か評価し、衛生管理計画等を見直す。\n［要確認：標準温度計で温度計を校正していれば書き足す（手引書の例にある）］'],
     ['v_freq', '頻度', 1, '月1回（月最後の作業日）'],
     ['v_who', '担当者', 1, '衛生管理者'],
     ['doc', '記録文書名', 0, '「冷蔵庫内・冷凍庫内温度チェック表」、「改善措置記録表」'],
@@ -44,7 +44,7 @@ const PLAN_DEF = {
     ['limit', '管理基準', 0, 'すべての製品が、テストピース（Fe：φ［要確認：　　］mm、SUS：φ［要確認：　　］mm）を正常に感知・作動できる金属探知機で排除されないこと。'],
     [null, 'モニタリング方法'],
     ['m_what', '何を', 1, '金属探知機（事務室）とテストピース'],
-    ['m_how', 'どのようにして', 1, '①通過させる製品に合わせて感度を設定する。\n②製品を通す前に、テストピース（Fe、SUSそれぞれ）を通し、正常に感知することを確認する。\n③製品を金属探知機に通す。\n④すべての製品を通した後、検知結果と通した製品番号を「金属探知機チェック表」に記録する。\n⑤作業終了時にテストピース（Fe、SUSそれぞれ）を通し、正常に感知することを確認する。\n［要確認：②〜⑤は手引書の例。今ある記録は、退勤時に「正しく作動するか」を見た結果（可・否）だけ。実際のやり方に直す］'],
+    ['m_how', 'どのようにして', 1, '①作業日の退勤時に、金属探知機が正しく作動するかを確認する。\n②結果（可・否）を「金属探知機チェック表」に記録する。\n［要確認：製品を通す前のテストピースの確認や、通した製品番号の記録もしていれば書き足す（手引書の例にある）］'],
     ['m_freq', '頻度', 1, '作動の確認：作業日の退勤時に1回\n［要確認：製品を通す前にも確認していれば書き足す］'],
     ['m_who', '担当者', 1, '精肉加工作業者'],
     [null, '改善措置'],
@@ -92,8 +92,8 @@ const reiwa = y => `令和${y - 2018}年`;
 const jpDate = d => `${reiwa(Number(d.slice(0, 4)))}${Number(d.slice(5, 7))}月${Number(d.slice(8, 10))}日`;
 const fyOf = d => Number(d.slice(0, 4)) - (Number(d.slice(5, 7)) < 4 ? 1 : 0);
 const lines = t => String(t == null ? '' : t).split('\n');
-/* 印は1文字ずつ塗る。折り返した <mark> をまとめて塗ると、PDF（html2canvas）では四角い塗りが前の文字を隠す（2026-12-24 実測） */
-const markup = t => esc(t).replace(/［要(?:確認|記入)[^］]*］/g, m => `<mark>${[...m].map(c => `<i>${c}</i>`).join('')}</mark>`);
+/* 紙に出す文: ［要確認…］［要記入…］は載せない。寸法の所（φ…mm）は手で書けるように空ける */
+const paper = t => esc(String(t == null ? '' : t).replace(/φ［要(?:確認|記入)[^］]*］/g, 'φ　　　').replace(/\n?［要(?:確認|記入)[^］]*］/g, ''));
 const uniq = a => [...new Set(a.filter(Boolean))];
 
 /* 呼び方は index.html の sb() と同じ（tests/e2e/schema-columns が表と列を本番と突き合わせる）。読むときは1,000行ずつ続きを取る */
@@ -171,7 +171,7 @@ function dayRow(d) {
     r.kind = isCopy(l.note) ? 'copy' : 'rep'; r.fridge = f ? f[1] : ''; r.freezer = z ? z[1] : '';
     r.at = r.kind === 'copy' || /時刻の記載なし/.test(l.note || '') ? {} : { hm: jst(l.cleaned_at).hm }; r.staff = staffName(l.staff_name);
     r.bad = overLimit('冷蔵', r.fridge) || overLimit('冷凍', r.freezer);
-    r.note = r.kind === 'copy' ? '転記' : /後日記入/.test(l.note || '') ? '後日記入' : '';
+    if (/後日記入/.test(l.note || '')) r.at = { mark: '後日記入' };
   } else if (seen.length) {
     r.kind = 'check'; r.at = entered(seen[0]); r.staff = uniq(seen.map(c => c.staff_name)).join('・');
     r.allOk = seen.every(c => c.result === '可');
@@ -190,18 +190,9 @@ const mLabel = m => `${reiwa(Number(m.slice(0, 4)))}${Number(m.slice(5, 7))}月�
 const foot = (name) => `<div class="ft"><span>${esc(FAC.name)}（${esc(FAC.addr)}）</span><span>${esc(name)}　出力 ${jpDate(today())}</span></div>`;
 const seal = '<span class="seal">確認印</span>';
 
-/* ───────── 紙: 表紙・記録の状況 ───────── */
+/* ───────── 紙: 表紙 ───────── */
 function sheetCover(ms) {
   const f = D.fac || {}; const a = range()[0], b = lastDay();
-  const rows = ms.map(({ m, days }) => {
-    const n = k => days.filter(x => x.kind === k).length, w = days.filter(x => x.work).length;
-    const rec = n('units') + n('copy') + n('rep'), met = days.filter(x => x.metal);
-    const late = days.filter(x => x.kind === 'units' || x.kind === 'copy' || x.kind === 'rep').filter(x => x.bad).length;
-    const how = [n('units') && `1台ずつ ${n('units')}日`, n('rep') && `冷蔵・冷凍の代表 ${n('rep')}日`, n('copy') && `月次業務報告書から転記 ${n('copy')}日`].filter(Boolean).join('、') || '—';
-    const bulk = met.filter(x => x.metalAt.late).length;
-    return `<tr><td class="c">${Number(m.slice(5))}月</td><td class="c">${w}</td><td class="c">${rec}</td><td>${how}</td><td class="c">${late}</td><td class="c">${met.length}</td><td>${met.length ? (met.every(x => x.metal.result === '可') ? 'すべて可' : `否 ${met.filter(x => x.metal.result !== '可').length}日`) + (bulk ? `（うち${bulk}日は後日まとめて入力）` : '') : '記録なし'}</td></tr>`;
-  }).join('');
-  const lateDays = ms.flatMap(x => x.days).filter(x => x.late && x.kind !== 'units').map(x => x.d);
   const li = (k, v) => `<tr><th style="width:38mm">${k}</th><td>${esc(v || '')}</td></tr>`;
   return `<div class="sheet" data-part="cover"><div class="form">HACCPの考え方を取り入れた衛生管理</div><h1>重要管理の記録　令和${FY - 2018}年度</h1>
   <p style="margin:1mm 0 4mm">対象の期間：${jpDate(a)}〜${jpDate(b)}</p>
@@ -209,14 +200,9 @@ function sheetCover(ms) {
   <h2>綴ってあるもの</h2>
   <table><tr><th style="width:62mm">書類</th><th>内容</th></tr>
   <tr><td>様式7　重要管理のポイント</td><td>①冷蔵・冷凍による製品の保管　②金属探知</td></tr>
-  <tr><td>様式8　改善措置記録表</td><td>${D.acts.length ? `${D.acts.length}件` : '該当の記録なし（様式のみ）'}</td></tr>
+  <tr><td>様式8　改善措置記録表</td><td>${D.acts.length ? `${D.acts.length}件` : '様式のみ'}</td></tr>
   <tr><td>冷蔵庫内・冷凍庫内温度チェック表</td><td>${ms.length}か月分</td></tr>
   <tr><td>金属探知機チェック表</td><td>${ms.filter(x => x.days.some(y => y.metal)).length}か月分</td></tr></table>
-  <h2>記録の状況</h2>
-  <table style="font-size:8.6pt"><colgroup><col style="width:11mm"><col style="width:15mm"><col style="width:19mm"><col style="width:52mm"><col style="width:17mm"><col style="width:19mm"><col></colgroup><tr><th class="c" rowspan="2">月</th><th class="c" rowspan="2">作業日</th><th class="c" colspan="3">庫内温度</th><th class="c" colspan="2">金属探知機の作動確認</th></tr>
-  <tr><th class="c">記録の日数</th><th>記録のしかた</th><th class="c">基準の外</th><th class="c">確認の日数</th><th>結果</th></tr>${rows}</table>
-  <div class="nt"><div>・「作業日」は、出勤か点検の記録がある日。基準は、冷蔵10℃以下・冷凍−15℃以下。</div>
-  ${lateDays.length ? `<div>・${md(lateDays[0])}〜${md(lateDays[lateDays.length - 1])}のうち${lateDays.length}日は、作業の日に温度の数値を残していなかった。後日に通常の値を補った記録はあるが、測定した値ではないため、この綴りでは「温度の記録なし」とし、日数に入れていない。</div>` : ''}</div>
   ${foot('表紙')}</div>`;
 }
 
@@ -226,7 +212,7 @@ function sheetPlan(p) {
   const def = PLAN_DEF[p];
   const body = def.rows.map(([id, h, sub, t]) => {
     if (!id) return `<tr><th colspan="2">${esc(h)}</th></tr>`;
-    const v = lines(planText(p, id, t)).map(l => `<div class="${/^[①-⑳【・（]/.test(l) ? '' : 'p0'}">${/^【[^】]*】$|^【[AB]】/.test(l) ? `<b>${markup(l)}</b>` : markup(l)}</div>`).join('');
+    const v = lines(planText(p, id, t)).filter(l => paper(l) !== '').map(l => `<div class="${/^[①-⑳【・（]/.test(l) ? '' : 'p0'}">${/^【[^】]*】$|^【[AB]】/.test(l) ? `<b>${paper(l)}</b>` : paper(l)}</div>`).join('');
     return `<tr><th class="${sub ? 'sub' : ''}">${sub ? '・' : ''}${esc(h)}</th><td>${v}</td></tr>`;
   }).join('');
   return `<div class="sheet" data-part="plan" style="font-size:${p === 'metal' ? 8.7 : 9}pt"><div class="hd"><div><div class="form">様式7</div><h1>${esc(def.title)}</h1></div></div>
@@ -235,7 +221,7 @@ function sheetPlan(p) {
 
 /* ───────── 紙: 様式8 ───────── */
 function sheetAct(x) {
-  const f = D.fac || {}; const b = v => v ? lines(v).map(l => `<div class="${/^[①-⑳・]/.test(l) ? '' : 'p0'}">${markup(l)}</div>`).join('') : (x.id ? markup('［要記入］') : '');
+  const f = D.fac || {}; const b = v => v ? lines(v).filter(l => paper(l) !== '').map(l => `<div class="${/^[①-⑳・]/.test(l) ? '' : 'p0'}">${paper(l)}</div>`).join('') : '';
   const when = x.occurred_on ? jpDate(x.occurred_on) + (x.occurred_to && x.occurred_to !== x.occurred_on ? `〜${jpDate(x.occurred_to)}` : '') : '';
   return `<div class="sheet" data-part="act">${x.id && x.status !== '確定' ? '<div class="stamp">下書き</div>' : ''}<div class="form">様式8</div><h1 style="margin-bottom:3mm">改善措置記録表</h1>
   <table class="act"><tr><th>工　程</th><td>${esc(x.process || '')}</td><th style="width:26mm">逸脱年月日</th><td>${when}</td></tr>
@@ -248,20 +234,18 @@ function sheetAct(x) {
 /* ───────── 紙: 温度・金属探知（月ごと） ───────── */
 const nameCell = s => `<td class="c"${String(s).length > 8 ? ' style="font-size:7.6pt;line-height:1.1"' : ''}>${esc(s)}</td>`;
 const dayCell = x => `<td class="c${wdOf(x.d) === '日' ? ' sun' : ''}">${Number(x.d.slice(8))} (${wdOf(x.d)})</td>`;
-const atText = a => !a ? '' : a.hm ? a.hm : a.late ? `${md(a.late)}入力` : '—';
+const atText = a => !a ? '' : a.mark ? a.mark : a.hm ? a.hm : a.late ? `${md(a.late)}記入` : '—';   // あとから記入した日は、記入した日を出す
 function sheetTemp({ m, days }) {
   const neg = v => esc(String(v).replace(/^-/, '−'));
   const rows = days.map(x => {
     if (x.kind === 'units') return `<tr>${dayCell(x)}<td class="c">${atText(x.at)}</td>${x.vals.map((v, i) => `<td class="c${overLimit(UNITS[i].kind, v) ? ' bad' : ''}">${neg(v)}</td>`).join('')}<td class="c${x.bad ? ' bad' : ''}">${x.bad ? '要確認' : '適'}</td>${nameCell(x.staff)}<td>${esc(x.note || '')}</td></tr>`;
-    if (x.kind === 'copy' || x.kind === 'rep') return `<tr>${dayCell(x)}<td class="c">${atText(x.at)}</td><td class="c">${neg(x.fridge)}</td><td class="c" colspan="6">${neg(x.freezer)}</td><td class="c${x.bad ? ' bad' : ''}">${x.bad ? '要確認' : '適'}</td>${nameCell(x.staff || '記名なし')}<td>${esc(x.note)}</td></tr>`;
-    if (x.kind === 'check') return `<tr>${dayCell(x)}<td class="c">${atText(x.at)}</td><td class="c non" colspan="7">温度の記録なし（7台の点検は${x.allOk ? '「可」' : '<b class="bad">「可」以外あり</b>'}）</td><td class="c non">—</td>${nameCell(x.staff)}<td></td></tr>`;
-    return `<tr>${dayCell(x)}<td class="c non">—</td><td class="c non" colspan="7">${x.work ? '記録なし' : '作業なし'}</td><td class="c non">—</td><td class="c non">—</td><td></td></tr>`;
+    if (x.kind === 'copy' || x.kind === 'rep') return `<tr>${dayCell(x)}<td class="c">${atText(x.at)}</td><td class="c">${neg(x.fridge)}</td><td class="c" colspan="6">${neg(x.freezer)}</td><td class="c${x.bad ? ' bad' : ''}">${x.bad ? '要確認' : '適'}</td>${nameCell(x.staff || '—')}<td></td></tr>`;
+    if (x.kind === 'check') return `<tr>${dayCell(x)}<td class="c">${atText(x.at)}</td>${UNITS.map(() => '<td class="c non">—</td>').join('')}<td class="c non">—</td>${nameCell(x.staff)}<td>点検 ${x.allOk ? '可' : '<b class="bad">否あり</b>'}</td></tr>`;
+    if (!x.work) return `<tr>${dayCell(x)}<td class="c non">—</td><td class="c non" colspan="7">作業なし</td><td class="c non">—</td><td class="c non">—</td><td></td></tr>`;
+    return `<tr>${dayCell(x)}<td class="c non">—</td>${UNITS.map(() => '<td class="c non">—</td>').join('')}<td class="c non">—</td><td class="c non">—</td><td></td></tr>`;
   }).join('');
-  const has = k => days.some(x => x.kind === k), notes = ['管理基準：冷蔵 10℃以下、冷凍 −15℃以下（単位 ℃）。判定「適」は、記録した値がすべて基準の内。'];
-  if (has('units')) notes.push('退勤時の施設チェックで、7台を1台ずつ登録。入力欄には目安の温度があらかじめ入っていて、違うときに書き換える方式。');
-  if (has('copy')) notes.push('「転記」は、月次業務報告書の記録をシステムに写したもの。冷凍は1台ずつの記録がなく、代表の値。確認した時刻の記載なし。');
-  if (has('check')) notes.push('「温度の記録なし」は、温度の数値を残していない日。冷蔵庫・冷凍庫の点検（可・否）だけを行っていた。' + (days.some(x => x.kind === 'check' && x.at.late) ? '時刻の欄の「○/○入力」は、その日にまとめて入力したもの。' : ''));
-  if (days.some(x => x.kind === 'none' && x.work)) notes.push('「記録なし」は、出勤の記録はあるが、温度の記録も点検の記録もない日。');
+  const notes = ['管理基準：冷蔵 10℃以下、冷凍 −15℃以下（単位 ℃）。判定「適」は、記録した値がすべて基準の内。冷凍の値が1つの日は、代表の値。'];
+  if (days.some(x => x.work && (x.kind === 'check' || x.kind === 'none'))) notes.push('「—」は、記録のない欄。');
   return `<div class="sheet" data-part="temp" data-m="${m}"><div class="hd"><div><h1>冷蔵庫内・冷凍庫内温度チェック表</h1></div><div class="r">${mLabel(m)}</div><div class="r">衛生管理者 ${seal}</div></div>
   <table class="daily"><colgroup><col style="width:14mm"><col style="width:15mm">${UNITS.map(() => '<col style="width:14.6mm">').join('')}<col style="width:12mm"><col style="width:27mm"><col></colgroup>
   <thead><tr><th>日</th><th>時刻</th>${UNITS.map(u => `<th>${esc(u.t)}</th>`).join('')}<th>判定</th><th>記録者</th><th>備考</th></tr></thead><tbody>${rows}</tbody></table>
@@ -270,14 +254,14 @@ function sheetTemp({ m, days }) {
 function sheetMetal({ m, days }) {
   const rows = days.map(x => {
     const c = x.metal;
-    if (!c) return `<tr>${dayCell(x)}<td class="c non">—</td><td class="c non">—</td><td class="c non">${x.work ? '記録なし' : '作業なし'}</td><td class="c non">—</td><td></td></tr>`;
+    if (!c) return `<tr>${dayCell(x)}<td class="c non">—</td><td class="c non">—</td><td class="c non">${x.work ? '—' : '作業なし'}</td><td class="c non">—</td><td></td></tr>`;
     return `<tr>${dayCell(x)}<td class="c">${atText(x.metalAt)}</td><td class="c">${esc(c.room)}</td><td class="c${c.result === '可' ? '' : ' bad'}">${esc(c.result || '')}</td>${nameCell(c.staff_name || '')}<td>${esc(c.note || '')}</td></tr>`;
   }).join('');
-  const late = days.filter(x => x.metal && x.metalAt.late).length;
+  const gap = days.some(x => x.work && !x.metal);
   return `<div class="sheet" data-part="metal" data-m="${m}"><div class="hd"><div><h1>金属探知機チェック表</h1></div><div class="r">${mLabel(m)}</div><div class="r">衛生管理者 ${seal}</div></div>
   <table class="daily"><colgroup><col style="width:16mm"><col style="width:20mm"><col style="width:24mm"><col style="width:40mm"><col style="width:28mm"><col></colgroup>
   <thead><tr><th>日</th><th>時刻</th><th>設置場所</th><th>作動の確認<br>（正しく作動するか）</th><th>記録者</th><th>備考（異常のときの対応）</th></tr></thead><tbody>${rows}</tbody></table>
-  <div class="nt"><div>・退勤時の施設チェックの記録。「可」は、金属探知機が正しく作動することを確認したもの。</div>${late ? `<div>・時刻の欄の「○/○入力」（${late}日）は、その日にまとめて入力したもの。</div>` : ''}</div>${foot('金属探知機チェック表')}</div>`;
+  <div class="nt"><div>・「可」は、金属探知機が正しく作動することを確認したもの。</div>${gap ? '<div>・「—」は、記録のない欄。</div>' : ''}</div>${foot('金属探知機チェック表')}</div>`;
 }
 
 /* ───────── 紙: 出店の自主管理ファイル ───────── */
@@ -287,10 +271,10 @@ const evLate = e => e.recorded_at && jst(e.recorded_at).ymd !== e.event_date ? j
 const deg = v => { const t = String(v == null ? '' : v).trim(); return !t ? '' : /^[-−－]?\d+(\.\d+)?$/.test(t) ? t.replace(/^[-－]/, '−') + '℃' : t; };
 function sheetStandCover() {
   const f = D.fac || {}, evs = D.evs; const li = (k, v) => `<tr><th style="width:42mm">${k}</th><td>${esc(v || '')}</td></tr>`;
-  return `<div class="sheet land" data-part="standcover"><h1>食品衛生自主管理の記録（出店）　令和${FY - 2018}年度</h1><p style="margin:1mm 0 3mm">合同会社アルコとして出店した日の衛生管理の記録。委託販売は含まない。</p>
+  return `<div class="sheet land" data-part="standcover"><h1>食品衛生自主管理の記録（出店）　令和${FY - 2018}年度</h1><p style="margin:1mm 0 3mm">出店した日の衛生管理の記録。</p>
   <table>${li('屋号又は法人名', '合同会社アルコ（' + FAC.name + '）')}${li('所在地', FAC.addr)}${li('営業者又は責任者氏名', String(f.hygiene_manager || ''))}</table>
   <h2>出店した日</h2><table style="font-size:8.8pt"><tr><th class="c" style="width:26mm">日</th><th style="width:62mm">出店名・場所</th><th class="c" style="width:28mm">時間</th><th>提供した物</th><th style="width:40mm">出店した人</th><th class="c" style="width:34mm">点検の記録</th></tr>
-  ${evs.length ? evs.map(e => `<tr><td class="c">${md(e.event_date)}（${wdOf(e.event_date)}）</td><td>${esc(e.event_name)}${e.place ? '<br>' + esc(e.place) : ''}</td><td class="c">${esc(e.open_time || '')}</td><td>${esc(e.menu || '')}</td><td>${esc(e.staff_names || '')}</td><td class="c">${!evDone(e) ? markup('［要記入］') : evLate(e) ? `あり（${md(evLate(e))}記入）` : 'あり'}</td></tr>`).join('') : '<tr><td colspan="6" class="c">登録なし</td></tr>'}</table>
+  ${evs.length ? evs.map(e => `<tr><td class="c">${md(e.event_date)}（${wdOf(e.event_date)}）</td><td>${esc(e.event_name)}${e.place ? '<br>' + esc(e.place) : ''}</td><td class="c">${esc(e.open_time || '')}</td><td>${esc(e.menu || '')}</td><td>${esc(e.staff_names || '')}</td><td class="c">${evDone(e) ? 'あり' : ''}</td></tr>`).join('') : '<tr><td colspan="6" class="c">登録なし</td></tr>'}</table>
   <div class="nt"><div>・点検項目は「食品衛生自主管理ファイル（小規模な一般飲食店事業者向け）」（公益社団法人千葉県食品衛生協会）の記録表と同じ。</div></div>${foot('出店の記録')}</div>`;
 }
 function sheetStand(m, evs) {
@@ -301,8 +285,7 @@ function sheetStand(m, evs) {
     const d = `${m}-${String(i).padStart(2, '0')}`, es = evs.filter(e => e.event_date === d);
     if (!es.length) rows += `<tr><td>${i}</td>${'<td></td>'.repeat(17)}</tr>`;
     es.forEach(e => {
-      const note = [evLate(e) ? `（${md(evLate(e))}記入）` : '', evDone(e) ? '' : markup('［要記入］'), esc(e.note || '')].filter(Boolean).join(' ');
-      rows += `<tr class="ev"><td><b>${i}</b></td><td class="l">${esc(e.event_name)}${e.place ? `<br>${esc(e.place)}` : ''}</td><td class="l">${esc(e.menu || '')}</td>${GEN.map(g => cell(e, g)).join('')}${CCP.map(g => cell(e, g)).join('')}<td>${esc(e.recorder || '')}</td><td class="l">${note}</td></tr>`;
+      rows += `<tr class="ev"><td><b>${i}</b></td><td class="l">${esc(e.event_name)}${e.place ? `<br>${esc(e.place)}` : ''}</td><td class="l">${esc(e.menu || '')}</td>${GEN.map(g => cell(e, g)).join('')}${CCP.map(g => cell(e, g)).join('')}<td>${esc(e.recorder || '')}${evLate(e) ? `<br>${md(evLate(e))}記入` : ''}</td><td class="l">${esc(e.note || '')}</td></tr>`;
     });
   }
   return `<div class="sheet land" data-part="stand" data-m="${m}"><div class="hd" style="margin-bottom:1.5mm"><div><h1>記録表（出店）　${mLabel(m)}</h1></div><div class="r">○か×で記入（その日に無い項目は「－」）。×の場合は、特記事項に理由と対応を書く。</div><div class="r">責任者確認欄 <span class="seal" style="width:11mm;height:9mm">印</span></div></div>
@@ -312,7 +295,7 @@ function sheetStand(m, evs) {
 }
 
 /* ───────── 画面 ───────── */
-const PARTS = [['cover', '表紙・記録の状況'], ['plan', '様式7　重要管理のポイント（2枚）'], ['act', '様式8　改善措置記録表'], ['temp', '冷蔵庫内・冷凍庫内温度チェック表（月ごと）'], ['metal', '金属探知機チェック表（月ごと）']];
+const PARTS = [['cover', '表紙'], ['plan', '様式7　重要管理のポイント（2枚）'], ['act', '様式8　改善措置記録表'], ['temp', '冷蔵庫内・冷凍庫内温度チェック表（月ごと）'], ['metal', '金属探知機チェック表（月ごと）']];
 const off = new Set();
 function packSheets() {
   const ms = months(), out = [];
@@ -341,8 +324,10 @@ function render() {
     $('parts').innerHTML = PARTS.map(([k, t]) => `<label><input type="checkbox" data-part="${k}" ${off.has(k) ? '' : 'checked'}><span>${t}</span></label>`).join('');
     const q = Object.keys(PLAN_DEF).map(p => [PLAN_DEF[p].title.replace(/^重要管理のポイント /, ''), PLAN_DEF[p].rows.filter(r => r[0]).reduce((n, r) => n + (planText(p, r[0], r[3]).match(/［要確認/g) || []).length, 0)]).filter(x => x[1]);
     const dr = D.acts.filter(x => x.status !== '確定').length;
-    const li = [...q.map(([t, n]) => `様式7 ${esc(t)}：要確認 ${n}か所（黄色いところ）`), ...(dr ? [`様式8：下書き ${dr}件（「確定」にすると「下書き」の印が消えます）`] : [])];
-    $('todo').innerHTML = li.length ? `<div class="warn"><b>出す前に確認が要るところ</b><ul>${li.map(x => `<li>${x}</li>`).join('')}</ul></div>` : '<p class="ok">✓ 確認が要るところはありません</p>';
+    const li = [...q.map(([t, n]) => `様式7 ${esc(t)}：要確認 ${n}か所（紙では空欄。下の「様式7を直す」で書く）`), ...(dr ? [`様式8：下書き ${dr}件（「確定」にすると「下書き」の印が消えます）`] : [])];
+    const gaps = months().map(({ m, days }) => [Number(m.slice(5)), days.filter(x => x.work && (x.kind === 'check' || x.kind === 'none')).length]).filter(x => x[1]);
+    if (gaps.length) li.push(`温度の数値が無い作業日：${gaps.map(([m, n]) => `${m}月 ${n}日`).join('、')}（紙では「—」）`);
+    $('todo').innerHTML = li.length ? `<div class="warn"><b>出す前に確認が要るところ（この欄は紙に出ません）</b><ul>${li.map(x => `<li>${x}</li>`).join('')}</ul></div>` : '<p class="ok">✓ 確認が要るところはありません</p>';
     planForm(); actList();
   } else evList();
 }
