@@ -23,8 +23,8 @@ comment on table public.staff is
 -- 定期実行・ほかの関数の中だけで使う関数を、公開キーから直接呼べないようにする（画面からの呼び出しは0件）
 --   apply_fixed_schedule*: 所定勤務の自動入力 ／ security_retention_purge: 古い記録の整理（どちらも pg_cron が postgres 権限で呼ぶ）
 --   _rl_hit: 回数制限の記録。外から呼べると、他の人の操作を「回数オーバー」にできる
---   ※ mail_import_outlet_day（道の駅の売上メールの取込）と get_capture_form_by_token（ALCO OS の捕獲票）は、
---     公開キーで外から呼ばれているので外さない（#393 の当初案では外すことになっていた）
+--   ※ mail_import_outlet_day（道の駅の売上メールの取込）は Google Apps Script が外から呼んでいるので外さない
+--     （#393 の当初案では外すことになっていた。2026-12-24 の通信記録で確認）
 revoke execute on function public.apply_fixed_schedule(date, date) from public, anon;
 revoke execute on function public.apply_fixed_schedule_prev_month() from public, anon;
 revoke execute on function public.security_retention_purge() from public, anon;
