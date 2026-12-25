@@ -82,6 +82,7 @@
 |---|---|---|
 | 現場スタッフ（受入・精肉・出荷） | `index.html`（業務）・`capture-form.html`（捕獲票）・`punch.html`（打刻） | アクセスコード＋役割（sessionStorage）。一部の操作はスタッフキー |
 | 管理者（沖） | 上記＋`order-admin.html`（受発注）・`finance.html`（会計）・`payroll.html`（給与） | スタッフキー（DB関数で照合） |
+| 税理士事務所 | `payslips.html`（給与明細のダウンロード）・`finance.html`（閲覧専用キー） | 給与明細はリンクの合言葉（1本だけ・`accountant_payslip_links` に sha256。給与計算の画面から作る・止める） |
 | 取引先（飲食店・仲卸） | `order.html`（注文ページ） | ログインID＋パスワード（`customer_secrets`・`portal_sessions`、DB関数のみ） |
 | 一般（食べた人） | `s.html`（この肉の物語・感想）・`dishes.html`・`manabu.html` | なし（公開） |
 | 市役所・県への提出 | `yoshiki2.html`・`capture-report.html`・`buyback.html` | アクセスコード |
@@ -241,7 +242,7 @@
 | 衛生（提出書類） | `haccp.html`。様式7 の文章は `app_settings.haccp_ccp_plan`（無ければ画面の初期値。実際のやり方が分からない所は［要確認］と出る）、様式8 は `haccp_corrective_actions`（下書き→確定）、月ごとの温度・金属探知は `facility_check_logs`（区分「日」）と `cleaning_logs`（冷蔵・冷凍庫）から作る。`cleaning_logs.note` に「追記」とある温度は後から補った値で、測定値として扱わない（「転記」は月次業務報告書の写し） |
 | 衛生（出店） | `haccp.html#stand`・`event_hygiene_logs`（出店の日ごとの点検 ○×・温度・記録者。`sale_event_id` で `sale_events` とつながる）。委託販売は入れない。出店の日より後に入れた点検は、紙に記入日が出る |
 | 産廃 | `sanpai.html`・`waste_weighings`・`waste_checklists` |
-| 勤怠・給与 | `punch.html`・`attendance`（956）・`shifts`・`payroll.html`・`payroll_lines` |
+| 勤怠・給与 | `punch.html`・`attendance`（956）・`shifts`・`payroll.html`・`payroll_lines`。金額の計算と明細書の体裁は `payslip-core.js` の1か所（給与計算と税理士さん用ページが同じものを使う。画面ごとに式を書かない）。税理士さん用 `payslips.html` は、支払日（翌月10日）を過ぎた月だけを `accountant_payslips()` から読む（社内メモ・体調・内部IDは返さない。書き込みなし）。月・期間を選んで PDF（1人1ページ）・一覧CSV・印刷 |
 | 会計 | `finance.html`・`bank_transactions`・`card_transactions`・`receipts`（領収書・部門 gibier/alco） |
 | 買取 | `buyback.html`（捕獲者への買取金額通知・半期）。支払先は 個体の purchase_payee → 算出ルールの payee_merge（捕獲者→振込先、期間つき）→ 捕獲者 の順に決め、まとめた分は通知書に捕獲者ごとの頭数・金額・個体番号を書く。通知書1枚目の下に「毎回入れるお知らせ」（`app_settings` の `buyback_notice_topics`＝{line_url, blocks:[{on,title,body,qr}]}。{受入頭数}{獣種別}{月別}{前年同期}{支払先}{あなたの頭数} などを計算結果から差し込み、LINEのURLはQRで刷る。【 】の残り・知らない差し込み・URL未入力は印刷させない）。お知らせを入れるときは、本文に明細を入れた1枚がA4に収まるかを印刷画面で高さを測って決める（収まらなければ別紙。文面の長さで変わるため頭数で決め打ちしない）。振込表は A4 1枚（銀行ごとの見出し行に件数・小計、左右2段、チェック欄つき。列幅は固定で長い支店名・名義は折り返し、高さと欠けを測って文字を縮める） |
 | 解析 | 売上・捕獲条件・フードマイレージ・公的データ・LCA・収支 |
@@ -262,7 +263,8 @@
 | `order-guide.html` | お客様向け「ご注文のしかた」（5手順・注文ページのQR・電話。案内文に添える） | — |
 | `order.html` | 取引先の注文ページ（検索・お気に入り・前回と同じ・予約・履歴・請求書/領収書） | 1,643 |
 | `finance.html` / `finance-analysis.html` | 会計・収支 | 808 / 522 |
-| `payroll.html` / `payslip.html` / `labor-notice.html` | 給与・明細・労働条件 | 951 / 182 / 325 |
+| `payroll.html` / `payslip.html` / `labor-notice.html` | 給与・明細（本人用）・労働条件 | 858 / 182 / 325 |
+| `payslips.html` | 税理士事務所さま用: 全員分の給与明細を月・期間でダウンロード（PDF・CSV） | 171＋`payslip-core.js` 161 |
 | `punch.html` | 出退勤打刻 | 1,167 |
 | `outlet.html` | 道の駅の納品・店頭在庫（バーコードで納品・商品バーコードのラベル） | 728 |
 | `deli-line.html` | 惣菜・小売ライン: 1袋ずつ量って登録し、食品表示＋JAN＋袋のQRのラベルを出す（Windowsのタブレット・PC用） | 657 |

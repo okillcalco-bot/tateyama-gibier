@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>給与明細のダウンロード | 合同会社アルコ</title>
+<style>
+:root{ --bg:#f6f4ef; --card:#fff; --border:#ddd6c8; --text:#2b2a26; --text2:#5f5a4e; --gold:#8a6a1f; --green:#3f6b33; --red:#b0432f; }
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Hiragino Kaku Gothic ProN','Yu Gothic',system-ui,sans-serif;background:var(--bg);color:var(--text);font-size:15px;line-height:1.6;}
+header{background:#2f2b23;color:#f0ead8;padding:14px 16px;}
+header h1{font-size:17px;} header p{font-size:12px;color:#cfc7b2;}
+main{max-width:920px;margin:0 auto;padding:16px;}
+.card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:14px;}
+.row{display:flex;gap:10px;align-items:end;flex-wrap:wrap;}
+label{font-size:12px;color:var(--text2);display:block;}
+select,button{font:inherit;min-height:44px;border-radius:8px;border:1px solid var(--border);background:#fff;color:var(--text);padding:8px 14px;}
+select{min-width:140px;}
+button{cursor:pointer;} button:disabled{opacity:.55;cursor:default;}
+.main-btn{background:var(--gold);border-color:var(--gold);color:#fff;font-weight:700;}
+.scroll{overflow-x:auto;}
+table{border-collapse:collapse;width:100%;font-size:14px;}
+th,td{border-bottom:1px solid var(--border);padding:7px 8px;text-align:right;white-space:nowrap;}
+th:first-child,td:first-child{text-align:left;}
+th{color:var(--text2);font-weight:600;font-size:12.5px;}
+tfoot td{font-weight:700;border-bottom:none;}
+.note{font-size:12.5px;color:var(--text2);margin-top:8px;}
+#msg{min-height:1.6em;margin-top:8px;font-size:13.5px;}
+#msg.ng,.ng{color:var(--red);font-weight:700;} #msg.ok{color:var(--green);}
+#view{width:100%;height:74vh;border:1px solid var(--border);border-radius:10px;background:#fff;}
+.link{background:none;border:none;color:var(--text2);text-decoration:underline;min-height:44px;padding:0 4px;font-size:12.5px;}
+[hidden]{display:none!important;}
+@media (max-width:560px){ .row>div,.row select,.row button{width:100%;} .card{padding:14px 12px;} th,td{padding:7px 3px;font-size:12.5px;} }
+</style>
+</head>
+<body>
+<header><h1>給与明細のダウンロード</h1><p>合同会社アルコ（館山ジビエセンター）／税理士事務所さま用</p></header>
+<main>
+  <div class="card" id="wait">読み込んでいます…</div>
+  <div class="card" id="err" hidden><p class="ng" id="errText"></p><p class="note" id="errNote"></p><button id="retry" hidden>もう一度読み込む</button></div>
+  <div id="app" hidden>
+    <div class="card">
+      <div class="row">
+        <div><label for="from">はじめの月</label><select id="from"></select></div>
+        <div><label for="to">おわりの月</label><select id="to"></select></div>
+        <button class="main-btn" id="dlPdf">PDFをダウンロード</button>
+        <button id="dlCsv">一覧（Excel用CSV）</button>
+        <button id="print">印刷する</button>
+      </div>
+      <p id="msg" role="status"></p>
+      <p class="note">支払日（翌月10日）を過ぎた月の、全員分の給与明細です。新しい月は支払日から選べます。</p>
+    </div>
+    <div class="card"><div class="scroll"><table><thead><tr><th>月</th><th>人数</th><th>支給合計</th><th>控除合計</th><th>差引支給</th></tr></thead><tbody id="sum"></tbody><tfoot id="sumFoot"></tfoot></table></div></div>
+    <iframe id="view" title="給与明細の中身"></iframe>
+    <button class="link" id="forget">この端末からリンクの記憶を消す（共有のパソコンのとき）</button>
+  </div>
+</main>
+<script src="payslip-core.js?v=20261225"></script>
+<script>
+const SB_URL='https://clpdyrehdgzgiidbfucj.supabase.co';
+const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNscGR5cmVoZGd6Z2lpZGJmdWNqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzMyODEzNDksImV4cCI6MjA4ODg1NzM0OX0.cKxpyw0gyZj0Flsd8wzojiNFqyCEcrAF8tFpXXUmZck';
+const STORE='tg_accountant_payslips';
+const $=id=>document.getElementById(id);
+const { esc }=PaySlip;
+const yen=v=>'¥'+Math.round(v).toLocaleString();
+const jm=m=>m.replace('-','年')+'月';
+const msg=(t,k)=>{ $('msg').textContent=t||''; $('msg').className=k||''; };
+
+/* 合言葉は URL の # から読む（サーバーには送られない）。読んだら URL と履歴から消し、この端末に覚える（毎月同じブックマークで開けるように） */
+let token='';
+(()=>{ const m=(location.hash||'').match(/[#&]t=([0-9a-f]+)/i);
+  if(m){ token=m[1]; try{ localStorage.setItem(STORE,token); }catch(e){} history.replaceState(null,'',location.pathname); }
+  else { try{ token=localStorage.getItem(STORE)||''; }catch(e){} } })();
+
+async function rpc(args){
+  let res;
+  try{ res=await fetch(`${SB_URL}/rest/v1/rpc/accountant_payslips`,{ method:'POST', headers:{ apikey:SB_KEY, Authorization:`Bearer ${SB_KEY}`, 'Content-Type':'application/json' }, body:JSON.stringify(args) }); }
+  catch(e){ throw new Error('通信できませんでした'); }
+  if(!res.ok) throw new Error('読み込めませんでした（'+res.status+'）');
+  return res.json();
+}
+
+let DATA=[], seq=0, cur={};
+const round1=v=>Math.round(v*10)/10;
+/* 月ごとのデータを、明細書（payslip-core.js）に渡す形へ */
+function ctxOf(d){ const attMap={}; d.attendance.forEach(a=>{ const x=attMap[a.staff_name]=attMap[a.staff_name]||{extra_km:0}; x.extra_km=round1(x.extra_km+PaySlip.N(a.extra_km)); }); return { trips:d.trips, attMap }; }
+function itemsOf(d){ const ctx=ctxOf(d);
+  return [...d.lines.map(l=>({ kind:'給与', month:d.month, name:l.staff_name, l, c:PaySlip.calc(l,ctx), html:()=>PaySlip.section(l,d.month,d.attendance.filter(a=>a.staff_name===l.staff_name),ctx) })),
+    ...d.bonuses.map(b=>({ kind:b.title||'賞与', month:d.month, name:b.staff_name, l:b, c:PaySlip.bonusCalc(b), html:()=>PaySlip.bonusSection(b,d.month) }))]; }
+const items=()=>DATA.flatMap(itemsOf);
+const rangeName=()=>DATA.length?(DATA.length>1?DATA[0].month+'〜'+DATA[DATA.length-1].month:DATA[0].month):'';
+const docHtml=(title,body)=>`<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><title>${esc(title)}</title><style>${PaySlip.CSS}</style></head><body>${body}</body></html>`;
+
+function render(){
+  let P=0,D=0,N=0;
+  $('sum').innerHTML=DATA.map(d=>{ const its=itemsOf(d), s=k=>its.reduce((a,x)=>a+x.c[k],0), p=s('pay'), dd=s('ded'), n=s('net'); P+=p;D+=dd;N+=n;
+    const b=d.bonuses.length?`＋賞与${d.bonuses.length}`:''; return `<tr><td>${esc(jm(d.month))}</td><td>${d.lines.length}名${b}</td><td>${yen(p)}</td><td>${yen(dd)}</td><td>${yen(n)}</td></tr>`; }).join('');
+  $('sumFoot').innerHTML=DATA.length>1?`<tr><td>合計</td><td></td><td>${yen(P)}</td><td>${yen(D)}</td><td>${yen(N)}</td></tr>`:'';
+  $('view').srcdoc=docHtml('給与明細 '+rangeName(), items().map(i=>i.html()).join('\n'));
+  ['dlPdf','dlCsv','print'].forEach(i=>$(i).disabled=!DATA.length);
+}
+function fail(t,note,retry){ $('wait').hidden=true; $('app').hidden=true; $('err').hidden=false; $('errText').textContent=t; $('errNote').textContent=note||''; $('retry').hidden=!retry; }
+
+async function load(from,to){
+  const my=++seq;
+  let r; try{ r=await rpc({ p_token:token, p_from:from||null, p_to:to||null }); }
+  catch(e){ if(my!==seq) return; if($('app').hidden) return fail(e.message,'電波や回線を確かめて、もう一度お試しください。',true); back(); msg(e.message+'。下の内容は前に選んだ期間のままです。','ng'); return; }
+  if(my!==seq) return;
+  if(!r||!r.ok){ const e=(r&&r.error)||'読み込めませんでした';
+    if(r&&r.months){ back(); return msg(e,'ng'); }
+    try{ localStorage.removeItem(STORE); }catch(_e){}
+    return fail(e+'。','リンクが作り直された可能性があります。お手数ですが、新しいリンクを合同会社アルコへご依頼ください。'); }
+  $('wait').hidden=true; $('err').hidden=true; $('app').hidden=false; msg('');
+  DATA=r.data||[];
+  const opt=(sel,v)=>$(sel).innerHTML=[...r.months].reverse().map(m=>`<option value="${esc(m)}"${m===v?' selected':''}>${esc(jm(m))}分</option>`).join('');
+  if(!r.months.length){ msg('ダウンロードできる月がまだありません'); }
+  opt('from',r.from); opt('to',r.to); cur={from:r.from,to:r.to}; render();
+}
+/* 読めなかったときは、選んだ月の表示も中身に合わせて戻す */
+function back(){ $('from').value=cur.from; $('to').value=cur.to; }
+function pick(which){ let f=$('from').value,t=$('to').value; if(f>t){ if(which==='from') t=f; else f=t; } msg('読み込んでいます…'); load(f,t); }
+
+function save(blob,name){ const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),60000); }
+
+/* 一覧CSV: 1人1か月を1行。合計が明細書と合うよう、金額は payslip-core.js の計算をそのまま使う */
+const COLS=[['対象月',i=>i.month],['種別',i=>i.kind],['氏名',i=>i.name],['出勤日数',i=>i.l.work_days??''],['実働時間',i=>i.l.work_hours??''],
+  ['基本給',i=>i.kind==='給与'?i.c.base:0],['止めさし搬入手当',i=>i.c.stop||0],['その他手当',i=>(i.c.allow||0)+PaySlip.N(i.l.other_allowance)],['通勤費',i=>i.c.comm||0],['賞与',i=>i.kind==='給与'?0:i.c.pay],['支給合計',i=>i.c.pay],
+  ['健康保険',i=>PaySlip.N(i.l.health_insurance)],['介護保険',i=>PaySlip.N(i.l.care_insurance)],['厚生年金',i=>PaySlip.N(i.l.pension)],['雇用保険',i=>PaySlip.N(i.l.employment_insurance)],['所得税',i=>PaySlip.N(i.l.income_tax)],['住民税',i=>PaySlip.N(i.l.resident_tax)],['その他控除',i=>PaySlip.N(i.l.other_deduction)],['控除合計',i=>i.c.ded],['差引支給',i=>i.c.net]];
+function csv(){
+  // 先頭が = + - @ の文字は Excel が式として読むので ' を付ける（数字はそのまま）
+  const cell=v=>{ let s=String(v??''); if(typeof v!=='number'&&/^[=+\-@\t\r]/.test(s)) s="'"+s; return /[",\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s; };
+  const rows=[COLS.map(c=>c[0]),...items().map(i=>COLS.map(c=>c[1](i)))];
+  save(new Blob(['\ufeff'+rows.map(r=>r.map(cell).join(',')).join('\r\n')+'\r\n'],{type:'text/csv;charset=utf-8'}),`給与一覧_${rangeName()}.csv`);
+  msg(`一覧を保存しました（${rows.length-1}行）`,'ok');
+}
+
+/* PDF: 1人1ページ。部品は押したときだけ読み込む。画面と同じ明細書を、幅を A4 に合わせた見えない枠に描いて1枚ずつ貼る */
+const LIBS=[['html2canvas','https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js'],['jspdf','https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js']];
+const loadLib=src=>new Promise((ok,ng)=>{ const s=document.createElement('script'); s.src=src; s.onload=ok; s.onerror=()=>ng(new Error('PDFを作る部品を読み込めませんでした。「印刷する」から「PDFに保存」を選んでください')); document.head.appendChild(s); });
+async function pdf(){
+  const btn=$('dlPdf'), label=btn.textContent, name=`給与明細_${rangeName()}.pdf`, list=items(); let fr=null;
+  ['dlPdf','from','to'].forEach(i=>$(i).disabled=true); msg('');
+  try{
+    for(const [g,src] of LIBS) if(!window[g]) await loadLib(src);
+    fr=document.createElement('iframe'); fr.style.cssText='position:absolute;left:-20000px;top:0;width:703px;height:1040px;border:0'; // 703px = 186mm（A4 から余白12mm×2を引いた幅）
+    fr.srcdoc=docHtml('',list.map(i=>i.html()).join('\n')+'<style>body{padding:0}.slip{padding:1px 0}</style>');
+    await new Promise(ok=>{ fr.onload=ok; document.body.appendChild(fr); });
+    const els=[...fr.contentDocument.querySelectorAll('.slip')], doc=new window.jspdf.jsPDF({unit:'mm',format:'a4',orientation:'portrait',compress:true});
+    if(els.length!==list.length) throw new Error('枚数が合いません');
+    for(let i=0;i<els.length;i++){
+      btn.textContent=`作成中… ${i+1}/${els.length}枚`;
+      const c=await window.html2canvas(els[i],{scale:2.4,backgroundColor:'#ffffff',logging:false});
+      let w=186,h=w*c.height/c.width; if(h>273){ w=w*273/h; h=273; }   // 打刻が多い月は1ページに収まるまで縮める
+      if(i) doc.addPage('a4','portrait');
+      doc.addImage(c.toDataURL('image/jpeg',0.9),'JPEG',(210-w)/2,12,w,h);
+    }
+    save(doc.output('blob'),name); msg(`PDFを保存しました（${els.length}枚）`,'ok');
+  }catch(e){ msg('PDFを作れませんでした: '+e.message,'ng'); }
+  finally{ if(fr) fr.remove(); btn.textContent=label; ['dlPdf','from','to'].forEach(i=>$(i).disabled=false); }
+}
+
+$('from').onchange=()=>pick('from'); $('to').onchange=()=>pick('to');
+$('dlPdf').onclick=pdf; $('dlCsv').onclick=csv; $('print').onclick=()=>{ const w=$('view').contentWindow; w.focus(); w.print(); };
+$('retry').onclick=()=>{ $('err').hidden=true; $('wait').hidden=false; load(); };
+$('forget').onclick=()=>{ try{ localStorage.removeItem(STORE); }catch(e){} token=''; DATA=[]; $('view').srcdoc=''; fail('この端末からリンクの記憶を消しました。','次に開くときは、お送りしたリンクからお開きください。'); };
+if(!token) fail('リンクが正しくありません。','合同会社アルコからお送りしたリンクを、省略せずにお開きください。'); else load();
+</script>
+</body>
+</html>
