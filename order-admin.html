@@ -400,7 +400,7 @@ th,td{padding:8px 6px;font-size:.8rem}
         <button class="filter-btn" data-status="キャンセル" onclick="filterOrders('キャンセル',this)">キャンセル</button>
       </div>
       <input class="search-input" type="text" placeholder="注文番号・顧客名で検索..." id="orderSearch" oninput="renderOrders()">
-      <button class="btn btn-outline btn-sm" onclick="exportB2CSV()">&#x1f4e6; 送り状CSV出力</button>
+      <button class="btn btn-outline btn-sm" onclick="openWaybill()">&#x1f69a; 送り状を作る</button>
     </div>
     <div class="table-wrap">
       <table>
@@ -2238,45 +2238,8 @@ function showOrderDetail(id){
   if(olStates[id]) olLoadDetail(id);
 }
 
-// ── B2 CSV Export ──
-function exportB2CSV(){
-  const confirmed=allOrders.filter(o=>o.status==='確認済');
-  if(!confirmed.length){alert('確認済の注文がありません');return}
-  generateB2CSVFromOrders(confirmed);
-}
-
-function generateB2CSVFromOrders(orders){
-  const header='お届け先コード,お届け先電話番号,お届け先電話番号枝番,お届け先郵便番号,お届け先住所,お届け先建物名（アパートマンション名）,お届け先会社・部門名１,お届け先会社・部門名２,お届け先名（漢字）,お届け先名略称カナ,お届け先敬称,ご依頼主コード,ご依頼主電話番号,ご依頼主電話番号枝番,荷扱い１,荷扱い２,記事,品名コード１,品名１,品名コード２,品名２,配達時間帯区分,お届け予定ｅメール利用区分,お届け予定ｅメールe-mailアドレス,お届け予定ｅメール入力機種種別,お届け完了ｅメール利用区分,お届け完了ｅメールe-mailアドレス,投函予定メール利用区分,投函予定メールe-mailアドレス,投函完了メール（お届け先宛）利用区分,投函完了メール（お届け先宛）e-mailアドレス,投函完了メール（ご依頼主宛）利用区分,投函完了メール（ご依頼主宛）e-mailアドレス';
-  const rows=orders.map(o=>{
-    const cust=allCustomers.find(c=>c.id===o.customer_id)||{};
-    const items=o.order_items||[];
-    const addr=o.delivery_address||cust.address||'';
-    const postalMatch=addr.match(/〒(\d{3}-?\d{4})/);
-    const postal=o.delivery_postal||(postalMatch?postalMatch[1]:'')||'';
-    const cleanAddr=addr.replace(/〒\d{3}-?\d{4}\s*/,'');
-    const phone=(o.delivery_phone||cust.phone||'').replace(/-/g,'');
-    const species=[...new Set(items.map(i=>i.species).filter(Boolean))];
-    const product1=species[0]?species[0]+'肉':'ジビエ肉';
-    const product2=species[1]?species[1]+'肉':'';
-    const tz=o.delivery_time_zone||cust.default_time_zone||'';
-    const building=o.delivery_building||cust.building||'';
-    const vals=[
-      cust.code||'',phone,'',postal,csvSafe(cleanAddr),csvSafe(building),
-      csvSafe(cust.company1||''),csvSafe(cust.company2||''),
-      csvSafe(o.delivery_name||cust.name||''),csvSafe(cust.kana||''),cust.honorific||'様',
-      'tgc','0470-29-3919','','冷凍','',o.order_code||'',
-      '',csvSafe(product1),'',csvSafe(product2),
-      tz,'','','','','','','','','','',''
-    ];
-    return vals.join(',');
-  });
-  const csv='\uFEFF'+header+'\n'+rows.join('\n');
-  const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});
-  const url=URL.createObjectURL(blob);
-  const a=document.createElement('a');
-  a.href=url;a.download=`yamato_b2_${today()}.csv`;a.click();
-  URL.revokeObjectURL(url);
-}
+// ── 送り状 ── 作るのは業務アプリの出荷処理（index.html・waybill.js）に1本化（2026-12-26）。ここは開くだけ
+function openWaybill(id){location.href='index.html?tab=shipping&waybill='+encodeURIComponent(id||'1')}
 
 function csvSafe(s){
   if(!s) return '';
@@ -2364,7 +2327,7 @@ function renderShipping(){
       ${o.memo?`<div class="ship-card-info" data-order-memo style="white-space:pre-wrap;overflow-wrap:anywhere">&#x1F4DD; ${esc(o.memo)}</div>`:''}
       <div class="ship-card-items">${esc(summary)}</div>
       <div class="ship-actions">
-        <button class="btn btn-outline btn-sm" onclick="generateB2CSVFromOrders([allOrders.find(x=>x.id==='${o.id}')])">&#x1f4e6; 送り状CSV</button>
+        <button class="btn btn-outline btn-sm" onclick="openWaybill('${o.id}')">&#x1f69a; 送り状</button>
       </div>
       ${shipManualHtml(o)}
     </div>`}).join('');
