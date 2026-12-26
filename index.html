@@ -4245,7 +4245,7 @@ function shipDirectRender() {
       </div>`;
     box.innerHTML = `<table><thead><tr><th>識別コード</th><th>種別</th><th>部位</th><th>重量(kg)</th><th></th></tr></thead><tbody>` +
       shipDirectItems.map((it, idx) => `<tr>
-        <td style="color:var(--gold);font-weight:600;">${it.ident_code}</td>
+        <td style="color:var(--gold);font-weight:600;">${it.ident_code}${labelMmMark(it)}</td>
         <td>${speciesIcon(it.species)} ${it.species || '-'}</td>
         <td>${it.part_name || '-'}</td>
         <td>${it.weight || '-'}</td>
@@ -4363,7 +4363,7 @@ async function shipDirectScan() {
   if (!code) return;
   if (janScanBlocked(raw)) return;
   try {
-    const invs = await sb('GET', 'inventory', null, `?${invScanFilter(raw)}&deleted_at=is.null&select=id,ident_code,part_name,weight,species,individual_id,status,grade`);
+    const invs = await sb('GET', 'inventory', null, `?${invScanFilter(raw)}&deleted_at=is.null&select=id,ident_code,scan_code,part_name,weight,species,individual_id,status,grade`);
     if (!invs.length) {
       // 識別コードが一致しない → 個体番号（3セグメント）としてその個体の在庫を出し、部位を選ばせる
       const segs = code.split('-');
@@ -4399,6 +4399,7 @@ async function shipDirectScan() {
     playFeedbackSound(true);
     if (inv._labelPart) warnSticky(`⚠ ${inv.ident_code}: ラベルは「${inv._labelPart}」ですが、正しい部位は「${inv.part_name}」です。「${inv.part_name}」として出荷します（単価もこの部位で入ります）。お客さんに渡す前にラベルを貼り替えてください`);
     else toast(`追加: ${inv.ident_code}（${inv.part_name || '-'} ${inv.weight || '?'}kg）`);
+    labelMmNotice(inv);
     // 個体ピッカー表示中で同じ個体を足したら、続けて他の部位も選べるよう更新（追加済みは✓）
     const pk = document.getElementById('ship-direct-pick');
     if (window._shipPickIndBase && inv.ident_code.startsWith(window._shipPickIndBase + '-')) shipDirectShowPicker(window._shipPickIndBase);
@@ -4675,6 +4676,7 @@ async function barcodeLookup(code) {
     if (items.length) {
       showDetailModal(items[0]);
       toast('在庫アイテムが見つかりました', 'info');
+      if (['在庫', '引当済'].includes(items[0].status)) labelMmNotice(items[0]);
       return;
     }
     let inds = await sb('GET', 'individuals', null, `?label_id=eq.${encodeURIComponent(code)}&select=*`);
@@ -5123,7 +5125,7 @@ function renderInventory() {
   empty.style.display = 'none';
   body.innerHTML = data.map(item => `<tr>
     <td><input type="checkbox" class="inv-chk" data-id="${item.id}" onchange="invUpdateBulkBtn()"></td>
-    <td style="font-weight:600;color:var(--gold)">${item.ident_code || '-'}</td>
+    <td style="font-weight:600;color:var(--gold)">${item.ident_code || '-'}${labelMmMark(item)}</td>
     <td>${item.individual_id || '-'}</td>
     <td>${speciesIcon(item._species)} ${item._species}</td>
     <td>${item.part_name || '-'}</td>
@@ -5145,7 +5147,7 @@ async function showDetailModal(item) {
   const m = document.getElementById('modal-detail');
   document.getElementById('modal-detail-title').textContent = item.ident_code || '在庫詳細';
   let html = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
-    <div><span style="color:var(--text2);font-size:12px;">識別コード</span><br><strong style="color:var(--gold)">${item.ident_code||'-'}</strong></div>
+    <div><span style="color:var(--text2);font-size:12px;">識別コード</span><br><strong style="color:var(--gold)">${item.ident_code||'-'}</strong>${labelMmMark(item)}</div>
     <div><span style="color:var(--text2);font-size:12px;">個体番号</span><br><strong>${item.individual_id||'-'}</strong></div>
     <div><span style="color:var(--text2);font-size:12px;">部位</span><br><strong>${item.part_name||'-'}</strong></div>
     <div><span style="color:var(--text2);font-size:12px;">重量</span><br><strong>${item.weight ? parseFloat(item.weight).toFixed(2)+' kg' : '-'}</strong></div>
@@ -5684,7 +5686,7 @@ async function traceSearch() {
         html += `<div class="trace-part">
           <div class="trace-part-header" style="${highlight}">
             <span class="trace-part-icon">\uD83D\uDCE6</span>
-            <span class="trace-part-code">${item.ident_code || '-'}</span>
+            <span class="trace-part-code">${item.ident_code || '-'}</span>${labelMmMark(item)}
             <span class="trace-part-name">${item.part_name || '-'}</span>
             <span class="trace-part-weight">${item.weight ? parseFloat(item.weight).toFixed(2) + 'kg' : '-'}</span>
             ${statusBadge(item.status)}
@@ -5714,6 +5716,7 @@ async function traceSearch() {
 
     html += `</div>`;
     resultEl.innerHTML = html;
+    if (invItem && ['在庫', '引当済'].includes(invItem.status)) labelMmNotice(invItem);
   } catch (err) {
     resultEl.innerHTML = `<div class="section"><div class="empty-state" style="color:var(--red);">検索エラー: ${err.message}</div></div>`;
   }
@@ -6183,6 +6186,7 @@ async function shipDropdownAssign(sel, orderId) {
   try {
     const res = await shipAssignPackToItem(orderId, item, inv, 'dropdown');
     toast(`割当: ${inv.ident_code}（${inv.weight}kg）` + (res.remaining > 0 ? ` ／ 残り ${res.remaining.toFixed(2)}kg` : ''));
+    labelMmNotice(inv);
     await loadShipping();
   } catch (e) { sel.disabled = false; toast('割当できませんでした: ' + sbSafeMsg(e), 'error'); }
 }
@@ -6292,9 +6296,11 @@ async function handleShippingScan() {
     const shown = inv.ident_code || code;
     shipScanShowResult(true, `割当完了: <strong>${shown}</strong>（${invPart || '-'} ${w ? w.toFixed(2) + 'kg' : '重量不明'}） → 注文 <strong>${orderLabel}</strong> / 商品行「${target.part_name || '-'}」`
       + (inv._labelPart ? `<br>⚠ ラベルは「${inv._labelPart}」ですが、正しい部位は「${invPart}」です。お客さんに渡す前にラベルを貼り替えてください` : '')
+      + (labelMismatch(inv) ? `<br>⚠ ${labelMmText(inv)}。お客さんに渡す前にラベルを貼り替えてください` : '')
       + (res.remaining > 0 ? `<br>残り <strong>${res.remaining.toFixed(2)}kg</strong> — 続けて同じ部位のパックを読み取ってください` : ''));
     playFeedbackSound(true);
     toast(`割当完了: ${shown} → 注文 ${orderLabel}「${target.part_name || '-'}」`);
+    labelMmNotice(inv);
     await loadShipping();
   } catch (err) {
     shipScanFail(`通信エラーで割当できませんでした: ${err.message}`);
@@ -7327,9 +7333,11 @@ function pmRenderIndList(inds) {
 async function pmLoadUsedIdents(labelId) {
   pmUsedIdentsFor = null;
   const rows = await sb('GET', 'inventory', null,
-    `?individual_id=eq.${encodeURIComponent(labelId)}&select=part_name,weight,lot_code,ident_code,scan_code,grade,processed_at,created_at,deleted_at`);
+    `?individual_id=eq.${encodeURIComponent(labelId)}&select=id,individual_id,part_name,weight,lot_code,ident_code,scan_code,grade,processed_at,created_at,deleted_at`);
   if (!Array.isArray(rows)) throw new Error('在庫を読めませんでした');
-  pmUsedIdents = new Set(rows.map(r => r.ident_code).filter(Boolean));
+  // この個体の番号のラベルが貼られたまま、正しい個体へ付け替えた袋（label-mismatch.js）。その番号はまだ袋に付いているので使わない
+  const moved = await sb('GET', 'inventory', null, `?ident_code=like.${encodeURIComponent(asciiLabel(labelId) + '-*')}&select=ident_code`);
+  pmUsedIdents = new Set([...rows, ...(Array.isArray(moved) ? moved : [])].map(r => r.ident_code).filter(Boolean));
   pmCompletedParts = rows.filter(r => !r.deleted_at).map(e => ({
     part_name: e.part_name,
     weight_kg: parseFloat(e.weight) || 0,
@@ -8262,7 +8270,7 @@ function pmRenderCompleted() {
     return `<div class="pm-completed-chip"${dup ? ' style="border-color:var(--red);"' : ''}>
       <span>✓</span>
       <span class="chip-name">${c.part_name}</span>${gradeBadge}${boneBadge}
-      <span class="chip-weight">${c.weight_kg.toFixed(3)}kg</span>
+      <span class="chip-weight">${c.weight_kg.toFixed(3)}kg</span>${labelMmMark({ ident_code: c.ident_code, individual_id: pmIndividual && pmIndividual.label_id })}
       ${dup ? '<span title="同じ重量が複数あります（二重登録の可能性）" style="color:var(--red);font-size:11px;font-weight:700;">⚠同重量</span>' : ''}
       <span style="font-size:10px;color:var(--text3)">${c.lot_code}</span>
       ${c.ident_code ? `<button onclick="pmReprintCompleted(${i})" title="このパックのラベルを在庫の番号で刷り直す" style="margin-left:2px;border:none;background:transparent;font-size:14px;line-height:1;cursor:pointer;padding:0 3px;">🖨</button>` : ''}
@@ -8292,13 +8300,14 @@ async function pmReprintCompleted(index) {
   let row = null;
   try {
     const rows = await sb('GET', 'inventory', null,
-      `?ident_code=eq.${encodeURIComponent(item.ident_code)}&deleted_at=is.null&select=ident_code,scan_code,part_name,weight,weight_kg,lot_code,grade,status,processed_at,created_at&limit=1`);
+      `?ident_code=eq.${encodeURIComponent(item.ident_code)}&deleted_at=is.null&select=id,individual_id,ident_code,scan_code,part_name,weight,weight_kg,lot_code,grade,status,processed_at,created_at&limit=1`);
     row = Array.isArray(rows) ? rows[0] : null;
   } catch (e) {
     alert(`在庫を読めなかったため、ラベルを刷っていません。\n理由: ${sbSafeMsg(e)}`);
     return;
   }
   if (!row) { alert(`在庫に ${item.ident_code} が見つからないため、ラベルを刷っていません（取消済みの可能性）。`); return; }
+  if (labelMmNotice(row)) return labelMmPrint(row.id);   // ラベルの個体番号が違う袋は、正しい番号に変えて刷る
   if (!/^\d{8}$/.test(String(row.scan_code || ''))) {
     alert(`${row.ident_code} には8桁の番号が無いため、読めるラベルを刷れません。`);
     return;
@@ -9433,6 +9442,7 @@ async function evScanAdd() {
     try { playFeedbackSound(true); } catch (e) {}
     say(`✅ ${p.ident_code}（${p.part_name || ''} ${evNum(p.weight != null ? p.weight : p.weight_kg).toFixed(2)}kg）を追加しました${price ? `。単価 ${price} 円/kg（前の行と同じ。表で直せます）` : '。単価は表で入れてください'}`);
     inp.value = ''; inp.focus();
+    labelMmNotice(p);
   } catch (e) { say('追加できませんでした：' + (e && e.message || e), true); }
 }
 
@@ -10753,14 +10763,15 @@ function pmLabelHtml(d) {
 }
 
 // ── ラベル印刷 ──
-function pmPrintLabel(weight_kg, lotCode, identCode, partName, labelWeight, scanCode, grade, expiryBase) {
+function pmPrintLabel(weight_kg, lotCode, identCode, partName, labelWeight, scanCode, grade, expiryBase, ind) {
+  ind = ind || pmIndividual;   // 個体を渡さなければ、いま精肉している個体
   if (!partName) partName = pmSelectedPart.part_name;
   if (grade === undefined) grade = pmGrade;   // 登録時のランク。再印刷は pmLastPrintInfo.grade を渡す
   if (labelWeight === undefined) labelWeight = weight_kg;
-  const species     = pmIndividual.species || '';
+  const species     = ind.species || '';
   // T始まり→館山産、M始まり→南房総産、その他はDBのlocation/origin参照
-  const _lid = (pmIndividual.label_id || '').toUpperCase();
-  const origin = pmIndividual.location || pmIndividual.origin ||
+  const _lid = (ind.label_id || '').toUpperCase();
+  const origin = ind.location || ind.origin ||
                  (_lid.startsWith('M') ? '南房総産' : '館山産');
   const speciesName = species.includes('イノシシ') ? 'イノシシ肉' :
                       species.includes('鹿')       ? '鹿肉'       : species;
@@ -10780,7 +10791,7 @@ function pmPrintLabel(weight_kg, lotCode, identCode, partName, labelWeight, scan
   const barcodeThin = !labelBarcodeReadable(barcodeCode);
 
   const html = pmLabelHtml({
-    origin, speciesName, labelId: pmIndividual.label_id, partName,
+    origin, speciesName, labelId: ind.label_id, partName,
     labelWeight, expiryStr, identCode, barcodeSvg: barcodeSection, barcodeThin, grade,
     // バーコードに焼いた8桁の数字キーを、読めない時に手打ちできるよう大きく表示する。
     // （数字キーが無く識別コードを焼いた時は従来どおり識別コードだけ表示）
@@ -14417,6 +14428,7 @@ async function kkScanAdd() {
     kkMaterials.push(inv);
     playFeedbackSound(true);
     toast(`原料に追加: ${inv.ident_code}（${inv.part_name || '-'} ${inv.weight || inv.weight_kg || '?'}kg）`);
+    labelMmNotice(inv, 'kakou');
     kkRenderMaterials();
     kkUpdateSummary();
   } catch (e) { toast('読み取りエラー: ' + sbSafeMsg(e), 'error'); }
@@ -14435,7 +14447,7 @@ function kkRenderMaterials() {
     return;
   }
   box.innerHTML = kkMaterials.map((m, i) => `<div style="display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:var(--surface);margin-bottom:4px;">
-    <span style="color:var(--gold);font-weight:600;font-size:13px;">${esc2(m.ident_code || '-')}</span>
+    <span style="color:var(--gold);font-weight:600;font-size:13px;">${esc2(m.ident_code || '-')}</span>${labelMmMark(m)}
     <span style="font-size:12.5px;color:var(--text2);">${esc2(m.species || '')} ${esc2(m.part_name || '')}</span>
     <span style="margin-left:auto;font-weight:600;">${kkMatWeight(m).toFixed(2)}kg</span>
     <button class="btn btn-sm" style="color:var(--red);padding:2px 8px;" onclick="kkRemoveMaterial(${i})">✕</button>
@@ -19142,7 +19154,7 @@ loadOrgInfo();
   }
   inputs[0].focus();
 })();
-</script><script src="recipes.js"></script><script src="product-line.js?v=20261225"></script><script src="retail-bags.js?v=20261226"></script>
+</script><script src="label-mismatch.js?v=20261226"></script><script src="recipes.js"></script><script src="product-line.js?v=20261225"></script><script src="retail-bags.js?v=20261226"></script>
 <script src="field-voice.js?v=1"></script>
 </body>
 </html>
