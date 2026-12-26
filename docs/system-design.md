@@ -182,6 +182,7 @@
 | 通販（さとふる・まいぷれ・AWAWA） | Gmail → Apps Script → `marketplace_orders` → 出荷で加工品の棚を引く |
 | BASE | BASE API から取得 → 出荷 |
 | 未発送まとめ（スタッフ共有） | 出荷タブの「📋 未発送をまとめて集計（BASE・通販）」で BASE と通販を1つの文にする（`allSummaryText`）。用意するものは棚の商品名で合計（BASE は `products.base_item_id`、セットは `marketplace_item_map`。BASE のセットも platform='BASE'・item_code=BASEの商品IDで中身を持てる）。片方が読めなければ文の頭に書く |
+| ラベルの個体番号の違い | 精肉で個体を選び間違えた袋は、`inventory.individual_id`・`individual_code` と `processing_log.individual_id` だけを正しい個体へ付け替え、`ident_code`（袋に刷ってある番号）はそのまま残す。**`ident_code` の頭と `individual_id` が違う＝ラベルの貼り替えがまだ**、という印になる（表も列も足さない）。スキャンする画面はどれも `labelMismatch()`（`label-mismatch.js`）で見て注意書きを出す。貼り替えると、正しい個体の空き番号に `ident_code`・`lot_code`・加工記録・出店の持ち出し表を変える（`scan_code` は変えない）。出荷済・加工済の袋は番号を変えない（お客さんの手元のラベルから引けるように）。付け替えた内容は `individual_audit`（action=`relink_packs`）に残す |
 | ラベルの部位の訂正 | 精肉で部位名を誤って登録したパック（例: 「骨付き」の戻し忘れ）は、在庫の行を書き換えず `app_settings.inventory_part_corrections`＝{list:[{inventory_id,ident_code,from,to,reason}]} に正しい部位名を持つ。出荷の読み取り（注文なし出荷・注文への割当）で正しい部位名に置き換え、単価・明細もその部位で入る（`invApplyPartFix`）。精肉の「骨付き」は、骨付きで登録したあと別の部位を選ぶと OFF に戻る |
 | セットの「出荷のときに選ぶ中身」 | 部位ランダムのブロックなど、入れる棚の商品がその時々で変わるもの。`app_settings.mp_set_choices`＝{list:[{platform,item_code,label,qty,choices:[products.id]}]}。集計では label×数、「出荷した」で番号を選んだ棚の商品を在庫から引く |
 | イベント出店 | `sale_events`・`sale_event_items` |
