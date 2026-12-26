@@ -8,6 +8,7 @@
 <script src="product-label.js?v=20261226"></script>
 <script src="product-line.js?v=20261225"></script>
 <script src="alco-sale.js?v=20261225"></script>
+<script src="label-mismatch.js?v=20261226"></script>
 <style>
 :root {
   --bg: #f5f6f2; --surface: #ffffff; --surface2: #eff1ea; --border: #dfe3d6; --gold: #8d6a1d; --gold2: #97772a;
@@ -268,7 +269,8 @@ async function matAdd(q, shown) {
   // 原料が変わったら、まとまりを分ける（先に作った袋に、あとから足した個体が混ざって見えないように）
   if (mode === 'swap') st.mats = [];
   st.batch = null; st.mats.push(m);
-  say('ok', `原料: ${name}（${m.labels.map(short).join('・') || '個体不明'}）${st.product ? '' : '。次に、つくる商品を選んでください'}`);
+  say('ok', `原料: ${name}（${m.labels.map(short).join('・') || '個体不明'}）${st.product ? '' : '。次に、つくる商品を選んでください'}`
+    + (labelMismatch(m) ? `　⚠ ${labelMmText(m)}。原料に使い切るなら、このまま使えます（記録は正しい番号で付きます）` : ''));
   render();
 }
 function matRemove(i) {
@@ -644,7 +646,7 @@ function render() {
     $('mats').innerHTML = st.mats.map((m, i) => `<div class="mat"><div class="m"><b>${esc(m.part_name || '')} ${kgOf(m).toFixed(2)}kg</b>
       <div class="s">${esc(m.scan_code || m.ident_code)}・${esc(m.species || '')}・${esc(m.labels.map(short).slice(0, 8).join('・') || '個体不明')}${m.labels.length > 8 ? ` ほか${m.labels.length - 8}頭` : ''}${m.opened ? '・使用中' : ''}</div>
       ${m.sold ? `<div class="y">アルコが買った肉${m.sold.yen == null ? '' : '（' + yen(m.sold.yen) + '）'}</div>` : alco && alcoUnitPrice(pmList, m) != null ? `<div class="y">アルコへ売る ${yen(alcoUnitPrice(pmList, m))}/kg × ${kgOf(m).toFixed(2)}kg = ${yen(Math.round(kgOf(m) * alcoUnitPrice(pmList, m)))}</div>` : ''}
-      ${matProblems(m).map(x => `<div class="w">⚠ ${esc(x.t)}</div>`).join('')}</div>
+      ${labelMismatch(m) ? `<div class="w">⚠ ${esc(labelMmText(m))}</div>` : ''}${matProblems(m).map(x => `<div class="w">⚠ ${esc(x.t)}</div>`).join('')}</div>
       <button class="btn" type="button" data-mat="${i}" aria-label="${esc(m.scan_code || m.ident_code)} を外す" ${busy ? 'disabled' : ''}>✕</button></div>`).join('')
       || '<div class="hint">原料の袋のQRか8桁を読んでください。何袋でも足せます。</div>';
     if (st.mats.length) $('mats').innerHTML += `<div class="hint">ラベルの産地: <b>${esc(originOf(st.mats))}</b></div>`;

@@ -9,6 +9,7 @@
 <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
 <script src="product-label.js?v=20261226"></script>
 <script src="retail-bags.js?v=20261226"></script>
+<script src="label-mismatch.js?v=20261226"></script>
 <style>
 :root {
   --bg: #f5f6f2; --surface: #ffffff; --surface2: #eff1ea;
@@ -729,10 +730,12 @@ async function scanHandle(raw) {
     if (scanPacks.some(x => x.code === code)) { scanNg(`${code}: この袋はもう読みました（二重読み）`); return; }
     if (/^9\d{7}$/.test(code)) { scanNg(`${code}: 商品バーコードの番号が見つかりません（ラベルを刷り直してください）`); return; }
     if (/^457020341\d{4}$/.test(code)) { scanNg(`${code}: 当センターのJANですが、どの商品か登録されていません（JANコード一覧を確かめてください）`); return; }
-    const rows = await sb('GET', 'inventory', null, `?scan_code=eq.${encodeURIComponent(code)}&deleted_at=is.null&select=id,ident_code,scan_code,status,part_name,process_type,weight,weight_kg,tier`);
+    const rows = await sb('GET', 'inventory', null, `?scan_code=eq.${encodeURIComponent(code)}&deleted_at=is.null&select=id,ident_code,scan_code,status,part_name,process_type,weight,weight_kg,tier,individual_id`);
     if (!rows.length) { scanNg(`${code}: 在庫表にない番号です`); return; }
     const inv = rows[0];
     const desc = `${inv.process_type || inv.part_name || ''} ${(parseFloat(inv.weight_kg != null ? inv.weight_kg : inv.weight) || 0).toFixed(3)}kg`;
+    // 個体番号の違うラベルのまま店に出さない（貼り替えは業務アプリでこの袋を読むと刷れる）
+    if (labelMismatch(inv)) { scanNg(`${code}（${desc}）: ${labelMmText(inv)}。業務アプリの在庫か出荷でこの袋を読み、正しいラベルに貼り替えてから納品してください`); return; }
     if (inv.status !== '在庫') {
       if (!confirm(`${code}（${desc}）は在庫表で「${inv.status}」になっています。\n実物が手元にあるなら、今回の納品に含めますか？`)) { scanNg(`${code}: 「${inv.status}」の袋なので数えませんでした`); return; }
     }
