@@ -1793,6 +1793,9 @@ select.form-input{appearance:none;background-image:url("data:image/svg+xml,%3Csv
         <div class="form-group" style="flex:1;min-width:100px;"><label id="qrFromLabel">開始 通し番号</label><input class="form-input" id="qrFrom" type="number" min="1" /></div>
         <div class="form-group" style="flex:1;min-width:100px;"><label id="qrToLabel">終了 通し番号</label><input class="form-input" id="qrTo" type="number" min="1" /></div>
       </div>
+      <label id="qrPairRow" style="display:flex;gap:8px;align-items:center;font-size:14px;margin:4px 0 10px;min-height:44px;cursor:pointer;">
+        <input type="checkbox" id="qrPair" checked onchange="qrLabelPairChange()" style="width:20px;height:20px;">
+        <span><strong>同じ番号を2枚ずつ刷る</strong>（半身に1枚ずつ貼る。イノシシ・シカだけ）</span></label>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px;">
         <button class="btn" onclick="qrLabelGenerate()">プレビュー生成</button>
         <button class="btn btn-primary" onclick="qrLabelPrint()">🖨 印刷（KML-506）</button>
@@ -4769,10 +4772,24 @@ async function pmScanSelect(code) {
   }
 }
 
+/* 同じ番号を何枚ずつ刷るか（2026-12-27 沖「半身だと2枚必要だったから同時に2枚出せるように。イノシシとシカだけでOK」）。
+   2枚とも同じバーコードなので、どちらの半身を読んでも同じ個体が開く */
+const QR_PAIR_SPECIES = ['イノシシ', 'シカ'];
+function qrLabelCopies() {
+  return QR_PAIR_SPECIES.includes(document.getElementById('qrSpecies').value) && document.getElementById('qrPair').checked ? 2 : 1;
+}
+function qrLabelPerSheet() { return 24 / qrLabelCopies(); }   // 1シートに入る個体の数
+function qrLabelPairChange() {   // 開始番号はそのまま、終了を1シートぴったりに合わせる
+  const from = parseInt(document.getElementById('qrFrom').value, 10);
+  if (from >= 1) document.getElementById('qrTo').value = from + qrLabelPerSheet() - 1;
+  document.getElementById('qrLabelPreview').innerHTML = '';
+  document.getElementById('qrPrintArea').innerHTML = '';
+}
 function qrLabelSpeciesChange() {
   const sp = document.getElementById('qrSpecies').value;
   const isBoar = sp === 'イノシシ';
   document.getElementById('qrYearGroup').style.display = isBoar ? 'none' : '';
+  document.getElementById('qrPairRow').style.display = QR_PAIR_SPECIES.includes(sp) ? 'flex' : 'none';
   document.getElementById('qrFromLabel').textContent = isBoar ? '開始 通し番号' : '開始 番号';
   document.getElementById('qrToLabel').textContent = isBoar ? '終了 通し番号' : '終了 番号';
   document.getElementById('qrLabelPreview').innerHTML = '';
@@ -4790,8 +4807,8 @@ async function qrLabelPrefill() {
       const r = await sb('GET', 'individuals', null, '?species=eq.イノシシ&select=serial_number&serial_number=not.is.null&deleted_at=is.null&order=serial_number.desc&limit=1');
       const max = (r[0] && r[0].serial_number) || 0;
       document.getElementById('qrFrom').value = max + 1;
-      document.getElementById('qrTo').value = max + 24;
-      hint.textContent = max ? ('現在の最大通し番号: ' + max + '（次の分をプリセット・24面=1枚）') : '';
+      document.getElementById('qrTo').value = max + qrLabelPerSheet();
+      hint.textContent = max ? ('現在の最大通し番号: ' + max + '（次の分をプリセット・1シート分）') : '';
     } else {
       const yy = (document.getElementById('qrYear').value || reiwaFiscalYY()).padStart(2, '0');
       const kana = QR_SPECIES[sp].kana;
@@ -4799,12 +4816,12 @@ async function qrLabelPrefill() {
       let max = 0;
       if (r[0] && r[0].label_id) { const mm = r[0].label_id.match(/(\d+)$/); if (mm) max = parseInt(mm[1], 10); }
       document.getElementById('qrFrom').value = max + 1;
-      document.getElementById('qrTo').value = max + 24;
+      document.getElementById('qrTo').value = max + qrLabelPerSheet();
       hint.textContent = `令和${parseInt(yy,10)}年度 ${sp}：現在の最大番号 ${max}（次の分をプリセット）`;
     }
   } catch (e) {
     document.getElementById('qrFrom').value = 1;
-    document.getElementById('qrTo').value = 24;
+    document.getElementById('qrTo').value = qrLabelPerSheet();
   }
 }
 
@@ -4813,6 +4830,7 @@ async function openQrLabelModal() {
   document.getElementById('qrLabelPreview').innerHTML = '';
   document.getElementById('qrPrintArea').innerHTML = '';
   document.getElementById('qrSpecies').value = 'イノシシ';
+  document.getElementById('qrPair').checked = true;
   document.getElementById('qrYear').value = reiwaFiscalYY();
   qrLabelSpeciesChange();
   await qrLabelPrefill();
@@ -4859,20 +4877,24 @@ function code128SVG(text) {
 }
 
 function qrLabelGenerate() {
+  document.getElementById('qrLabelPreview').innerHTML = '';
+  document.getElementById('qrPrintArea').innerHTML = '';
+  const copies = qrLabelCopies();
   const sp = document.getElementById('qrSpecies').value;
   const from = parseInt(document.getElementById('qrFrom').value, 10);
   const to = parseInt(document.getElementById('qrTo').value, 10);
   if (isNaN(from) || isNaN(to) || from < 1 || to < from) { alert('開始・終了の番号を正しく入力してください'); return; }
-  if (to - from > 479) { alert('一度に印刷できるのは480件（20枚）までです'); return; }
+  const labels = (to - from + 1) * copies;
+  if (labels > 480) { alert('一度に印刷できるのはラベル480枚（用紙20枚）までです'); return; }
   const previewCells = [], sheetCells = [];
   for (let n = from; n <= to; n++) {
     const d = qrLabelCellData(sp, n);
     const svg = code128SVG(d.code);
-    previewCells.push(`<div class="qr-cell">${svg}<div class="qr-num">${d.big}</div><div class="qr-sub">${d.sub}</div></div>`);
-    sheetCells.push(`<div class="kml-cell">${svg}<div class="kml-num">${d.big}</div><div class="kml-sub">${d.sub}</div></div>`);
+    for (let c = 0; c < copies; c++) previewCells.push(`<div class="qr-cell">${svg}<div class="qr-num">${d.big}</div><div class="qr-sub">${d.sub}</div></div>`);
+    for (let c = 0; c < copies; c++) sheetCells.push(`<div class="kml-cell">${svg}<div class="kml-num">${d.big}</div><div class="kml-sub">${d.sub}</div></div>`);
   }
   document.getElementById('qrLabelPreview').innerHTML = previewCells.join('');
-  document.getElementById('qrLabelHint').textContent = `${to - from + 1}件を生成（KML-506 24面／${Math.ceil((to - from + 1) / 24)}枚）。「🖨 印刷」で別ウィンドウが開きます。`;
+  document.getElementById('qrLabelHint').textContent = `${to - from + 1}頭分${copies > 1 ? `×${copies}枚` : ''}＝ラベル${labels}枚を生成（KML-506 24面／用紙${Math.ceil(labels / 24)}枚）。「🖨 印刷」で別ウィンドウが開きます。`;
   // KML-506: 24面/枚でシート分割
   let sheets = '';
   for (let i = 0; i < sheetCells.length; i += 24) {
@@ -4897,7 +4919,7 @@ body{font-family:'Noto Sans JP',sans-serif;-webkit-print-color-adjust:exact;prin
 
 function qrLabelPrint() {
   const area = document.getElementById('qrPrintArea');
-  if (!area.innerHTML.trim()) { qrLabelGenerate(); }
+  qrLabelGenerate();   // 必ず今の入力で作り直す（番号を変えたあと、前のプレビューの番号のまま刷られていた）
   if (!area.innerHTML.trim()) return;
   const html = '<!doctype html><html><head><meta charset="utf-8"><title>個体バーコードラベル（KML-506）</title>' +
     '<style>' + KML_PRINT_CSS + '</style></head><body>' + area.innerHTML +
