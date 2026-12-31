@@ -10,6 +10,7 @@
 <script src="product-label.js?v=20261226"></script>
 <script src="retail-bags.js?v=20261226"></script>
 <script src="label-mismatch.js?v=20261226"></script>
+<script src="outlet-stock-ask.js?v=20261231"></script>
 <style>
 :root {
   --bg: #f5f6f2; --surface: #ffffff; --surface2: #eff1ea;
@@ -72,13 +73,16 @@ button:disabled { opacity: .6; }
   <div class="sub">館山ジビエセンター | <a href="index.html" style="color:var(--gold);display:inline-block;padding:8px 4px;">業務トップへ</a></div>
 
   <div class="card">
-    <h2>📖 使い方（3ステップ）</h2>
+    <h2>📖 店へ持って行ったら（3ステップ）</h2>
     <div class="memo">
-      ① 下から<strong>道の駅を選ぶ</strong> → 今の店頭在庫と納品方法が見えます<br>
-      ② 「<strong>🚚 納品を記録</strong>」→ 袋のQRか旧ラベルの8桁を読みます。袋番号がなければ商品ごとに数量を入力します。<br>
-      ③ 売上メールは毎晩自動で取り込まれます（販売数を手で入れたいときだけ「🧾 販売報告」）<br>
-      ・「🏭 センター」を選ぶと、完成品の追加や在庫数の修正もここからできます<br>
-      ・在庫の数字が実際と違ったら、数字をタップしてそのまま直せます
+      ① 下から<strong>持って行った店</strong>を押す<br>
+      ② <strong>🚚 納品を記録</strong> を押す<br>
+      ③ 袋を読む（読めない袋は数を入れる）→ <strong>記録する</strong><br>
+      これで店の在庫が増え、センターの在庫が減ります。<br>
+      <details><summary style="cursor:pointer;padding:8px 0;">そのほかの使い方</summary>
+      ・売れた数は、売上メールから毎晩自動で入ります（手で入れるときだけ「🧾 販売報告」）<br>
+      ・在庫の数字が実際と違うときは、下の表の数字を押して数え直した数を入れます<br>
+      ・「🏭 センター」を選ぶと、できあがった商品の追加や、センターの在庫数の修正ができます</details>
     </div>
   </div>
 
@@ -92,15 +96,17 @@ button:disabled { opacity: .6; }
   <div id="delivery-result" role="status" tabindex="-1"></div>
   <button id="delivery-clear" class="bigbtn b2" hidden onclick="deliveryClear()">管理者と照合して納品を再開</button>
   <div id="outlet-area" style="display:none;">
-    <div class="card" id="notes-card">
-      <h2>🚛 <span id="o-name"></span> の納品方法 <span class="editlink" onclick="editNotes()">✎ 編集</span></h2>
-      <div class="notes" id="o-notes">（まだ登録されていません。「✎ 編集」から納品手順を書けます）</div>
+    <div class="btnrow">
+      <button class="bigbtn b1" id="btn-nohin" onclick="openForm('納品')" style="padding:20px 8px;font-size:18px;">🚚 納品を記録（📷 スキャン）<span style="display:block;font-size:13px;font-weight:400;">センターから持ってきた袋は、必ずここから</span></button>
     </div>
     <div class="btnrow">
-      <button class="bigbtn b1" id="btn-nohin" onclick="openForm('納品')">🚚 納品を記録（📷 スキャン）</button>
       <button class="bigbtn b1" id="btn-kansei" style="display:none;" onclick="openForm('完成')">🏭 完成を記録</button>
       <button class="bigbtn b2" id="btn-hanbai" onclick="openForm('店頭販売')">🧾 販売報告</button>
       <button class="bigbtn b2" id="btn-label" style="display:none;" onclick="openForm('ラベル')">🏷 ラベルだけ印刷</button>
+    </div>
+    <div class="card" id="notes-card">
+      <h2>🚛 <span id="o-name"></span> の納品方法 <span class="editlink" onclick="editNotes()">✎ 編集</span></h2>
+      <div class="notes" id="o-notes">（まだ登録されていません。「✎ 編集」から納品手順を書けます）</div>
     </div>
     <div class="btnrow" id="btnrow2">
       <button class="bigbtn b2" id="btn-kigen" onclick="openForm('期限切れ')" style="color:var(--red);border-color:var(--red);">🗑 期限切れ・廃棄</button>
@@ -149,6 +155,7 @@ button:disabled { opacity: .6; }
     </div>
     <div class="card">
       <h2>📦 <span id="o-name2"></span> の店頭在庫</h2>
+      <div class="memo" id="stock-hint"></div>
       <table><thead><tr><th>商品</th><th class="num" id="stock-col-label">店頭</th><th class="num" id="center-col">センター</th></tr></thead>
       <tbody id="stock-body"><tr><td colspan="3">読み込み中...</td></tr></tbody></table>
     </div>
@@ -312,6 +319,7 @@ function renderOutlet() {
   document.getElementById('btnrow2').style.display = isCenter ? 'none' : 'flex';
   document.getElementById('btn-label').style.display = (isCenter && !storeMode) ? 'block' : 'none';
   // 在庫表
+  document.getElementById('stock-hint').textContent = storeMode ? '' : isCenter ? '数が実際と違うときは、数字を押して直せます。' : '持ってきた袋は上の「🚚 納品を記録」から。数え直したときだけ、店頭の数字を押してください。';
   document.getElementById('center-col').style.display = storeMode ? 'none' : '';
   document.getElementById('stock-col-label').textContent = isCenter ? 'センター在庫' : '店頭';
   document.getElementById('stock-body').innerHTML = products.map(p => {
@@ -328,9 +336,26 @@ async function stockEdit(productId, outletName) {
   const p = products.find(x => String(x.id) === String(productId));
   if (!p) return;
   const cur = outletName ? (stockMap[productId + '|' + outletName] || 0) : (p.stock_qty || 0);
-  const v = prompt(`${p.name}\n${outletName || 'センター'} の在庫数（現在 ${cur}）`, String(cur));
-  if (v === null) return;
-  const next = parseInt(v);
+  let next;
+  if (outletName) {
+    // 店の数は、先に「納品」か「数え直し」かを選ぶ。納品は納品の画面で記録し、センター在庫から引く（2026-12-31）
+    if (saving || pendingScans) return;
+    const a = await outletStockAsk({ product: p.name, outlet: outletName, cur, center: p.stock_qty || 0 });
+    if (!a) return;
+    if (a.kind === '納品') {
+      if (deliveryBlocked) { toast('前の納品の確認が終わっていません。画面の上の案内を見てください'); document.getElementById('delivery-result').scrollIntoView(); return; }
+      await openForm('納品');
+      const el = document.querySelector(`.f-qty[data-pid="${productId}"]`);
+      if (el) { el.value = a.qty; el.closest('.qtyrow').classList.add('hit'); }
+      toast('担当者を選んで、いちばん下の「記録する」を押してください');
+      return;
+    }
+    next = a.next;
+  } else {
+    const v = prompt(`${p.name}\nセンター の在庫数（現在 ${cur}）`, String(cur));
+    if (v === null) return;
+    next = parseInt(v);
+  }
   if (isNaN(next) || next < 0) { toast('0以上の数字を入力してください'); return; }
   if (next === cur) return;
   try {
@@ -565,7 +590,7 @@ async function saveForm() {
     }
     if (delivery) {
       deliveryMark('');
-      deliveryResult(summary + ' を記録しました。' + (oldBags ? `在庫表の古い袋 ${oldBags}袋も出荷済みにしました。` : '') + (baseFails.length ? ' BASEの在庫を確認してください。' : ''));
+      deliveryResult('✅ ' + summary + ' を記録しました。\nセンターの在庫から引きました: ' + rows.map(r => `${byId[r.pid].name} ${byId[r.pid].stock_qty || 0} → ${Math.max(0, (byId[r.pid].stock_qty || 0) - r.qty)}`).join('、') + '\n' + (oldBags ? `在庫表の古い袋 ${oldBags}袋も出荷済みにしました。` : '') + (baseFails.length ? ' BASEの在庫を確認してください。' : ''));
     }
     toast(`${typeLabel} ${rows.length}品目を記録しました`);
   } catch (e) {
