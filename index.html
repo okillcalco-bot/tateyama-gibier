@@ -15349,10 +15349,14 @@ async function loadOutletStock() {
   const body = document.getElementById('outlet-stock-body');
   if (!head || !body) return;
   try {
+    // 1回の応答は最大1000行で切れる。店頭在庫は全件の足し算なので最後まで読む（outlet.html と同じ・2026-12-31）
+    const allMoves = async () => { const out = []; for (let o = 0; ; o += 1000) {
+      const rows = await sb('GET', 'product_movements', null, `?destination=not.is.null&select=product_id,movement_type,qty,destination&order=id.asc&limit=1000&offset=${o}`);
+      out.push(...rows); if (rows.length < 1000) return out; } };
     const [outlets, prods, moves] = await Promise.all([
       sb('GET', 'retail_outlets', null, '?is_active=eq.true&deleted_at=is.null&select=id,name,email&order=sort_order.asc.nullslast,name.asc'),
       sb('GET', 'products', null, '?deleted_at=is.null&category=eq.小売&select=id,name,unit,stock_qty&order=name.asc'),
-      sb('GET', 'product_movements', null, '?destination=not.is.null&select=product_id,movement_type,qty,destination&limit=3000')
+      allMoves()
     ]);
     outletList = outlets;
     outletRetailProducts = prods;
@@ -15370,7 +15374,7 @@ async function loadOutletStock() {
       `<td style="text-align:right;cursor:pointer;text-decoration:underline dotted var(--text3);" title="タップして数を直接入力" onclick="outletStockEdit('${p.id}', null)">${p.stock_qty || 0}${p.unit || ''}</td>` +
       outlets.map(o => {
         const q = outletStockMap[p.id + '|' + o.name] || 0;
-        return `<td style="text-align:right;cursor:pointer;text-decoration:underline dotted var(--text3);${q < 0 ? 'color:var(--red);font-weight:700;' : q === 0 ? 'color:var(--text3);' : 'font-weight:600;'}" title="タップして数を直接入力" onclick="outletStockEdit('${p.id}', '${esc2(o.name)}')">${q}</td>`;
+        return `<td style="text-align:right;cursor:pointer;text-decoration:underline dotted var(--text3);${q < 0 ? 'color:var(--red);font-weight:700;' : q === 0 ? 'color:var(--text3);' : 'font-weight:600;'}" title="タップして納品・数え直しを記録" onclick="outletStockEdit('${p.id}', '${esc2(o.name)}')">${q}</td>`;
       }).join('') + '</tr>').join('') || '<tr><td class="empty-state">小売商品がありません</td></tr>';
   } catch (e) {
     body.innerHTML = `<tr><td class="empty-state">読み込みエラー: ${e.message}</td></tr>`;
@@ -15383,9 +15387,25 @@ async function outletStockEdit(productId, outletName) {
   if (!p) return;
   const cur = outletName ? (outletStockMap[productId + '|' + outletName] || 0) : (p.stock_qty || 0);
   const place = outletName || 'センター';
-  const input = prompt(`${p.name}\n${place} の在庫数を入力してください（現在 ${cur}${p.unit || ''}）`, String(cur));
-  if (input === null) return;
-  const next = parseInt(input);
+  let next;
+  if (outletName) {
+    // 店の数は、先に「納品」か「数え直し」かを選ぶ。納品は納品の画面で記録し、センター在庫から引く（2026-12-31）
+    const a = await outletStockAsk({ product: p.name, outlet: outletName, cur, center: p.stock_qty || 0 });
+    if (!a) return;
+    if (a.kind === '納品') {
+      outletMoveOpen('納品');
+      document.getElementById('om-outlet').value = outletName;
+      const el = document.querySelector(`.om-qty[data-pid="${productId}"]`);
+      if (el) el.value = a.qty;
+      toast('担当者を選んで「記録する」を押してください');
+      return;
+    }
+    next = a.next;
+  } else {
+    const input = prompt(`${p.name}\n${place} の在庫数を入力してください（現在 ${cur}${p.unit || ''}）`, String(cur));
+    if (input === null) return;
+    next = parseInt(input);
+  }
   if (isNaN(next) || next < 0) { toast('0以上の数字を入力してください', 'error'); return; }
   const delta = next - cur;
   if (delta === 0) return;
@@ -19176,7 +19196,7 @@ loadOrgInfo();
   }
   inputs[0].focus();
 })();
-</script><script src="label-mismatch.js?v=20261226"></script><script src="recipes.js"></script><script src="product-line.js?v=20261225"></script><script src="retail-bags.js?v=20261226"></script>
+</script><script src="label-mismatch.js?v=20261226"></script><script src="outlet-stock-ask.js?v=20261231"></script><script src="recipes.js"></script><script src="product-line.js?v=20261225"></script><script src="retail-bags.js?v=20261226"></script>
 <script src="field-voice.js?v=1"></script>
 </body>
 </html>
