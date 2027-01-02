@@ -4159,7 +4159,8 @@ let invLines=[newInvLine()];
 let invSealBuffer=null;    // 未保存の社判(base64) を一時保持
 let invEditingId=null;     // 下書き編集中の documents.id
 let invListRows=[];        // 請求書一覧キャッシュ
-let invPayMap={};          // document_id → 入金合計
+let invPayMap={};          // document_id → 消し込んだ合計（受け取った額＋値引き・手数料などの差額 payments.fee_amount）
+let invDiffMap={};         // document_id → そのうち差額の分
 let invItemMap={};         // 品名datalist → price_master行
 
 async function loadInvoiceSettings(){
@@ -5994,11 +5995,16 @@ async function loadInvoiceList(){
     // 書類発行タブで注文から作った書類（documents.order_id あり）も出す。以前は order_id=is.null で除いていて、
     // そこで作った請求書が一覧に出ず、取消・入金・再印刷ができなかった（2026-12-17 INV-202612-068 の取消が見えなかった）
     invListRows=await sb('GET','documents','',`?doc_type=eq.${encodeURIComponent(invListType)}&order=created_at.desc&limit=1000`);
-    invPayMap={};
+    invPayMap={}; invDiffMap={};
     const ids=invListRows.filter(r=>r.status!=='下書き').map(r=>r.id);
     if(ids.length&&invListType==='請求書'){
-      const pays=await sb('GET','payments','',`?document_id=in.(${ids.join(',')})&select=document_id,amount`);
-      pays.forEach(x=>{invPayMap[x.document_id]=(invPayMap[x.document_id]||0)+(x.amount||0);});
+      const pays=await sb('GET','payments','',`?document_id=in.(${ids.join(',')})&select=document_id,amount,fee_amount`);
+      // 差額（値引き・振込手数料）も足す。足さないと、値引きして入金済にした請求書が「一部入金」に戻って見える（2027-01-02）
+      pays.forEach(x=>{
+        const diff=Number(x.fee_amount)||0;
+        invPayMap[x.document_id]=(invPayMap[x.document_id]||0)+(Number(x.amount)||0)+diff;
+        invDiffMap[x.document_id]=(invDiffMap[x.document_id]||0)+diff;
+      });
     }
     renderInvoiceList();
   }catch(e){
@@ -6041,7 +6047,7 @@ function renderInvoiceList(){
   const spec=invSpec(invListType);
   body.innerHTML=rows.map(r=>{
     const st=invStatusOf(r);
-    const paid=invPayMap[r.id]||0;
+    const diff=invDiffMap[r.id]||0, got=(invPayMap[r.id]||0)-diff; // got=実際に受け取った額
     const isDraft=r.status==='下書き', isVoid=r.status==='取消';
     let acts='';
     if(isDraft){
@@ -6070,7 +6076,7 @@ function renderInvoiceList(){
       <td>${esc(r.partner_name||'--')}${r.source==='doc_ui'?'<br><span style="font-size:.72rem;color:var(--text2)">書類発行タブで作成</span>':''}${r.subject?`<br><span style="font-size:.72rem;color:var(--text2)">${esc(r.subject)}</span>`:''}${r.snapshot&&r.snapshot.kind==='other'?`<br><span style="font-size:.72rem;color:var(--gold)">お肉以外${r.department==='alco'?'・アルコ本体':''}</span>`:''}</td>
       <td style="white-space:nowrap">&yen;${Number(r.total_amount||0).toLocaleString()}</td>
       <td><span class="badge" style="${INV_BADGE[st]||''}">${st}</span></td>
-      <td style="white-space:nowrap;font-size:.8rem">${paid?'&yen;'+paid.toLocaleString():'--'}</td>
+      <td style="white-space:nowrap;font-size:.8rem">${got||diff?'&yen;'+got.toLocaleString():'--'}${diff?`<br><span style="font-size:.72rem;color:var(--text2)">差額 &yen;${diff.toLocaleString()}</span>`:''}</td>
       <td style="white-space:nowrap">${acts}</td>
     </tr>`;
   }).join('');
@@ -6234,7 +6240,7 @@ function invExportCSV(){
   const s=invSpec(invListType);
   const header=`${s.numberLabel},発行日,${s.dueLabel},宛名,件名,小計税抜,消費税,合計税込,状態,入金額`;
   const rows=invListRows.map(r=>{
-    const st=invStatusOf(r), paid=invPayMap[r.id]||0;
+    const st=invStatusOf(r), paid=(invPayMap[r.id]||0)-(invDiffMap[r.id]||0);
     const total=Number(r.total_amount||0), tax=Number(r.tax_amount||0);
     return [r.status==='下書き'?'（下書き）':(r.doc_number||''),r.issue_date||'',r.due_date||'',
       csvSafe(r.partner_name||''),csvSafe(r.subject||''),total-tax,tax,total,st,paid].join(',');
